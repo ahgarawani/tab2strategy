@@ -1,0 +1,52 @@
+{
+  "revision": "visual-bars-v2",
+  "source_sha256": "40d8ffa603034e2d6d81e726885c8ec0c6d405d00871a1a1af30dba713cdeda5",
+  "source_dashboard": "Mosaic Requests",
+  "target_mode": "mosaic",
+  "consumes_mosaic_model": true,
+  "model_id": "3417F08E567F4C67AB4F2B1C0DA25751",
+  "required_binding": "published_mosaic_model",
+  "attribute": {
+    "source_id": "field:4431ae278f6a1099c07854a9",
+    "id": "1EB2668950AE434585B4C63EF10FD4E3",
+    "name": "src_agency",
+    "column": "agency"
+  },
+  "metrics": [
+    {
+      "source_id": "field:655d02fcd9e45ebda91733e8",
+      "id": "5470294EE90F405DBFC16264C13AE686",
+      "name": "Requests"
+    }
+  ],
+  "charts": [
+    {
+      "source_worksheet": "Requests by Agency",
+      "title": "Requests by Agency",
+      "metric_source_id": "field:655d02fcd9e45ebda91733e8",
+      "metric_name": "Requests",
+      "group_name": "src_agency",
+      "visualization": "horizontal_bar",
+      "source_zone": {
+        "x": "800",
+        "y": "1000",
+        "w": "98400",
+        "h": "98000"
+      }
+    }
+  ],
+  "ui_instructions": [
+    {
+      "operation": "configure_chart",
+      "index": 0,
+      "duplicate_previous": false,
+      "gallery_tab": "Bar",
+      "gallery_button": "Horizontal Bar Chart",
+      "expected_role": "Horizontal Bar Chart",
+      "retain_metric": "Requests",
+      "title": "Requests by Agency",
+      "replace_metric": null,
+      "remove_metrics": []
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Unified migration console. Credentials are used only by explicitly selected stages.
+PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$PROJECT_DIR" || exit 1
+if [ ! -x "$PROJECT_DIR/.venv/bin/python" ]; then
+  echo "Python environment missing. Create .venv and install service/requirements.txt first." >&2
+  exit 2
+fi
+exec "$PROJECT_DIR/.venv/bin/python" -m service.control_cli "$@"

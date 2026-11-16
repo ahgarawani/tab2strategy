@@ -1,0 +1,451 @@
+{
+  "name": "STC_Migration_49d09d176ae6_80a46cc9",
+  "id": "076102FE11934BB0ABFF7422807C85B9",
+  "instanceId": "F4C13470194E36C6C85A2397754A794E",
+  "status": 1,
+  "definition": {
+    "grid": {
+      "crossTab": false,
+      "metricsPosition": {
+        "axis": "columns",
+        "index": 0
+      },
+      "rows": [
+        {
+          "name": "src_agency",
+          "id": "36EF5AA6F1244DC8A73CD069E98FDEFF",
+          "type": "attribute",
+          "forms": [
+            {
+              "id": "45C11FA478E745FEA08D781CEA190FE5",
+              "name": "ID",
+              "dataType": "UTF8Char",
+              "baseFormCategory": "ID",
+              "baseFormType": "text"
+            }
+          ],
+          "elements": [
+            {
+              "formValues": [
+                "DCA"
+              ],
+              "id": "hDCA;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DCWP"
+              ],
+              "id": "hDCWP;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DEP"
+              ],
+              "id": "hDEP;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DFTA"
+              ],
+              "id": "hDFTA;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DHS"
+              ],
+              "id": "hDHS;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DOB"
+              ],
+              "id": "hDOB;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DOE"
+              ],
+              "id": "hDOE;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DOHMH"
+              ],
+              "id": "hDOHMH;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DOITT"
+              ],
+              "id": "hDOITT;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DOT"
+              ],
+              "id": "hDOT;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DPR"
+              ],
+              "id": "hDPR;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "DSNY"
+              ],
+              "id": "hDSNY;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "EDC"
+              ],
+              "id": "hEDC;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "HPD"
+              ],
+              "id": "hHPD;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "NYPD"
+              ],
+              "id": "hNYPD;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "OSE"
+              ],
+              "id": "hOSE;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            },
+            {
+              "formValues": [
+                "TLC"
+              ],
+              "id": "hTLC;36EF5AA6F1244DC8A73CD069E98FDEFF"
+            }
+          ]
+        }
+      ],
+      "columns": [
+        {
+          "name": "Metrics",
+          "id": "00000000000000000000000000000000",
+          "type": "templateMetrics",
+          "elements": [
+            {
+              "name": "Requests",
+              "id": "A96ECD1312F44F9A865483D4D043E855",
+              "type": "metric",
+              "min": 13,
+              "max": 381388,
+              "dataType": "Int64",
+              "numberFormatting": {}
+            },
+            {
+              "name": "Closed Rate",
+              "id": "0B8D9FFFB041449B938B90DDDB336B2B",
+              "type": "metric",
+              "min": 0.698877501220107,
+              "max": 1.0,
+              "dataType": "double",
+              "numberFormatting": {}
+            }
+          ]
+        }
+      ],
+      "sorting": {
+        "rows": [],
+        "columns": [],
+        "pageBy": []
+      },
+      "thresholds": []
+    }
+  },
+  "data": {
+    "currentPageBy": [],
+    "paging": {
+      "total": 17,
+      "current": 17,
+      "offset": 0,
+      "limit": 1000
+    },
+    "headers": {
+      "rows": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          9
+        ],
+        [
+          10
+        ],
+        [
+          11
+        ],
+        [
+          12
+        ],
+        [
+          13
+        ],
+        [
+          14
+        ],
+        [
+          15
+        ],
+        [
+          16
+        ]
+      ],
+      "columns": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "metricValues": {
+      "raw": [
+        [
+          13,
+          1.0
+        ],
+        [
+          5418,
+          1.0
+        ],
+        [
+          46555,
+          0.9911502524
+        ],
+        [
+          121,
+          1.0
+        ],
+        [
+          8622,
+          0.9936209696
+        ],
+        [
+          26489,
+          0.9993959757
+        ],
+        [
+          238,
+          1.0
+        ],
+        [
+          17962,
+          0.8948335375
+        ],
+        [
+          148,
+          1.0
+        ],
+        [
+          68616,
+          0.9063192258
+        ],
+        [
+          26220,
+          0.9168954996
+        ],
+        [
+          163519,
+          0.9930466796
+        ],
+        [
+          7369,
+          0.9990500746
+        ],
+        [
+          212489,
+          0.9984140356
+        ],
+        [
+          381388,
+          1.0
+        ],
+        [
+          30735,
+          0.9999023914
+        ],
+        [
+          4098,
+          0.6988775012
+        ]
+      ],
+      "formatted": [
+        [
+          "13",
+          "1"
+        ],
+        [
+          "5418",
+          "1"
+        ],
+        [
+          "46555",
+          "0.9911502524"
+        ],
+        [
+          "121",
+          "1"
+        ],
+        [
+          "8622",
+          "0.9936209696"
+        ],
+        [
+          "26489",
+          "0.9993959757"
+        ],
+        [
+          "238",
+          "1"
+        ],
+        [
+          "17962",
+          "0.8948335375"
+        ],
+        [
+          "148",
+          "1"
+        ],
+        [
+          "68616",
+          "0.9063192258"
+        ],
+        [
+          "26220",
+          "0.9168954996"
+        ],
+        [
+          "163519",
+          "0.9930466796"
+        ],
+        [
+          "7369",
+          "0.9990500746"
+        ],
+        [
+          "212489",
+          "0.9984140356"
+        ],
+        [
+          "381388",
+          "1"
+        ],
+        [
+          "30735",
+          "0.9999023914"
+        ],
+        [
+          "4098",
+          "0.6988775012"
+        ]
+      ],
+      "extras": [
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ],
+        [
+          {},
+          {}
+        ]
+      ]
+    }
+  },
+  "promptOrdering": []
+}

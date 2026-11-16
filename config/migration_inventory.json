@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "description": "Active two-workbook demo and user lab workbooks. Historical stress candidates and golden seed inputs remain archived as evidence outside this active inventory.",
+  "input_glob": "inputs/demo/*.twb*",
+  "manifests": []
+}

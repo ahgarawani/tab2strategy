@@ -1,0 +1,111 @@
+{
+  "report": {
+    "information": {
+      "dateCreated": "2026-11-14T08:54:32.247Z",
+      "dateModified": "2026-11-14T08:54:32.247Z",
+      "versionId": "A10F74E8A64B76BCCED2AFA4BE66624C",
+      "acg": 255,
+      "primaryLocale": "en-US",
+      "objectId": "DF0FECC0C64827E87D51BCB60CC95E1E",
+      "subType": "report_grid",
+      "name": "Mosaic Reuse agency 5e69ce4d"
+    },
+    "sourceType": "cube",
+    "dataSource": {
+      "cube": {
+        "objectId": "DE52CD0D269A4D2F84FF4AADEDB28CE7",
+        "subType": "report_emma_cube",
+        "name": "STC_Migration_5132b34f6767_96c6d6f4"
+      }
+    },
+    "grid": {
+      "viewTemplate": {
+        "rows": {
+          "units": [
+            {
+              "id": "7FE5BB77602E42559003644C14BAF81B",
+              "name": "src_agency",
+              "type": "attribute"
+            }
+          ],
+          "sorts": [],
+          "hiddenUnits": [
+            {
+              "id": "9E2F13C8E55E4CE99F34CDFBC1A9C69D",
+              "name": "src_unique_key",
+              "type": "attribute",
+              "forms": [
+                {
+                  "id": "45C11FA478E745FEA08D781CEA190FE5",
+                  "name": "ID"
+                }
+              ]
+            },
+            {
+              "id": "FA9F00F5FDD548949E84776095F0083F",
+              "name": "src_status",
+              "type": "attribute",
+              "forms": [
+                {
+                  "id": "45C11FA478E745FEA08D781CEA190FE5",
+                  "name": "ID"
+                }
+              ]
+            }
+          ]
+        },
+        "columns": {
+          "units": [
+            {
+              "type": "metrics",
+              "elements": [
+                {
+                  "id": "EE57E0433DD44252B29ABF354A939B47",
+                  "name": "Requests",
+                  "subType": "metric"
+                }
+              ]
+            }
+          ],
+          "sorts": []
+        },
+        "pageBy": {
+          "units": [],
+          "sorts": []
+        }
+      },
+      "viewFilter": {}
+    }
+  },
+  "plan": {
+    "revision": "mosaic-consumption-qualification-v1",
+    "source_sha256": "5132b34f67673a069ac9469a5c3b0b5bc5daeb3e29caf2c7fee5f10937e9bbe9",
+    "model_id": "DE52CD0D269A4D2F84FF4AADEDB28CE7",
+    "attribute": {
+      "source_id": "field:8c3c0ccb1586e5f001f70262",
+      "id": "7FE5BB77602E42559003644C14BAF81B",
+      "name": "src_agency",
+      "column": "agency"
+    },
+    "metrics": [
+      {
+        "source_id": "field:165a00063146c7f24ef35229",
+        "id": "EE57E0433DD44252B29ABF354A939B47",
+        "name": "Requests"
+      }
+    ],
+    "folder_id": "25DB10ADCF400D13AF2F0182575DE62A",
+    "target_mode": "mosaic",
+    "consumes_mosaic_model": true,
+    "report_source": {
+      "namespace": "migration_contract",
+      "table": "nyc311_100",
+      "datasource_id": "E1E38443D8494395C69E3FB01EE2711A"
+    },
+    "limitations": [
+      "Native grid diagnostic; no source Tableau dashboard or bar-chart parity"
+    ],
+    "plan_sha256": "5e69ce4d1ceff1d053803a0df16bade616b1bf1d94bd4e49c9b72f1329847dbe",
+    "name": "Mosaic Reuse agency 5e69ce4d"
+  }
+}

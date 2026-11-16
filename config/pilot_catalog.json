@@ -1,0 +1,28 @@
+{
+  "project": "STC Tableau to Strategy migration - Synthetic representative pilots",
+  "caveat": "Synthetic domains and user-authored workbook specifications, not actual STC content and not verified importable Tableau workbooks.",
+  "reference_inventory": {"unique_workbooks":192,"dashboards":699,"sheets":5871,"workbooks_over_20_sheets":84},
+  "pilots": [
+    {"id":"finance_collections", "domain":"Finance", "source_analogues":["Teradata invoices","Oracle CRM","Excel plan"],"postgres_sources":["billing.invoice_payments","crm.accounts","planning.collection_targets"],"source_view":"mart.finance_vs_target","tableau_workbook_title":"Finance Revenue Assurance & Collections","target_project":"Finance","complexity":"high","worksheets":24,"dashboards":[
+      {"title":"Collection Control Tower","visualizations":["Billed vs Collected KPI", "Collection Rate by Month line", "Attainment vs Target grouped bar", "Region Contribution map", "Segment Mix treemap", "Government Account Exception grid", "Collection Rate Heatmap", "Top Priority Accounts table"],"interactions":["Region selector","Segment selector","Month range","Cross-filter region to detail","Drill region to account"]},
+      {"title":"Government Exposure Analysis","visualizations":["Outstanding balance trend","Government cohort waterfall","Invoice aging stack","Monthly variance table","Target attainment gauge","Collection breakdown"],"interactions":["Date parameter","Government filter","Dashboard navigation"]}
+    ],"calculated_fields":[
+      {"name":"Collection Rate","tableau":"SUM([Collected Amount])/SUM([Billed Amount])","treatment":"candidate","grain":"dynamic grouping"},
+      {"name":"Target Attainment","tableau":"SUM([Collected Amount])/SUM([Target Amount])","treatment":"review","risk":"Targets monthly grain: joining at invoice grain duplicates target"},
+      {"name":"Customer lifetime billed","tableau":"{ FIXED [Account ID] : SUM([Billed Amount]) }","treatment":"manual","risk":"LOD fixed grain and filter order"},
+      {"name":"Running Collections","tableau":"RUNNING_SUM(SUM([Collected Amount]))","treatment":"manual","risk":"Table calculation partition/addressing"}
+    ],"nonsemantic":["dashboard navigation","tooltip actions","subscription schedule","object-level security"]},
+    {"id":"itops_bau", "domain":"IT", "source_analogues":["sqlproxy","JIRA data pipeline","PostgreSQL operational service"],"postgres_sources":["itops.service_tickets"],"source_view":"mart.it_monthly","tableau_workbook_title":"BaU Service Performance - JIRA Monthly Summary","target_project":"IT","complexity":"medium","worksheets":17,"dashboards":[
+      {"title":"Operations SLA Cockpit","visualizations":["Tickets Opened KPI","Tickets Resolved KPI","Backlog Trend stacked area","Resolution Time by Team box plot","Priority Mix donut","System/Team matrix","Late Resolutions exceptions table"],"interactions":["Team selector","Priority parameter","Drill team to system","Dashboard filter action"]}
+    ],"calculated_fields":[
+      {"name":"Closure Rate","tableau":"SUM([Resolved Count])/SUM([Opened Count])","treatment":"candidate","grain":"team by month"},
+      {"name":"SLA Breach Rate","tableau":"SUM(IIF([Resolution Hours] > 48,1,0))/COUNT([Ticket ID])","treatment":"manual","risk":"Row-level conditional aggregation, null handling and SLA policy"}
+    ],"nonsemantic":["conditional formatting","RLS per IT team"]},
+    {"id":"network_qos", "domain":"Network", "source_analogues":["Network operational warehouse","CSV alarm metadata"],"postgres_sources":["networkops.cell_incidents"],"source_view":"mart.network_daily","tableau_workbook_title":"Network Availability & Customer Impact","target_project":"Network","complexity":"high","worksheets":22,"dashboards":[
+      {"title":"Network Availability Overview","visualizations":["Incidents KPI","Critical Incidents KPI","Downtime Minutes trend","Regional Incidents heat map","Impacted Subscribers bar","Site Availability Pareto","Incident Details grid","Incident Geographic map"],"interactions":["Region selector","Date range filter","Severity selector","Viz-as-filter actions"]}
+    ],"calculated_fields":[
+      {"name":"Critical Fraction","tableau":"SUM([Critical Incidents])/SUM([Incidents])","treatment":"candidate","grain":"region by day"},
+      {"name":"Cumulative Downtime","tableau":"WINDOW_SUM(SUM([Minutes Down]))","treatment":"manual","risk":"Window definition and sort order"}
+    ],"nonsemantic":["map geocoding","subscription","map drill"]}
+  ]
+}

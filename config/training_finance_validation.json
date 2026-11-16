@@ -1,0 +1,13 @@
+{
+  "source_table": "billing.invoice_payments",
+  "group_column": "channel",
+  "filter_context": "All invoices; no filters; sum billed_amount and count non-NULL invoice_id by channel",
+  "reference_sql_file": "config/training_finance_validation.sql",
+  "reference_sql_statement_index": 0,
+  "metric_columns": {"Revenue": "revenue", "Invoices": "invoices"},
+  "absolute_tolerances": {"revenue": "0", "invoices": "0"},
+  "tableau_exports": {
+    "revenue": {"path": "outputs/training/tableau_exports/revenue.tsv", "header": ["channel", ""]},
+    "invoices": {"path": "outputs/training/tableau_exports/invoices.tsv", "header": ["channel", ""]}
+  }
+}

@@ -1,0 +1,98 @@
+"""One CLI argument registry also drives every TUI form and navigation page."""
+import argparse
+from dataclasses import dataclass
+import shlex
+
+PAGES=('Overview','Pipeline','Inventory','Artifacts','Reviews','Tools','Learn')
+COMMAND_PAGES={
+ 'status':'Overview','runs':'Overview','modes':'Overview',
+ 'plan':'Pipeline','configure':'Pipeline','run':'Pipeline','resume':'Pipeline','validate':'Pipeline',
+ 'sync':'Inventory','list':'Inventory','inventory':'Inventory','show':'Inventory',
+ 'artifacts':'Artifacts','inspect':'Artifacts',
+ 'reviews':'Reviews','review-template':'Reviews','review-apply':'Reviews','review-overlay':'Reviews',
+ 'doctor':'Tools','parity':'Tools','help':'Tools','glossary':'Learn'}
+LABELS={'status':'Migration status','runs':'Pipeline runs','modes':'Operating modes',
+ 'plan':'Plan a workbook offline','configure':'Attach validation references','run':'Execute pending stages',
+ 'resume':'Resume a run','validate':'Fresh model/chart validation','sync':'Refresh local inventory',
+ 'list':'Browse inventory','inventory':'Browse inventory (alias)','show':'Object details',
+ 'artifacts':'List artifacts','inspect':'Read an artifact','reviews':'Review queue',
+ 'review-template':'Create a decision template','review-apply':'Record a supplied human decision',
+ 'review-overlay':'Export approved naming','doctor':'Environment checks','parity':'Compare screenshots',
+ 'help':'Command help','glossary':'Search terminology and states'}
+EFFECTS={'plan':'Local files only; no vendor calls','configure':'Local reference snapshots only',
+ 'run':'Writes real Strategy objects and may publish to your Library',
+ 'resume':'Continues real vendor operations from saved journals',
+ 'validate':'Real model/chart queries; updates local evidence',
+ 'sync':'Rebuilds the local evidence index; no vendor probe',
+ 'review-template':'Writes a local review form','review-apply':'Records supplied approval locally; no deployment',
+ 'review-overlay':'Writes a local naming overlay','parity':'Writes image-comparison evidence locally',
+ 'doctor':'Local checks; --live additionally contacts Strategy'}
+
+@dataclass
+class Field:
+    action: object
+    global_option: bool=False
+    @property
+    def key(self):return self.action.dest
+    @property
+    def flag(self):return next((f for f in self.action.option_strings if f.startswith('--')),None)
+    @property
+    def boolean(self):return isinstance(self.action,(argparse._StoreTrueAction,argparse._StoreFalseAction))
+    @property
+    def default(self):
+        return self.action.default if self.action.default not in (None,argparse.SUPPRESS) else (False if self.boolean else '')
+    @property
+    def required(self):return self.action.required or (not self.flag and self.action.nargs not in ('?','*'))
+    @property
+    def description(self):return self.action.help or self.key.replace('_',' ')
+    @property
+    def label(self):return (self.flag or self.key)+(' *' if self.required else '')+(' [output]' if self.global_option else '')
+
+@dataclass
+class Action:
+    command: str
+    parser: object
+    fields: list
+    description: str
+    @property
+    def page(self):return COMMAND_PAGES[self.command]
+    @property
+    def label(self):return LABELS.get(self.command,self.command)
+    @property
+    def effect(self):return EFFECTS.get(self.command,'Read retained local information; no vendor writes')
+    def defaults(self):return {f.key:f.default for f in self.fields}
+    def arguments(self,values):
+        global_args=[];local=[]
+        for f in self.fields:
+            value=values.get(f.key,f.default);dest=global_args if f.global_option else local
+            if f.required and value in ('',None):raise ValueError('Required field: '+f.label)
+            if f.boolean:
+                if bool(value)!=bool(f.default):dest.append(f.flag)
+            elif f.flag:
+                if value not in ('',None) and str(value)!=str(f.default):dest.extend([f.flag,str(value)])
+                elif f.required and value not in ('',None):dest.extend([f.flag,str(value)])
+            elif value not in ('',None):dest.append(str(value))
+        return global_args+[self.command]+local
+    def equivalent(self,values):
+        preview=dict(values)
+        for f in self.fields:
+            if f.required and preview.get(f.key) in ('',None):preview[f.key]='<'+f.key+'>'
+        return shlex.join(['./migrate',*self.arguments(preview)])
+    def clear_exclusive_peers(self,values,field):
+        if values.get(field.key) in ('',None,False):return
+        for group in self.parser._mutually_exclusive_groups:
+            if field.action in group._group_actions:
+                for action in group._group_actions:
+                    if action is not field.action:values[action.dest]=''
+
+
+def catalog(parser):
+    sub=next(a for a in parser._actions if isinstance(a,argparse._SubParsersAction))
+    globals=[Field(a,True) for a in parser._actions if a.dest in ('json','color','no_color')]
+    result=[]
+    for command,child in sub.choices.items():
+        if command not in COMMAND_PAGES:raise ValueError('CLI action has no TUI page: '+command)
+        fields=[Field(a) for a in child._actions if not isinstance(a,argparse._HelpAction)]
+        help_action=next((a for a in sub._choices_actions if a.dest==command),None)
+        result.append(Action(command,child,fields+globals,help_action.help if help_action else command))
+    return sorted(result,key=lambda a:list(COMMAND_PAGES).index(a.command))

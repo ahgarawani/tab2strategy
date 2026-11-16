@@ -1,0 +1,155 @@
+{
+  "sourceType": "custom_sql_free_form",
+  "grid": {
+    "viewTemplate": {
+      "rows": {
+        "units": [
+          {
+            "id": "F5152B8CCBB542C3A366C91EB5D6E061",
+            "name": "Agency",
+            "type": "attribute",
+            "forms": [
+              {
+                "id": "45C11FA478E745FEA08D781CEA190FE5",
+                "name": "ID"
+              }
+            ]
+          }
+        ],
+        "sorts": []
+      },
+      "columns": {
+        "units": [
+          {
+            "type": "metrics",
+            "elements": [
+              {
+                "id": "73C6F8FD8E854B7BA8D84986E6EF1026",
+                "name": "Requests",
+                "subType": "metric"
+              }
+            ]
+          }
+        ],
+        "sorts": []
+      },
+      "pageBy": {
+        "units": [],
+        "sorts": []
+      }
+    },
+    "viewFilter": {}
+  },
+  "dataSource": {
+    "dataTemplate": {
+      "units": [
+        {
+          "id": "F5152B8CCBB542C3A366C91EB5D6E061",
+          "name": "Agency",
+          "type": "attribute",
+          "forms": [
+            {
+              "id": "45C11FA478E745FEA08D781CEA190FE5",
+              "name": "ID"
+            }
+          ],
+          "nonAggregatable": false
+        },
+        {
+          "type": "metrics",
+          "elements": [
+            {
+              "id": "73C6F8FD8E854B7BA8D84986E6EF1026",
+              "name": "Requests",
+              "subType": "metric"
+            }
+          ]
+        }
+      ]
+    },
+    "table": {
+      "physicalTable": {
+        "columns": [
+          {
+            "id": "8BCD44083C0D42158600EEE82C3177B3",
+            "name": "group_key",
+            "dataType": {
+              "type": "variable_length_string",
+              "precision": 32000,
+              "scale": 0
+            }
+          },
+          {
+            "id": "307F84B00FFF421BAE110720C647813B",
+            "name": "metric_value",
+            "dataType": {
+              "type": "int64",
+              "precision": 0,
+              "scale": 0
+            }
+          }
+        ],
+        "sqlExpression": {
+          "tree": {
+            "function": "concat_no_blank",
+            "children": [
+              {
+                "type": "constant",
+                "variant": {
+                  "type": "string",
+                  "value": "SELECT \"agency\" AS \"group_key\", COUNT(\"unique_key\") AS \"metric_value\" FROM \"public_data\".\"nyc311\" GROUP BY \"agency\""
+                }
+              }
+            ],
+            "type": "operator"
+          }
+        }
+      },
+      "attributes": [
+        {
+          "id": "F5152B8CCBB542C3A366C91EB5D6E061",
+          "name": "Agency",
+          "forms": [
+            {
+              "id": "45C11FA478E745FEA08D781CEA190FE5",
+              "name": "ID",
+              "category": "ID",
+              "type": "system",
+              "displayFormat": "text",
+              "expression": {
+                "tree": {
+                  "type": "column_reference",
+                  "objectId": "8BCD44083C0D42158600EEE82C3177B3",
+                  "name": "group_key"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "73C6F8FD8E854B7BA8D84986E6EF1026",
+          "name": "Requests",
+          "dataType": {
+            "type": "int64",
+            "precision": 0,
+            "scale": 0
+          },
+          "expression": {
+            "tree": {
+              "type": "column_reference",
+              "objectId": "307F84B00FFF421BAE110720C647813B",
+              "name": "metric_value"
+            }
+          }
+        }
+      ],
+      "dataSource": {
+        "objectId": "E1E38443D8494395C69E3FB01EE2711A",
+        "subType": "db_role_import",
+        "name": "STC_POC_PostgreSQL_SDS"
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "k": "W62",
+  "n": "FIN | Commercial Summary / Invoices",
+  "key": "W62",
+  "name": "FIN | Commercial Summary / Invoices",
+  "isGrid": false,
+  "visualizationType": "bar_chart",
+  "definition": {
+    "grid": {
+      "crossTab": true,
+      "metricsPosition": {
+        "axis": "columns",
+        "index": 1
+      },
+      "rows": [],
+      "columns": [
+        {
+          "name": "Sales Channel",
+          "id": "10719DB3B9D243E6998DBC508B5185E7",
+          "type": "attribute",
+          "forms": [
+            {
+              "id": "45C11FA478E745FEA08D781CEA190FE5",
+              "name": "ID",
+              "dataType": "longVarChar",
+              "baseFormCategory": "ID",
+              "baseFormType": "text"
+            }
+          ],
+          "elements": [
+            {
+              "formValues": [
+                "Digital"
+              ],
+              "id": "hDigital;10719DB3B9D243E6998DBC508B5185E7"
+            },
+            {
+              "formValues": [
+                "Partner"
+              ],
+              "id": "hPartner;10719DB3B9D243E6998DBC508B5185E7"
+            },
+            {
+              "formValues": [
+                "Retail"
+              ],
+              "id": "hRetail;10719DB3B9D243E6998DBC508B5185E7"
+            }
+          ]
+        },
+        {
+          "name": "Metrics",
+          "id": "00000000000000000000000000000000",
+          "type": "templateMetrics",
+          "elements": [
+            {
+              "name": "Invoices",
+              "id": "3BC0A7A038EC4848B37CCD4270FC2DEF",
+              "type": "metric",
+              "min": 31666,
+              "max": 31667,
+              "dataType": "Int64",
+              "numberFormatting": {}
+            }
+          ]
+        }
+      ],
+      "sorting": {
+        "rows": [],
+        "columns": [],
+        "pageBy": []
+      },
+      "thresholds": []
+    }
+  },
+  "data": {
+    "paging": {
+      "total": 1,
+      "current": 1,
+      "offset": 0,
+      "limit": 1000
+    },
+    "headers": {
+      "rows": [],
+      "columns": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "metricValues": {
+      "raw": [
+        [
+          31667,
+          31667,
+          31666
+        ]
+      ],
+      "formatted": [
+        [
+          "31667",
+          "31667",
+          "31666"
+        ]
+      ],
+      "extras": [
+        [
+          {},
+          {},
+          {}
+        ]
+      ]
+    }
+  },
+  "promptOrdering": []
+}

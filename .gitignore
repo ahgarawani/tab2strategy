@@ -1,0 +1,46 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local data, vendor distributions, runtime state and evidence
+inputs/*
+!inputs/.gitkeep
+outputs/*
+!outputs/.gitkeep
+secrets/*
+!secrets/.gitkeep
+project_init/
+# Private course-derived study packs and generated document renders
+docs/study/
+
+# Python environments, build products and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Editor and operating-system clutter
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.log
+*.tmp
+*.bak

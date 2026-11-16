@@ -1,0 +1,391 @@
+{
+  "k": "W62",
+  "n": "Resolution Hours by Agency",
+  "key": "W62",
+  "name": "Resolution Hours by Agency",
+  "isGrid": false,
+  "visualizationType": "bar_chart",
+  "definition": {
+    "grid": {
+      "crossTab": false,
+      "metricsPosition": {
+        "axis": "columns",
+        "index": 0
+      },
+      "rows": [
+        {
+          "name": "Agency",
+          "id": "4C3848FB680E43BE8D4AA5B0C91932F8",
+          "type": "attribute",
+          "forms": [
+            {
+              "id": "45C11FA478E745FEA08D781CEA190FE5",
+              "name": "ID",
+              "dataType": "longVarChar",
+              "baseFormCategory": "ID",
+              "baseFormType": "text"
+            }
+          ],
+          "elements": [
+            {
+              "formValues": [
+                "DCA"
+              ],
+              "id": "hDCA;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DCWP"
+              ],
+              "id": "hDCWP;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DEP"
+              ],
+              "id": "hDEP;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DFTA"
+              ],
+              "id": "hDFTA;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DHS"
+              ],
+              "id": "hDHS;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DOB"
+              ],
+              "id": "hDOB;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DOE"
+              ],
+              "id": "hDOE;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DOHMH"
+              ],
+              "id": "hDOHMH;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DOITT"
+              ],
+              "id": "hDOITT;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DOT"
+              ],
+              "id": "hDOT;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DPR"
+              ],
+              "id": "hDPR;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "DSNY"
+              ],
+              "id": "hDSNY;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "EDC"
+              ],
+              "id": "hEDC;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "HPD"
+              ],
+              "id": "hHPD;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "NYPD"
+              ],
+              "id": "hNYPD;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "OSE"
+              ],
+              "id": "hOSE;4C3848FB680E43BE8D4AA5B0C91932F8"
+            },
+            {
+              "formValues": [
+                "TLC"
+              ],
+              "id": "hTLC;4C3848FB680E43BE8D4AA5B0C91932F8"
+            }
+          ]
+        }
+      ],
+      "columns": [
+        {
+          "name": "Metrics",
+          "id": "00000000000000000000000000000000",
+          "type": "templateMetrics",
+          "elements": [
+            {
+              "name": "Average Resolution Hours",
+              "id": "6D5F54CDDF1146A686AB21817404EFBA",
+              "type": "metric",
+              "min": 4.1564903280854,
+              "max": 9750.257637083798,
+              "dataType": "double",
+              "numberFormatting": {}
+            }
+          ]
+        }
+      ],
+      "sorting": {
+        "rows": [],
+        "columns": [],
+        "pageBy": []
+      },
+      "thresholds": []
+    }
+  },
+  "data": {
+    "paging": {
+      "total": 17,
+      "current": 17,
+      "offset": 0,
+      "limit": 1000
+    },
+    "headers": {
+      "rows": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          9
+        ],
+        [
+          10
+        ],
+        [
+          11
+        ],
+        [
+          12
+        ],
+        [
+          13
+        ],
+        [
+          14
+        ],
+        [
+          15
+        ],
+        [
+          16
+        ]
+      ],
+      "columns": [
+        [
+          0
+        ]
+      ]
+    },
+    "metricValues": {
+      "raw": [
+        [
+          698.9833333333
+        ],
+        [
+          208.7906146179
+        ],
+        [
+          326.5247981046
+        ],
+        [
+          162.0614325069
+        ],
+        [
+          43.7469473971
+        ],
+        [
+          1188.8465871338
+        ],
+        [
+          4149.3612044818
+        ],
+        [
+          9750.2576370838
+        ],
+        [
+          239.4345720721
+        ],
+        [
+          462.8914424484
+        ],
+        [
+          7129.5466674984
+        ],
+        [
+          120.2659305034
+        ],
+        [
+          915.2764579372
+        ],
+        [
+          390.6375576265
+        ],
+        [
+          4.1564903281
+        ],
+        [
+          169.9142527875
+        ],
+        [
+          1086.8656308194
+        ]
+      ],
+      "formatted": [
+        [
+          "698.9833333333"
+        ],
+        [
+          "208.7906146179"
+        ],
+        [
+          "326.5247981046"
+        ],
+        [
+          "162.0614325069"
+        ],
+        [
+          "43.7469473971"
+        ],
+        [
+          "1188.8465871338"
+        ],
+        [
+          "4149.3612044818"
+        ],
+        [
+          "9750.2576370838"
+        ],
+        [
+          "239.4345720721"
+        ],
+        [
+          "462.8914424484"
+        ],
+        [
+          "7129.5466674984"
+        ],
+        [
+          "120.2659305034"
+        ],
+        [
+          "915.2764579372"
+        ],
+        [
+          "390.6375576265"
+        ],
+        [
+          "4.1564903281"
+        ],
+        [
+          "169.9142527875"
+        ],
+        [
+          "1086.8656308194"
+        ]
+      ],
+      "extras": [
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ],
+        [
+          {}
+        ]
+      ]
+    }
+  },
+  "promptOrdering": []
+}

@@ -1,0 +1,21 @@
+# OPTIONAL overlay for REAL Tableau Server in a Container.
+# Must build the vendor's image yourself with Tableau's official setup tool,
+# supply a valid Tableau Server license and adequate x86_64 host resources.
+# Not used by the normal demo; do NOT mistake this file for a public image.
+services:
+  tableau-server:
+    profiles: [tableau-server]
+    image: ${TABLEAU_SERVER_IMAGE:?Build a licensed Tableau image using Tableau's official setup tool}
+    environment:
+      LICENSE_KEY: ${TABLEAU_SERVER_LICENSE_KEY:?Tableau Server license required}
+      TABLEAU_USERNAME: ${TABLEAU_ADMIN_USER:-poc_admin}
+      TABLEAU_PASSWORD_FILE: /run/secrets/tableau_admin_password
+    secrets: [tableau_admin_password]
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      warehouse: {condition: service_healthy}
+    networks: [warehouse_private, integration_outbound]
+secrets:
+  tableau_admin_password:
+    file: ./secrets/tableau_admin_password.txt

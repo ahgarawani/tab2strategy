@@ -1,0 +1,75 @@
+name: stc-real-platform-poc
+services:
+  warehouse:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-stc_poc}
+      POSTGRES_USER: ${PGADMIN_USER:-poc_owner}
+      POSTGRES_PASSWORD: ${PGADMIN_PASSWORD:?Copy .env.example to .env and set a strong PGADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:${PGHOST_PORT:-54329}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./warehouse/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-stc_poc} && psql -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-stc_poc} -tAc "SELECT 1 FROM mart.finance_vs_target LIMIT 1" | grep -q 1']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [warehouse_private, warehouse_host]
+
+  provision:
+    build: ./service
+    profiles: [provision]
+    depends_on:
+      warehouse: {condition: service_healthy}
+    environment:
+      PGHOST: warehouse
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-stc_poc}
+      PGUSER: ${PGADMIN_USER:-poc_owner}
+      PGPASSWORD: ${PGADMIN_PASSWORD}
+      TABLEAU_READER_PASSWORD: ${TABLEAU_READER_PASSWORD:?Set TABLEAU_READER_PASSWORD}
+      STRATEGY_READER_PASSWORD: ${STRATEGY_READER_PASSWORD:?Set STRATEGY_READER_PASSWORD}
+      POC_READER_PASSWORD: ${POC_READER_PASSWORD:?Set POC_READER_PASSWORD}
+    volumes:
+      - ./service:/app/service:ro
+      - ./config:/app/config:ro
+      - ./outputs:/app/outputs
+    command: ["python", "-m", "service.cli", "provision"]
+    networks: [warehouse_private]
+
+  migration:
+    build: ./service
+    depends_on:
+      warehouse: {condition: service_healthy}
+    environment:
+      PGHOST: warehouse
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-stc_poc}
+      PGUSER: poc_migration_ro
+      PGPASSWORD: ${POC_READER_PASSWORD}
+      TABLEAU_SERVER_URL: ${TABLEAU_SERVER_URL:-}
+      TABLEAU_SITE_ID: ${TABLEAU_SITE_ID:-}
+      TABLEAU_PAT_NAME: ${TABLEAU_PAT_NAME:-}
+      TABLEAU_PAT_SECRET: ${TABLEAU_PAT_SECRET:-}
+      STRATEGY_LIBRARY_URL: ${STRATEGY_LIBRARY_URL:-}
+      STRATEGY_PROJECT_ID: ${STRATEGY_PROJECT_ID:-}
+      STRATEGY_USERNAME: ${STRATEGY_USERNAME:-}
+      STRATEGY_PASSWORD: ${STRATEGY_PASSWORD:-}
+    volumes:
+      - ./service:/app/service:ro
+      - ./config:/app/config:ro
+      - ./inputs:/app/inputs
+      - ./outputs:/app/outputs
+    command: ["python", "-m", "service.cli", "run-local"]
+    networks: [warehouse_private, integration_outbound]
+
+networks:
+  warehouse_private:
+    internal: true
+  warehouse_host: {}
+  integration_outbound: {}
+volumes:
+  pgdata: {}

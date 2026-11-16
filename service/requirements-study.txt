@@ -1,0 +1,2 @@
+# Optional local course-exercise preparation; not migration runtime dependencies.
+openpyxl==3.1.5

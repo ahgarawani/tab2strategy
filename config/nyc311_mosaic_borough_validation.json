@@ -1,0 +1,18 @@
+{
+  "source_table": "public_data.nyc311",
+  "group_column": "borough",
+  "filter_context": "All rows; no date/status/department filters",
+  "reference_sql_file": "config/nyc311_mosaic_borough.sql",
+  "reference_sql_statement_index": 0,
+  "metric_columns": {
+    "Requests": "requests",
+    "Closed Rate": "closed_rate"
+  },
+  "absolute_tolerances": {
+    "requests": "0",
+    "closed_rate": "0.0000000001"
+  },
+  "tableau_exports": {},
+  "null_key_label": "__NULL_BOROUGH__",
+  "precision_note": "Typed rate responses observed at ten decimal places. Strict 1e-12 check fails; this POC profile explicitly accepts absolute 1e-10. Rounding location within the vendor stack is unverified."
+}

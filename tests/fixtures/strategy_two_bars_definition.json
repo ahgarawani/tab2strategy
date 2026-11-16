@@ -1,0 +1,100 @@
+{
+  "id": "33471CA28E475A0A4A06AEA40219C956",
+  "name": "NYC311 Resolution Automated 276c4c83",
+  "datasets": [
+    {
+      "name": "NYC311 Resolution Automated 276c4c83",
+      "id": "9FDA1EE5EB4010BA477296B0091AD6B6",
+      "availableObjects": [
+        {
+          "id": "4C3848FB680E43BE8D4AA5B0C91932F8",
+          "name": "Agency",
+          "type": "attribute",
+          "forms": [
+            {
+              "id": "45C11FA478E745FEA08D781CEA190FE5",
+              "name": "ID",
+              "dataType": "longVarChar",
+              "baseFormCategory": "ID",
+              "baseFormType": "text"
+            }
+          ]
+        },
+        {
+          "id": "9568F5CE1C1148E9818A7B11D60070F5",
+          "name": "Requests",
+          "type": "metric"
+        },
+        {
+          "id": "6D5F54CDDF1146A686AB21817404EFBA",
+          "name": "Average Resolution Hours",
+          "type": "metric"
+        }
+      ],
+      "rows": [
+        {
+          "id": "4C3848FB680E43BE8D4AA5B0C91932F8",
+          "name": "Agency",
+          "type": "attribute",
+          "forms": [
+            {
+              "id": "45C11FA478E745FEA08D781CEA190FE5",
+              "name": "ID",
+              "dataType": "longVarChar",
+              "baseFormCategory": "ID",
+              "baseFormType": "text"
+            }
+          ]
+        }
+      ],
+      "columns": [
+        {
+          "id": "00000000000000000000000000000000",
+          "name": "Metrics",
+          "type": "templateMetrics",
+          "elements": [
+            {
+              "name": "Requests",
+              "id": "9568F5CE1C1148E9818A7B11D60070F5",
+              "type": "metric",
+              "dataType": "Int64"
+            },
+            {
+              "name": "Average Resolution Hours",
+              "id": "6D5F54CDDF1146A686AB21817404EFBA",
+              "type": "metric",
+              "dataType": "numeric"
+            }
+          ]
+        }
+      ],
+      "pageBy": []
+    }
+  ],
+  "currentChapter": "K36",
+  "chapters": [
+    {
+      "key": "K36",
+      "name": "Chapter 1",
+      "pages": [
+        {
+          "key": "K53",
+          "name": "Page 1",
+          "visualizations": [
+            {
+              "key": "K52",
+              "name": "Requests by Agency",
+              "visualizationType": "bar_chart"
+            },
+            {
+              "key": "W62",
+              "name": "Resolution Hours by Agency",
+              "visualizationType": "bar_chart"
+            }
+          ]
+        }
+      ],
+      "filters": []
+    }
+  ]
+}

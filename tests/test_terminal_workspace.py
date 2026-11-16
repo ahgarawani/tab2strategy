@@ -79,7 +79,7 @@ class WorkspaceTests(unittest.TestCase):
                     self.assertIn('Run 6',text) # minimum size still shows seven records while running
                     if running:self.assertIn('recent output',text)
                     if width>=110:
-                        self.assertIn('INSPECTOR',text);self.assertIn('Detail 49',text)
+                        self.assertIn('DETAILS',text);self.assertIn('Detail 49',text)
                     self.assertTrue(all(0<=y<height and 0<=x<width for y,x in screen.grid))
 
     def test_empty_search_has_recovery_and_help_preserves_page(self):
@@ -94,7 +94,29 @@ class WorkspaceTests(unittest.TestCase):
             run_workspace(Display([ord('?'),ord('q')]),Terminal,self.app)
         self.assertEqual(self.app.page,'Overview')
         help_text=inspector.call_args.args[3]
-        self.assertIn('G run/resume',help_text);self.assertIn('F3: operation output',help_text)
+        self.assertIn('Enter open workspace',help_text);self.assertIn('F3: operation output',help_text)
+
+    def test_workflow_navigation_and_nested_run_return(self):
+        from service.terminal_workspace import NAV_PAGES
+        self.assertEqual(NAV_PAGES,('Overview','Inventory','Pipeline','Reviews','Artifacts'))
+        self.assertEqual([r.key for r in self.app.view.rows],['Inventory','Pipeline','Reviews','Artifacts'])
+        # Open Migration runs from Overview, enter a run, then back to its list.
+        screen=Display([Terminal.KEY_DOWN,10,10,27,ord('q')])
+        run_workspace(screen,Terminal,self.app)
+        self.assertEqual(self.app.page,'Pipeline');self.assertEqual(self.app.selected().key,'demo')
+        self.assertFalse(self.app.back_stack)
+        self.assertIsNone(self.app.job)
+
+    def test_utilities_return_to_run_and_details_offer_raw_data(self):
+        self.app.navigate('Pipeline');self.app.run='demo';self.app.navigate('Debug',nested=True)
+        run_workspace(Display([Terminal.KEY_F1,27,272,27,ord('q')]),Terminal,self.app)
+        self.assertEqual(self.app.page,'Debug');self.assertEqual(self.app.nav_page(),'Pipeline')
+        self.assertIn('Status: Pending',self.app.readable_detail())
+        self.assertNotIn('"status":',self.app.readable_detail())
+        with patch('service.terminal_workspace.document') as viewer:
+            run_workspace(Display([ord('d'),ord('q')]),Terminal,self.app)
+        self.assertEqual(viewer.call_args.args[3],self.app.detail)
+        self.assertIn('Raw data',viewer.call_args.args[2])
 
     def test_browsing_pages_immediately_queries_and_inspects_actual_records(self):
         for page,command in [('Inventory','list'),('Pipeline','runs'),('Reviews','reviews'),('Artifacts','artifacts'),('Debug','debug')]:
@@ -122,9 +144,8 @@ class WorkspaceTests(unittest.TestCase):
         self.app.toggle_breakpoint();self.assertEqual(self.backend.points,[])
         self.assertIsNone(self.app.job)
     def test_keyboard_tab_and_enter_open_data_without_a_command_form(self):
-        # Open the first run directly, move through Inventory to Artifacts,
-        # expand the selected JSON, return, exit.
-        screen=Display([10,Terminal.KEY_RIGHT,Terminal.KEY_RIGHT,10,27,ord('q')],height=32,width=130)
+        # Open inventory from Overview, then navigate to evidence and read a file.
+        screen=Display([10,Terminal.KEY_RIGHT,Terminal.KEY_RIGHT,Terminal.KEY_RIGHT,10,27,ord('q')],height=32,width=130)
         with patch('service.terminal_workspace.form',side_effect=AssertionError('Unexpected form')):
             self.assertEqual(run_workspace(screen,Terminal,self.app),0)
         self.assertEqual(self.app.page,'Artifacts');self.assertEqual(self.app.run,'demo')

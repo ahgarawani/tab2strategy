@@ -17,8 +17,14 @@ import sys
 import threading
 import time
 
-from .interface_catalog import PAGES, catalog
+from .interface_catalog import catalog
 from .terminal_menu import put, edit_text, form, read_key
+
+
+NAV_PAGES=('Overview','Inventory','Pipeline','Reviews','Artifacts')
+PAGE_LABELS={'Overview':'Overview','Inventory':'Source inventory','Pipeline':'Migration runs',
+             'Reviews':'Review queue','Artifacts':'Files & evidence','Debug':'Run stages',
+             'Tools':'Environment checks','Learn':'Reference help'}
 
 
 COMPACT_STATES={
@@ -118,7 +124,7 @@ class Workspace:
         self.page='Overview';self.row=0;self.search='';self.kind='';self.state_filter='';self.run=None;self.subject=None
         self.view=View('',(),[]);self.detail=None;self.scroll=0;self.job=None
         self.message='Ready. Browsing is local; execution starts only from an explicit action.'
-        self.history=[];self.replay_snapshot=None;self.forms={};self._detail_key=None
+        self.history=[];self.replay_snapshot=None;self.forms={};self._detail_key=None;self.back_stack=[]
         self.reload()
 
     def query(self,argv):return self.backend.query(argv)
@@ -142,24 +148,32 @@ class Workspace:
         old=self.selected()
         try:
             page=self.page
-            if page in ('Overview','Pipeline'):
+            if page=='Overview':
+                estate=self.query(['status']);runs=self.refresh_runs()
+                counts=estate.get('objects_by_kind',{})
+                reviews=sum(estate.get('reviews_by_status',{}).values())
+                destinations=[
+                    ('Inventory',str(sum(counts.values()))+' objects','Browse source definitions and their migration states.'),
+                    ('Pipeline',str(len(runs))+' runs','Plan a workbook, attach references, then execute and validate its stages.'),
+                    ('Reviews',str(reviews)+' items','Resolve recorded questions with supplied human decisions.'),
+                    ('Artifacts','Saved files','Read definitions, validation results and retained evidence.')]
+                self.view=View('Start here',('WORKSPACE','RECORDED'),[
+                    Row(key,(PAGE_LABELS[key],count),{'Purpose':purpose,'Next step':'Press Enter to open '+PAGE_LABELS[key]+'.'})
+                    for key,count,purpose in destinations],
+                    'Inventory → runs → review → evidence. N: new offline plan',
+                    'No local evidence yet. Press N to plan a workbook.')
+            elif page=='Pipeline':
                 runs=sorted(self.refresh_runs(),key=lambda r:r.get('updated_at',''),reverse=True)
                 rows=[Row(r['name'],(r['name'],('Retired · ' if r.get('target_lifecycle')=='retired' else '')+self.state_label(r['status']),r.get('route','')),
                           r,['status',r['name']]) for r in runs]
-                summary='Select a run to inspect its stages. N: new plan | Enter: open debugger'
-                if page=='Overview':
-                    estate=self.query(['status'])
-                    counts=estate.get('objects_by_kind',{})
-                    summary=' · '.join(f'{counts.get(k,0)} {label}' for k,label in
-                        [('workbook','workbooks'),('dashboard','dashboards'),('worksheet','worksheets'),('mosaic_model','Mosaic models')])
-                    summary+=' · '+str(sum(estate.get('reviews_by_status',{}).values()))+' review items'
-                self.view=View('Migration overview' if page=='Overview' else 'Pipeline runs',('RUN','STATE','ROUTE'),rows,summary,
-                               'No runs yet. Press N to plan a genuine Tableau workbook offline.')
+                self.view=View('Migration runs',('RUN','STATE','ROUTE'),rows,
+                    'N: plan workbook | Enter: open selected run and its stages',
+                    'No runs yet. Press N to plan a genuine Tableau workbook offline.')
             elif page=='Inventory':
                 args=['list','--limit','0']+(['--kind',self.kind] if self.kind else [])
                 if self.state_filter:args+=['--state',self.state_filter]
                 objects=self.query(args)
-                self.view=View('Inventory'+(' / '+self.kind if self.kind else ''),('NAME','KIND','STATE'),[
+                self.view=View('Source inventory'+(' / '+self.kind if self.kind else ''),('NAME','KIND','STATE'),[
                     Row(o['id'],(o['name'],o['kind'],self.state_label(o['state'])),o,['show',o['id']]) for o in objects],
                     'Retained evidence | Type: '+(self.kind or 'all')+' | State: '+(self.state_filter or 'all')+' | R: sync',
                     'No matching inventory objects. Press R to scan configured local workbooks and evidence.')
@@ -174,23 +188,23 @@ class Workspace:
                 if not self.run or self.run not in {r['name'] for r in runs}:
                     self.run=runs[0]['name'] if runs else None
                 if not self.run and not (page=='Artifacts' and self.subject):
-                    self.view=View(page,(),[],empty='No planned runs. Press N to create an offline plan.');return
+                    self.view=View(page,(),[],empty='No planned runs. Open Migration runs and press N to create an offline plan.');return
                 if page=='Artifacts':
                     subject=self.subject or self.run
                     data=self.query(['artifacts',subject])
-                    self.view=View('Artifacts / '+subject,('FILE','BYTES'),[
+                    self.view=View('Files & evidence / '+subject,('FILE','BYTES'),[
                         Row(a['path'],(a['path'],a['bytes']),a,['inspect',subject,a['path']]) for a in data['artifacts'] if not a['path'].startswith('debug/blobs/')],
-                        'Select an artifact to read it immediately | O: choose run | Enter: full inspector')
+                        'Select an artifact to read it immediately | O: choose run | Enter: readable details | D: raw data')
                 else:
                     data=self.query(['debug',self.run]);self.history=data['snapshots']
-                    self.view=View('Debugger / '+self.run,('STAGE','STATE','BREAKPOINT'),[
+                    self.view=View('Migration runs / '+self.run+' / Stages',('STAGE','STATE','BREAKPOINT'),[
                         Row(s['key'],(s['title'],self.state_label(s['status']),
                             '●' if s['key'] in data['breakpoints'] else ''),s) for s in data['stages']],
                         'Next: '+str(data['next_stage'] or 'complete')+' | '+self.states.get(data['status'],data['status'])+
                         ' | Snapshots: '+str(len(self.history)))
                     self.debug_data=data
             elif page=='Tools':
-                self.view=View('Environment and tools',('CHECK','STATE','DETAIL'),[],
+                self.view=View('Environment checks',('CHECK','STATE','DETAIL'),[],
                     'Local checks | L: explicitly run read-only live discovery | F2: all tools')
                 data=self.query(['doctor'])
                 self.view.rows=[Row(c['check'],(c['check'],'Available' if c['available'] else 'Missing',c['detail']),c) for c in data['checks']]
@@ -229,8 +243,56 @@ class Workspace:
             else:self.detail=item.data
         except Exception as error:self.detail={'message':str(error)}
 
-    def navigate(self,page):
+    def navigate(self,page,nested=False):
+        if nested:self.back_stack.append((self.page,self.row,self.search))
+        else:self.back_stack=[]
         self.page=page;self.row=0;self.search='';self.replay_snapshot=None;self.reload()
+
+    def go_back(self):
+        if not self.back_stack:return False
+        page,row,search=self.back_stack.pop()
+        self.page=page;self.search=search;self.row=row;self.reload()
+        self.row=min(row,max(0,len(self.visible_rows())-1));self.load_detail()
+        return True
+
+    def nav_page(self):
+        if self.page=='Debug':return 'Pipeline'
+        if self.page in NAV_PAGES:return self.page
+        return next((page for page,_,_ in reversed(self.back_stack) if page in NAV_PAGES),'Overview')
+
+    def readable_detail(self):
+        item=self.selected()
+        if not item:return self.view.empty
+        if self.page=='Artifacts' and isinstance(self.detail,str):return self.detail
+        lines=[str(item.cells[0]),'']
+        if self.page=='Pipeline' and isinstance(self.detail,dict):
+            stages=self.detail.get('stages',[])
+            lines+=['State: '+self.state_label(self.detail.get('status','Not recorded')),
+                    'Stages passed: '+str(sum(stage.get('status')=='succeeded' for stage in stages))+'/'+str(len(stages)),
+                    'Next step: Enter to open stages and execution controls.','']
+        elif self.page=='Debug':
+            lines+=['State: '+self.state_label(item.data.get('status','Not recorded')),
+                    'Next stage: '+str(self.debug_data.get('next_stage') or 'Complete'),
+                    'S steps the next pending stage. Esc returns to the run list.','']
+        def describe(value,depth=0):
+            indent='  '*depth
+            if isinstance(value,dict):
+                for key,child in value.items():
+                    label=str(key).replace('_',' ').capitalize()
+                    if isinstance(child,(dict,list)):
+                        lines.append(indent+label+':')
+                        describe(child,depth+1)
+                    else:
+                        text=self.state_label(child) if key in ('state','status') else str(child if child is not None else 'Not recorded')
+                        lines.append(indent+label+': '+text)
+            elif isinstance(value,list):
+                if not value:lines.append(indent+'None recorded')
+                for child in value:
+                    lines.append(indent+'—');describe(child,depth+1)
+            else:lines.append(indent+str(value))
+        describe(self.detail)
+        lines.extend(['','D: view raw data'])
+        return '\n'.join(lines)
 
     def start(self,argv):
         if self.job and self.job.code is None:
@@ -351,7 +413,7 @@ def action_form(screen,terminal,app,command,advanced=False):
 def palette(screen,terminal,app):
     screen.timeout(-1)
     action=choose_item(screen,terminal,'All operations | advanced options are available here',app.actions,
-                       lambda a:a.label+'  ['+a.page+']')
+                       lambda a:a.label+'  ['+PAGE_LABELS[a.page]+']')
     if action:
         required=[f for f in action.fields if f.required and not f.global_option]
         direct={'status','runs','modes','list','inventory','reviews','doctor','glossary','help'}
@@ -401,9 +463,9 @@ def object_history(screen,terminal,app):
 
 
 PAGE_KEYS={
-    'Overview':'Enter open run | N new plan | C references | G run/resume | V validate',
+    'Overview':'Enter open workspace | N new plan',
     'Pipeline':'Enter open run | N new plan | C references | G run/resume | V validate',
-    'Debug':'S step | C continue | B breakpoint | P pause | H history | I object trace | U rerun | K fork | O choose run | N new plan',
+    'Debug':'Esc back | S step | C continue | B breakpoint | P pause | H history | I object trace | U rerun | K fork | O choose run | N new plan',
     'Inventory':'Enter inspect | F type | T state | R sync inventory | A artifacts',
     'Reviews':'Enter inspect | T decision template | A apply supplied decision',
     'Artifacts':'Enter inspect | O choose run',
@@ -414,15 +476,15 @@ PAGE_KEYS={
 
 def keyboard_help(page):
     refresh='R: sync local inventory' if page=='Inventory' else 'R: refresh page'
-    return ('PAGE / '+page+'\n\n'+PAGE_KEYS[page].replace(' | ','\n')+
+    return ('PAGE / '+PAGE_LABELS[page]+'\n\n'+PAGE_KEYS[page].replace(' | ','\n')+
         '\n\nNAVIGATION\nLeft/Right or Tab/Shift-Tab: change page\n'
         'Up/Down: select row; Home/End: first/last row\n'
-        'Enter: open selected item\n/: filter list (submit empty text to clear)\n'+refresh+
+        'Enter: open selected item / readable details\nD: raw data for selected item\n/: filter list (submit empty text to clear)\n'+refresh+
         '\nPgUp/PgDn: scroll wide-screen inspector\n\n'
-        'OPERATIONS\nF1: Learn\nF2: all operations\nF3: operation output\n'
+        'OPERATIONS\nF1: reference help\nF8: environment checks\nF2: all operations\nF3: operation output\n'
         'F4: page options\nP: request pause at next stage boundary\n'
         'X: interrupt active operation; inspect journals before retrying\n'
-        'Q or Esc: exit when idle\n?: keyboard help\n\n'
+        'Esc: back from a run or utility; otherwise exit when idle\nQ: exit when idle\n?: keyboard help\n\n'
         'FORMS\nEnter: edit field; Left/Right: choice\nF5: submit; F6: CLI reference\n'
         'Esc: cancel / back')
 
@@ -437,7 +499,7 @@ def render(screen,terminal,app,tick):
     badge=('◐◓◑◒'[tick%4]+' RUNNING '+str(int(time.monotonic()-job.started))+'s') if running else 'LOCAL EVIDENCE'
     put(screen,0,1,'STC / Tableau → Strategy',accent)
     put(screen,0,w-len(badge)-2,badge,accent)
-    labels=[' '+p+' ' for p in PAGES];active=PAGES.index(app.page);start=0
+    labels=[' '+PAGE_LABELS[p]+' ' for p in NAV_PAGES];active=NAV_PAGES.index(app.nav_page());start=0
     while sum(len(s)+1 for s in labels[start:active+1])>w-8:start+=1
     put(screen,1,1,'‹' if start else ' ')
     x=3
@@ -448,7 +510,7 @@ def render(screen,terminal,app,tick):
         x+=len(labels[i])+1
     rows=app.visible_rows()
     count=f'{app.row+1 if rows else 0}/{len(rows)}'
-    title=app.view.title+(' / '+app.search if app.search else '')
+    title=('‹ Esc back / ' if app.back_stack else '')+app.view.title+(' / '+app.search if app.search else '')
     put(screen,3,1,fit_cell(title,w-len(count)-5),accent)
     put(screen,3,w-len(count)-2,count,accent)
     put(screen,4,1,fit_cell(app.view.summary,w-3))
@@ -477,10 +539,10 @@ def render(screen,terminal,app,tick):
         for i,line in enumerate(lines_for(empty,left-3)[:body]):put(screen,6+i,1,line)
     if split:
         for y in range(5,body_end):put(screen,y,left,'│')
-        detail=lines_for(app.detail if rows else empty,w-right-2)
+        detail=lines_for(app.readable_detail() if rows else empty,w-right-2)
         app.scroll=min(app.scroll,max(0,len(detail)-body))
         position=f'{app.scroll+1}–{min(len(detail),app.scroll+body)}/{len(detail)}'
-        put(screen,5,right,fit_cell('INSPECTOR  '+position,w-right-2),accent)
+        put(screen,5,right,fit_cell('DETAILS  '+position,w-right-2),accent)
         for i,line in enumerate(detail[app.scroll:app.scroll+body]):put(screen,6+i,right,line)
     if running:
         put(screen,body_end,1,'OUTPUT  F3 expand | P pause at boundary | X interrupt',accent)
@@ -490,7 +552,7 @@ def render(screen,terminal,app,tick):
     if len(keys)>w-3:keys=keys[:w-15].rsplit(' | ',1)[0]+' | ? more'
     put(screen,footer,1,keys,accent)
     put(screen,footer+1,1,fit_cell(app.message,w-3))
-    hint='←/→ tabs  ↑/↓ select  / search  ? help  Q exit'
+    hint='←/→ tabs  ↑/↓ rows  ? help  F1 reference  F8 checks  Q exit'
     if w>=110:hint+='  | F2 operations  F3 output  F4 options'
     put(screen,footer+2,1,hint)
     screen.refresh()
@@ -513,12 +575,13 @@ def run_workspace(screen,terminal,app):
         key=read_key(screen,terminal)
         if key==-1:continue
         try:
-            if key in (27,ord('q'),ord('Q')):
+            if key==27 and app.go_back():pass
+            elif key in (27,ord('q'),ord('Q')):
                 if app.job and app.job.code is None:
                     app.message='Operation is running. P pauses at the next boundary; X interrupts. Exit after it stops.'
                 else:return 0
-            elif key in (terminal.KEY_RIGHT,9):app.navigate(PAGES[(PAGES.index(app.page)+1)%len(PAGES)])
-            elif key in (terminal.KEY_LEFT,getattr(terminal,'KEY_BTAB',353)):app.navigate(PAGES[(PAGES.index(app.page)-1)%len(PAGES)])
+            elif key in (terminal.KEY_RIGHT,9):app.navigate(NAV_PAGES[(NAV_PAGES.index(app.nav_page())+1)%len(NAV_PAGES)])
+            elif key in (terminal.KEY_LEFT,getattr(terminal,'KEY_BTAB',353)):app.navigate(NAV_PAGES[(NAV_PAGES.index(app.nav_page())-1)%len(NAV_PAGES)])
             elif key==terminal.KEY_UP:app.move_row(-1)
             elif key==terminal.KEY_DOWN:app.move_row(1)
             elif key==terminal.KEY_HOME:app.row=0;app.load_detail()
@@ -527,9 +590,14 @@ def run_workspace(screen,terminal,app):
             elif key==terminal.KEY_PPAGE:app.scroll=max(0,app.scroll-max(1,screen.getmaxyx()[0]//2))
             elif key==ord('?'):
                 screen.timeout(-1)
-                document(screen,terminal,'Keyboard help / '+app.page,keyboard_help(app.page))
+                document(screen,terminal,'Keyboard help / '+PAGE_LABELS[app.page],keyboard_help(app.page))
                 screen.timeout(150)
-            elif key==getattr(terminal,'KEY_F1',265):app.navigate('Learn')
+            elif key==getattr(terminal,'KEY_F1',265):
+                if app.page!='Learn':app.navigate('Learn',nested=True)
+            elif key==getattr(terminal,'KEY_F8',272):
+                if app.page!='Tools':app.navigate('Tools',nested=True)
+            elif key in (ord('d'),ord('D')) and app.selected():
+                screen.timeout(-1);document(screen,terminal,'Raw data / '+str(app.selected().cells[0]),app.detail);screen.timeout(150)
             elif key==getattr(terminal,'KEY_F2',266):palette(screen,terminal,app)
             elif key==getattr(terminal,'KEY_F3',267):
                 screen.timeout(-1)
@@ -540,7 +608,7 @@ def run_workspace(screen,terminal,app):
             elif key==getattr(terminal,'KEY_F4',268):
                 screen.timeout(-1)
                 choices=[a for a in app.actions if a.page==app.page]
-                action=choose_item(screen,terminal,'Options / '+app.page,choices,lambda a:a.label)
+                action=choose_item(screen,terminal,'Options / '+PAGE_LABELS[app.page],choices,lambda a:a.label)
                 if action:action_form(screen,terminal,app,action.command,advanced=True)
                 screen.timeout(150)
             elif key==ord('/'):
@@ -548,9 +616,10 @@ def run_workspace(screen,terminal,app):
                 if value is not None:app.search=value;app.row=0;app.load_detail()
             elif key in (10,13,terminal.KEY_ENTER):
                 item=app.selected()
-                if app.page in ('Overview','Pipeline') and item:app.run=item.key;app.subject=None;app.navigate('Debug')
+                if app.page=='Overview' and item:app.navigate(item.key)
+                elif app.page=='Pipeline' and item:app.run=item.key;app.subject=None;app.navigate('Debug',nested=True)
                 elif item:
-                    screen.timeout(-1);document(screen,terminal,str(item.cells[0]),app.detail);screen.timeout(150)
+                    screen.timeout(-1);document(screen,terminal,str(item.cells[0]),app.readable_detail());screen.timeout(150)
             elif key in (ord('n'),ord('N')) and app.page in ('Overview','Pipeline','Debug'):action_form(screen,terminal,app,'plan')
             elif key in (ord('o'),ord('O')) and app.page in ('Debug','Artifacts'):
                 screen.timeout(-1)
@@ -573,7 +642,7 @@ def run_workspace(screen,terminal,app):
             elif key in (ord('s'),ord('S')) and app.page=='Debug':app.debug_action('step')
             elif key in (ord('c'),ord('C')):
                 if app.page=='Debug':app.debug_action('continue')
-                elif app.page in ('Overview','Pipeline'):
+                elif app.page=='Pipeline':
                     if app.selected():app.run=app.selected().key
                     action_form(screen,terminal,app,'configure')
             elif key in (ord('b'),ord('B')) and app.page=='Debug':app.toggle_breakpoint()
@@ -596,7 +665,7 @@ def run_workspace(screen,terminal,app):
             elif key in (ord('k'),ord('K')) and app.page=='Debug' and app.run:
                 screen.timeout(-1);name=edit_text(screen,terminal,'New isolated run name (offline fork)','');screen.timeout(150)
                 if name:app.start(['debug',app.run,'fork','--name',name])
-            elif key in (ord('g'),ord('G'),ord('v'),ord('V')) and app.page in ('Overview','Pipeline') and app.selected():
+            elif key in (ord('g'),ord('G'),ord('v'),ord('V')) and app.page=='Pipeline' and app.selected():
                 app.run=app.selected().key;action='validate' if key in (ord('v'),ord('V')) else 'resume'
                 screen.timeout(-1)
                 if confirm(screen,terminal,'Validate existing targets' if action=='validate' else 'Execute pending stages',

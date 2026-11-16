@@ -147,15 +147,18 @@ def rows_for_page(actions,definitions,page,search=''):
 
 def numbered(parser,actions,definitions,dispatch,preferences=None):
     """All commands/flags remain reachable when a terminal cannot run curses."""
-    page=0
+    from .terminal_workspace import NAV_PAGES,PAGE_LABELS
+    pages=(*NAV_PAGES,'Tools','Learn');page=0
     while True:
-        print('\n'+' | '.join(f'{i+1}:{name}' for i,name in enumerate(PAGES)))
-        print('Page: '+PAGES[page])
-        rows=rows_for_page(actions,definitions,PAGES[page])
+        print('\n'+' | '.join(f'{i+1}:{PAGE_LABELS[name]}' for i,name in enumerate(NAV_PAGES)))
+        print('Utilities: p6 Environment checks | p7 Reference help')
+        print('Page: '+PAGE_LABELS[pages[page]])
+        rows=rows_for_page(actions,definitions,pages[page])
+        if pages[page]=='Pipeline':rows+=rows_for_page(actions,definitions,'Debug')
         for i,(kind,item) in enumerate(rows,1):print(f'{i}. '+(item.label if kind=='action' else item['title']))
         value=input('Action number, pN to change page, q to exit > ').strip()
         if value.lower()=='q':return 0
-        if value.startswith('p') and value[1:].isdigit():page=(int(value[1:])-1)%len(PAGES);continue
+        if value.startswith('p') and value[1:].isdigit():page=(int(value[1:])-1)%len(pages);continue
         if not value.isdigit() or not 1<=int(value)<=len(rows):continue
         kind,item=rows[int(value)-1]
         if kind=='definition':dispatch(['glossary',item['key']])

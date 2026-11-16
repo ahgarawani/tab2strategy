@@ -14,30 +14,37 @@ Bare `./migrate` is the TUI entry point. `./migrate menu` is no longer a command
 Explicit subcommands remain non-interactive CLI operations; bare invocation in a
 non-terminal prints help rather than waiting for keyboard input.
 
-The horizontal pages are **Overview**, **Pipeline**, **Debug**, **Inventory**,
-**Artifacts**, **Reviews**, **Tools** and **Learn**. Each page opens with its actual
-records already loaded. Up/Down selects a row; its details appear immediately in
-an adjacent inspector on terminals at least 110 columns wide. Enter opens a full,
-searchable inspector. Left/Right or Tab changes pages. `/` filters the current list;
-PgUp/PgDn scrolls the side inspector. Q exits when no operation is running.
+The main pages follow the migration workflow: **Overview**, **Source inventory**,
+**Migration runs**, **Review queue**, and **Files & evidence**.
 
-The compact header leaves more room for records. Wide terminals separate the
-list and inspector with a divider and show the inspector position; short windows
-reduce live output to its latest line (F3 opens the full output). Arrows at the
-ends of the tab strip indicate more pages. The page heading shows the selected
-row and total visible rows. Press **?** for complete page and global keyboard
-help. A search with no matches explains how to clear it.
+Overview shows recorded counts and explains the purpose of each workspace. Select
+one and press Enter to open it. Migration runs contains the run list; Enter opens
+that run's stages and debugging controls. **Esc returns to the run list**, preserving
+its selection. Debugging is no longer a separate top-level destination.
 
-| Page | What appears immediately | Main actions |
+Up/Down selects a row. At 110 columns or wider, a **Details** pane shows readable,
+labeled information for that row. Enter opens full details (or opens the selected
+workspace/run). **D** opens the original raw data separately. File contents remain
+available in Files & evidence. Left/Right or Tab changes main pages; `/` filters the
+list, and PgUp/PgDn scrolls Details. **?** shows all current-page and global keys.
+
+| Page | Purpose | Main actions |
 | --- | --- | --- |
-| Overview | Estate counts and recorded pipeline runs | Enter opens the selected run's debugger |
-| Pipeline | Run states, routes and selected run stages | N plan; C attach references; G run/resume; V validate |
-| Debug | Selected run's stages, breakpoints, context and saved boundaries | S step; C continue; B breakpoint; P boundary pause; H history; I object trace; U rerun; K fork; O choose run |
-| Inventory | Names, object types and migration states | F filter type; T filter state; R sync local inventory; A browse selected object's artifacts |
-| Artifacts | Real file paths and sizes, with selected file contents | O choose run; Enter expand inspector |
-| Reviews | Recorded reasons and decision states | T template; A apply a supplied human decision |
-| Tools | Local environment/dependency checks | L explicitly adds read-only live discovery |
-| Learn | Searchable terms and states | `/` search; Enter read explanation |
+| Overview | Choose the next workspace using recorded counts and next steps | Enter open workspace; N plan |
+| Source inventory | Browse source objects and migration states | F type; T state; R sync; A evidence |
+| Migration runs | Plan, execute and validate a workbook migration | N plan; C references; G run/resume; V validate; Enter stages |
+| Run stages (inside a run) | Step through stages and inspect saved boundaries | S step; C continue; B breakpoint; P pause; H history; I trace; U rerun; K fork; Esc back |
+| Review queue | Inspect recorded reasons and supplied human decisions | T template; A apply decision |
+| Files & evidence | Read saved files for a run or source object | O choose run; Enter read; D raw data |
+
+**F1** opens reference help and **F8** opens environment checks; Esc returns to
+where you were. These utilities sit outside the main workflow. In environment
+checks, L explicitly requests read-only live discovery. **Q** exits when idle.
+
+The compact header leaves room for records. Short windows reduce live output to
+its latest line (F3 expands it). Arrows at the ends of the tab strip indicate more
+pages. The heading shows the selected row and total visible rows. Empty searches
+explain how to clear the filter.
 
 Browsing does not build a command or require a submit step. Planning and operations
 that need input use forms. Required fields have an asterisk; Enter edits a value,
@@ -58,7 +65,7 @@ every CLI argument. Both use the same CLI handlers and parser registry. Forms ar
 for entering parameters, not the default navigation model. All CLI capabilities
 remain available through these advanced options.
 
-In Debug, H offers a local checkpoint capture or selects an existing immutable
+Within a run, H offers a local checkpoint capture or selects an existing immutable
 boundary, then an artifact from that boundary.
 I selects a source object and shows its matching saved definitions across stages.
 These are historical reads. S/Continue execute real stages; U explicitly reruns a
@@ -66,7 +73,7 @@ selected stage and invalidates downstream checks. K creates an offline isolated
 fork. Read the [stage debugger guide](PIPELINE_DEBUGGER.md) for exact replay,
 prerequisite and vendor-write safeguards.
 
-F1 opens Learn. The same explanations are callable without the TUI:
+F1 opens reference help. The same explanations are callable without the TUI:
 
 ```bash
 ./migrate glossary grain

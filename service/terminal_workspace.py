@@ -400,36 +400,70 @@ def object_history(screen,terminal,app):
     screen.timeout(150)
 
 
+PAGE_KEYS={
+    'Overview':'Enter open run | N new plan | C references | G run/resume | V validate',
+    'Pipeline':'Enter open run | N new plan | C references | G run/resume | V validate',
+    'Debug':'S step | C continue | B breakpoint | P pause | H history | I object trace | U rerun | K fork | O choose run | N new plan',
+    'Inventory':'Enter inspect | F type | T state | R sync inventory | A artifacts',
+    'Reviews':'Enter inspect | T decision template | A apply supplied decision',
+    'Artifacts':'Enter inspect | O choose run',
+    'Tools':'Enter inspect | L live discovery',
+    'Learn':'Enter explanation',
+}
+
+
+def keyboard_help(page):
+    refresh='R: sync local inventory' if page=='Inventory' else 'R: refresh page'
+    return ('PAGE / '+page+'\n\n'+PAGE_KEYS[page].replace(' | ','\n')+
+        '\n\nNAVIGATION\nLeft/Right or Tab/Shift-Tab: change page\n'
+        'Up/Down: select row; Home/End: first/last row\n'
+        'Enter: open selected item\n/: filter list (submit empty text to clear)\n'+refresh+
+        '\nPgUp/PgDn: scroll wide-screen inspector\n\n'
+        'OPERATIONS\nF1: Learn\nF2: all operations\nF3: operation output\n'
+        'F4: page options\nP: request pause at next stage boundary\n'
+        'X: interrupt active operation; inspect journals before retrying\n'
+        'Q or Esc: exit when idle\n?: keyboard help\n\n'
+        'FORMS\nEnter: edit field; Left/Right: choice\nF5: submit; F6: CLI reference\n'
+        'Esc: cancel / back')
+
+
 def render(screen,terminal,app,tick):
     h,w=screen.getmaxyx();screen.erase()
     if h<18 or w<72:
         put(screen,1,1,'Resize to at least 72 columns × 18 rows. Current: '+str(w)+' × '+str(h))
         put(screen,3,1,'The operation, if any, continues. Q exits when idle.');screen.refresh();return
     accent=terminal.A_BOLD|(terminal.color_pair(1) if app.color else 0)
-    put(screen,0,2,'STC  /  Tableau → Strategy',accent)
-    job=app.job
-    running=job and job.code is None
+    job=app.job;running=job is not None and job.code is None
     badge=('◐◓◑◒'[tick%4]+' RUNNING '+str(int(time.monotonic()-job.started))+'s') if running else 'LOCAL EVIDENCE'
-    put(screen,0,max(34,w-len(badge)-3),badge,accent)
+    put(screen,0,1,'STC / Tableau → Strategy',accent)
+    put(screen,0,w-len(badge)-2,badge,accent)
     labels=[' '+p+' ' for p in PAGES];active=PAGES.index(app.page);start=0
-    while sum(len(s)+1 for s in labels[start:active+1])>w-5:start+=1
-    x=2
+    while sum(len(s)+1 for s in labels[start:active+1])>w-8:start+=1
+    put(screen,1,1,'‹' if start else ' ')
+    x=3
     for i in range(start,len(labels)):
-        if x+len(labels[i])>=w-1:break
-        put(screen,2,x,labels[i],terminal.A_REVERSE|terminal.A_BOLD if i==active else terminal.A_BOLD);x+=len(labels[i])+1
-    put(screen,4,2,app.view.title+('  /  '+app.search if app.search else ''),terminal.A_BOLD)
-    put(screen,5,2,app.view.summary)
-    # Split table and inspector on roomy terminals; compact terminals use Enter.
-    split=w>=110;left=int(w*.53) if split else w-2;right=left+2;body=max(1,h-13-(4 if running else 0))
-    widths=[];cols=app.view.columns
-    if cols:
-        if len(cols)==3:
-            ratios=(.40,.20,.40) if app.page=='Inventory' else (.27,.25,.48) if app.page=='Reviews' else (.44,.38,.18)
-            space=left-7;widths=[max(6,int(space*ratios[0])),max(6,int(space*ratios[1])),max(6,int(space*ratios[2]))]
-        elif len(cols)==2:widths=[max(12,left-18),12]
-        else:widths=[max(8,(left-4)//len(cols))]*len(cols)
-        put(screen,7,2,'  '.join(str(c)[:n].ljust(n) for c,n in zip(cols,widths)),accent)
-    rows=app.visible_rows();top=max(0,app.row-body+1)
+        if x+len(labels[i])>w-4:
+            put(screen,1,w-3,'›',accent);break
+        put(screen,1,x,labels[i],terminal.A_REVERSE|terminal.A_BOLD if i==active else terminal.A_BOLD)
+        x+=len(labels[i])+1
+    rows=app.visible_rows()
+    count=f'{app.row+1 if rows else 0}/{len(rows)}'
+    title=app.view.title+(' / '+app.search if app.search else '')
+    put(screen,3,1,fit_cell(title,w-len(count)-5),accent)
+    put(screen,3,w-len(count)-2,count,accent)
+    put(screen,4,1,fit_cell(app.view.summary,w-3))
+    split=w>=110;left=int(w*.53) if split else w-1;right=left+2
+    # Reserve only the rows actually used by the output dock and footer.
+    output_rows=(1 if h<24 else 3) if running else 0
+    footer=h-3;body_end=footer-(output_rows+1 if running else 0)
+    body=body_end-6
+    cols=app.view.columns;space=left-2-2*max(0,len(cols)-1)
+    if len(cols)==3:
+        ratios=(.40,.20,.40) if app.page=='Inventory' else (.27,.25,.48) if app.page=='Reviews' else (.44,.38,.18)
+        widths=[int(space*ratios[0]),int(space*ratios[1])];widths.append(space-sum(widths))
+    else:widths=[space//len(cols)]*len(cols) if cols else []
+    put(screen,5,1,'  '.join(fit_cell(c,n) for c,n in zip(cols,widths)),accent)
+    top=max(0,app.row-body+1)
     for index,item in enumerate(rows[top:top+body],top):
         text='  '.join(fit_cell(c,n) for c,n in zip(item.cells,widths))
         style=terminal.A_REVERSE if index==app.row else 0
@@ -437,26 +471,28 @@ def render(screen,terminal,app,tick):
         if app.color and index!=app.row:
             color=3 if state in ('failed','interrupted','needs_review') else 2 if state in ('succeeded','ready') else 0
             if color:style|=terminal.color_pair(color)
-        put(screen,8+index-top,2,text[:left-3],style)
+        put(screen,6+index-top,1,text,style)
+    empty=('No matches. Press / and submit empty text to clear the search.' if app.search and app.view.rows else app.view.empty)
     if not rows:
-        for i,line in enumerate(lines_for(app.view.empty,left-5)[:body]):put(screen,8+i,2,line)
+        for i,line in enumerate(lines_for(empty,left-3)[:body]):put(screen,6+i,1,line)
     if split:
-        put(screen,7,right,'INSPECTOR  |  PgUp/PgDn scroll · Enter expand',accent)
-        detail=lines_for(app.detail,w-right-3)
-        for i,line in enumerate(detail[app.scroll:app.scroll+body]):put(screen,8+i,right,line)
-    bottom=h-5
+        for y in range(5,body_end):put(screen,y,left,'│')
+        detail=lines_for(app.detail if rows else empty,w-right-2)
+        app.scroll=min(app.scroll,max(0,len(detail)-body))
+        position=f'{app.scroll+1}–{min(len(detail),app.scroll+body)}/{len(detail)}'
+        put(screen,5,right,fit_cell('INSPECTOR  '+position,w-right-2),accent)
+        for i,line in enumerate(detail[app.scroll:app.scroll+body]):put(screen,6+i,right,line)
     if running:
-        put(screen,h-9,2,'LIVE OUTPUT  |  P: pause after current stage  X: interrupt (outcome may need inspection)',accent)
-        for i,line in enumerate(list(job.lines)[-3:]):put(screen,h-8+i,2,line)
-    if app.page=='Debug':keys='S step  C continue  B breakpoint  P pause  H history  I object trace  U rerun  K fork  O run'
-    elif app.page=='Inventory':keys='Enter inspect   F type   T state   R sync inventory   A artifacts   / search'
-    elif app.page=='Reviews':keys='Enter inspect   T decision template   A apply supplied decision   / search'
-    elif app.page=='Artifacts':keys='Enter inspect artifact   O choose run   / search'
-    elif app.page in ('Overview','Pipeline'):keys='Enter open run   N new plan   C configure references   G run/resume   V validate'
-    else:keys='Enter inspect   / search   R refresh'
-    put(screen,bottom,2,keys,terminal.A_BOLD)
-    put(screen,h-3,2,app.message)
-    put(screen,h-2,2,f'{len(rows)} items | ←/→ tabs ↑/↓ select | F2 operations F3 output F4 options F1 Learn | Q exit')
+        put(screen,body_end,1,'OUTPUT  F3 expand | P pause at boundary | X interrupt',accent)
+        for i,line in enumerate(list(job.lines)[-output_rows:]):put(screen,body_end+1+i,1,fit_cell(line,w-3))
+    # Keep the escape/help affordances visible even on the smallest terminal.
+    keys=PAGE_KEYS[app.page]
+    if len(keys)>w-3:keys=keys[:w-15].rsplit(' | ',1)[0]+' | ? more'
+    put(screen,footer,1,keys,accent)
+    put(screen,footer+1,1,fit_cell(app.message,w-3))
+    hint='←/→ tabs  ↑/↓ select  / search  ? help  Q exit'
+    if w>=110:hint+='  | F2 operations  F3 output  F4 options'
+    put(screen,footer+2,1,hint)
     screen.refresh()
 
 
@@ -489,6 +525,10 @@ def run_workspace(screen,terminal,app):
             elif key==terminal.KEY_END:app.row=max(0,len(app.visible_rows())-1);app.load_detail()
             elif key==terminal.KEY_NPAGE:app.scroll+=max(1,screen.getmaxyx()[0]//2)
             elif key==terminal.KEY_PPAGE:app.scroll=max(0,app.scroll-max(1,screen.getmaxyx()[0]//2))
+            elif key==ord('?'):
+                screen.timeout(-1)
+                document(screen,terminal,'Keyboard help / '+app.page,keyboard_help(app.page))
+                screen.timeout(150)
             elif key==getattr(terminal,'KEY_F1',265):app.navigate('Learn')
             elif key==getattr(terminal,'KEY_F2',266):palette(screen,terminal,app)
             elif key==getattr(terminal,'KEY_F3',267):

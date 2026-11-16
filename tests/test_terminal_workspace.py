@@ -52,6 +52,50 @@ class Display(Screen):
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
         self.backend=Backend();self.app=Workspace(Path('.'),build_parser(),STATES,self.backend,color=False)
+    def test_layout_regions_and_content_at_supported_sizes(self):
+        from types import SimpleNamespace
+        from service.terminal_workspace import Row
+        class Canvas(Display):
+            def erase(self):self.grid={};self.overlaps=[]
+            def addnstr(self,y,x,text,n,style=0):
+                for offset,char in enumerate(str(text)[:n]):
+                    cell=(y,x+offset)
+                    if cell in self.grid:self.overlaps.append(cell)
+                    self.grid[cell]=char
+            def text(self):
+                return '\n'.join(''.join(self.grid.get((y,x),' ') for x in range(self.size[1])) for y in range(self.size[0]))
+        self.app.view.rows=[Row(str(i),(f'Run {i}','ready','mosaic'),{}) for i in range(20)]
+        self.app.detail='\n'.join(f'Detail {i}' for i in range(50))
+        for width,height in [(72,18),(100,25),(130,32)]:
+            for running in (False,True):
+                with self.subTest(width=width,height=height,running=running):
+                    self.app.job=SimpleNamespace(code=None,started=time.monotonic(),lines=['recent output']) if running else None
+                    self.app.scroll=999
+                    screen=Canvas([],height=height,width=width)
+                    render(screen,Terminal,self.app,0)
+                    text=screen.text()
+                    self.assertFalse(screen.overlaps)
+                    self.assertIn('? help',text);self.assertIn('Q exit',text)
+                    self.assertIn('Run 6',text) # minimum size still shows seven records while running
+                    if running:self.assertIn('recent output',text)
+                    if width>=110:
+                        self.assertIn('INSPECTOR',text);self.assertIn('Detail 49',text)
+                    self.assertTrue(all(0<=y<height and 0<=x<width for y,x in screen.grid))
+
+    def test_empty_search_has_recovery_and_help_preserves_page(self):
+        self.app.search='nonexistent'
+        screen=Display([],height=18,width=72)
+        render(screen,Terminal,self.app,0)
+        self.assertTrue(any('No matches' in str(line) for line in screen.lines))
+        self.app.search='';self.app.view.rows=[];self.app.view.empty='No recorded runs yet.'
+        screen=Display([],height=18,width=72);render(screen,Terminal,self.app,0)
+        self.assertTrue(any('No recorded runs' in str(line) for line in screen.lines))
+        with patch('service.terminal_workspace.document') as inspector:
+            run_workspace(Display([ord('?'),ord('q')]),Terminal,self.app)
+        self.assertEqual(self.app.page,'Overview')
+        help_text=inspector.call_args.args[3]
+        self.assertIn('G run/resume',help_text);self.assertIn('F3: operation output',help_text)
+
     def test_browsing_pages_immediately_queries_and_inspects_actual_records(self):
         for page,command in [('Inventory','list'),('Pipeline','runs'),('Reviews','reviews'),('Artifacts','artifacts'),('Debug','debug')]:
             self.app.navigate(page)

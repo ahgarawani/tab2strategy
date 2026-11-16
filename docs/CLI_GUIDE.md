@@ -21,6 +21,13 @@ an adjacent inspector on terminals at least 110 columns wide. Enter opens a full
 searchable inspector. Left/Right or Tab changes pages. `/` filters the current list;
 PgUp/PgDn scrolls the side inspector. Q exits when no operation is running.
 
+The compact header leaves more room for records. Wide terminals separate the
+list and inspector with a divider and show the inspector position; short windows
+reduce live output to its latest line (F3 opens the full output). Arrows at the
+ends of the tab strip indicate more pages. The page heading shows the selected
+row and total visible rows. Press **?** for complete page and global keyboard
+help. A search with no matches explains how to clear it.
+
 | Page | What appears immediately | Main actions |
 | --- | --- | --- |
 | Overview | Estate counts and recorded pipeline runs | Enter opens the selected run's debugger |

@@ -57,6 +57,13 @@ class Control:
             retirement=read(self.root/'outputs/cleanup/retirement_results.json',{})
             retired_ids={e['id'] for e in retirement.get('events',[]) if e.get('deleted') is True}
             config=read(self.root/'config/migration_inventory.json',{})
+            snapshot_path=config.get('strategy_snapshot')
+            live=read(self.root/snapshot_path) if snapshot_path else None
+            if snapshot_path and (not live or not live.get('checked_at') or
+                    not isinstance(live.get('dashboards'),list) or not isinstance(live.get('models'),list)):
+                raise ValueError('Configured Strategy inventory snapshot is missing or incomplete; refresh it first.')
+            live_dashboards={item['id']:item for item in live['dashboards']} if live else None
+            live_models={item['id']:item for item in live['models']} if live else None
             for path in sorted(self.root.glob(config.get('input_glob','inputs/*.twb*'))):
                 if path.suffix.lower() in ('.twb','.twbx'):sources[path.resolve()]={'provenance_role':'baseline_or_contract'}
             manifests=[(self.root/m['path'],m.get('role','candidate')) for m in config.get('manifests',[])] if config else [(p,'candidate') for p in sorted((self.root/'outputs').glob('**/source_manifest.json'))]
@@ -90,12 +97,14 @@ class Control:
                 state=read(path.parent/'dashboard.json',{})
                 plan=read(path,{})
                 if not state.get('dashboard_id') or state.get('plan_sha256')!=plan.get('plan_sha256'):continue
+                if live_dashboards is not None and state['dashboard_id'] not in live_dashboards:continue
                 if state['dashboard_id'] in retired_ids:continue
                 targets.setdefault((plan.get('source_sha256'),plan.get('source_dashboard')),[]).append((path.parent,plan,state))
             model_journals=list((self.root/'outputs/mosaic').glob('**/deployment.json'))
             model_journals+=list((self.root/'outputs/runs').glob('*/model/deployment.json'))
             for path in model_journals:
                 value=read(path,{})
+                if live_models is not None and value.get('model_id') not in live_models:continue
                 if value.get('model_id') in retired_ids:continue
                 if value.get('source_sha256') and value.get('committed'):models.setdefault(value['source_sha256'],[]).append({'path':str(path.relative_to(self.root)),**value})
             captions={}
@@ -157,8 +166,11 @@ class Control:
                     self.finding(None,None,'METRIC_DEFINITION_CONFLICT','Same caption has different formulas/source scopes',{'caption':caption,'definitions':items})
             for source,entries in models.items():
                 for model in {m['model_id']:m for m in entries if m.get('model_id')}.values():
-                    key=self.put('mosaic_model',None,model['model_id'],source,
+                    observed=live_models.get(model['model_id']) if live_models is not None else None
+                    key=self.put('mosaic_model',None,observed['name'] if observed else model['model_id'],source,
                         {'target_id':model['model_id'],'evidence':model['path'],
+                         'platform':'Strategy','observed_at':live['checked_at'] if observed else None,
+                         'observation_scope':'Object existence only; validation flags below are retained historical evidence',
                          'published':model.get('published',False),'query_verified':model.get('query_verified',False)},
                         'committed_not_fully_verified' if not model.get('query_verified') else 'query_verified')
                     for kind,objects in [('semantic_attribute',model.get('attributes',[])),('semantic_metric',model.get('metrics',[]))]:
@@ -166,6 +178,17 @@ class Control:
                             {'target_id':obj.get('id'),'source_field_id':obj.get('source_id'),
                             'source_formula':obj.get('source_formula'),'target_formula':obj.get('formula')},
                             'query_verified' if model.get('query_verified') and model.get('reconciliation_passed') else obj.get('status','created'))
+            if live:
+                known_models={o['target_id'] for o in self.objects('mosaic_model')}
+                for item in live['dashboards']:
+                    self.put('strategy_dashboard',None,item['name'],'strategy:'+item['id'],
+                        {'target_id':item['id'],'platform':'Strategy','observed_at':live['checked_at'],
+                         'observation_scope':live['scope']},'observed_on_platform')
+                for item in live['models']:
+                    if item['id'] not in known_models:
+                        self.put('mosaic_model',None,item['name'],'strategy:'+item['id'],
+                            {'target_id':item['id'],'platform':'Strategy','observed_at':live['checked_at'],
+                             'observation_scope':live['scope']},'observed_on_platform')
             self.db.execute('INSERT INTO events(created_at,kind,payload) VALUES (?,?,?)',(datetime.now(timezone.utc).isoformat(),'sync',json.dumps({'objects':self.db.execute('SELECT COUNT(*) FROM objects').fetchone()[0]})))
         return self.summary()
 

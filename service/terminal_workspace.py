@@ -632,7 +632,7 @@ def run_workspace(screen,terminal,app):
                 if app.page=='Inventory':app.start(['sync'])
                 else:app.reload()
             elif key in (ord('f'),ord('F')) and app.page=='Inventory':
-                kinds=['','workbook','datasource','field','calculation','worksheet','dashboard','mosaic_model','semantic_attribute','semantic_metric']
+                kinds=['','workbook','datasource','field','calculation','worksheet','dashboard','mosaic_model','strategy_dashboard','semantic_attribute','semantic_metric']
                 screen.timeout(-1);kind=choose_item(screen,terminal,'Object type',kinds,lambda k:k or 'All object types');screen.timeout(150)
                 if kind is not None:app.kind=kind;app.row=0;app.reload()
             elif key in (ord('t'),ord('T')) and app.page=='Inventory':

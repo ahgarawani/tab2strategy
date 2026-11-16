@@ -13,6 +13,7 @@ from .pipeline import Pipeline, PipelineError, read
 
 ROOT=Path(__file__).resolve().parents[1]
 STATES={
+ 'observed_on_platform':'Present in platform snapshot; not migration-validated',
  'not_migrated':'Not started', 'target_created_unverified':'Target created; checks incomplete',
  'target_verified_source_or_parity_pending':'Numbers checked; full parity pending',
  'migrated':'All recorded acceptance gates passed', 'query_verified':'Model query checked',
@@ -89,7 +90,7 @@ def build_parser():
     d=sub.add_parser('doctor',help='Check local configuration/dependencies; --live adds real read-only Strategy discovery')
     d.add_argument('--live',action='store_true')
     listing=sub.add_parser('list',help='Browse objects with readable state descriptions')
-    listing.add_argument('--kind',choices=['workbook','datasource','field','calculation','worksheet','dashboard','mosaic_model','semantic_attribute','semantic_metric'])
+    listing.add_argument('--kind',choices=['workbook','datasource','field','calculation','worksheet','dashboard','strategy_dashboard','mosaic_model','semantic_attribute','semantic_metric'])
     listing.add_argument('--state',help='Exact stored state; use show to see raw values');listing.add_argument('--search',help='Search names/IDs');listing.add_argument('--limit',type=int,default=30,help='Maximum displayed rows; 0 means all')
     inventory=sub.add_parser('inventory',help='Alias for listing all inventory objects');inventory.add_argument('--kind');inventory.add_argument('--limit',type=int,default=30);inventory.add_argument('--search');inventory.add_argument('--state')
     show=sub.add_parser('show',help='Read full inventory object details');show.add_argument('id',help='Framework object ID printed by ./migrate list --json')

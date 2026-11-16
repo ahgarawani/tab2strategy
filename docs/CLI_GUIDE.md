@@ -305,3 +305,27 @@ contracts. These results do not establish general visual or security equivalence
 
 Legacy `python -m service.cli control ...` delegates to the same CLI, so existing
 JSON inventory callers remain usable.
+
+## Refresh platform inventory
+
+`./migrate sync` rebuilds the local evidence index. To take a new read-only
+Strategy project snapshot and rebuild against the objects visible to the
+configured account, run:
+
+```bash
+.venv/bin/python scripts/refresh_platform_inventory.py
+# Also back up and clear the local sync event log:
+.venv/bin/python scripts/refresh_platform_inventory.py --clear-events
+```
+
+Backups are stored under `outputs/control/backups`. Human decisions, source
+files and execution journals survive. Strategy dashboards appear separately as
+`strategy_dashboard`; Mosaic models include objects without local migration
+journals. Presence establishes existence at the recorded observation time only.
+Retained targets absent from the snapshot are excluded from the active index;
+absence can reflect permissions and does not prove deletion. Ordinary sync uses
+the saved snapshot until this refresh command is run again.
+
+Tableau inventory still comes from the configured local Desktop workbook files.
+This command does not enumerate a Tableau Server/Cloud site or prove execution
+of every local workbook in Desktop.

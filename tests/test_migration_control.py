@@ -64,3 +64,27 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(dash['state'],'target_verified_source_or_parity_pending')
         self.assertEqual(dash['targets'][0]['numbers'],'warehouse_verified')
         self.assertEqual(dash['targets'][0]['visual_parity'],'not_verified')
+    def test_platform_snapshot_replaces_stale_target_presence_without_promoting_acceptance(self):
+        self.c.sync();source_hash=self.c.objects('workbook')[0]['source_sha256']
+        target=self.root/'outputs/dashboard/stale';target.mkdir(parents=True)
+        (target/'dashboard_plan.json').write_text(json.dumps({'source_sha256':source_hash,'source_dashboard':'Dashboard','plan_sha256':'p'}))
+        (target/'dashboard.json').write_text(json.dumps({'dashboard_id':'A'*32,'plan_sha256':'p'}))
+        self.c.sync()
+        self.assertTrue(any(d['targets'] for d in self.c.objects('dashboard')))
+        config=self.root/'config';config.mkdir()
+        snapshot=self.root/'outputs/control/live.json'
+        snapshot.write_text(json.dumps({'checked_at':'2026-11-17T00:00:00+00:00','scope':'Visible project objects only',
+            'dashboards':[{'id':'B'*32,'name':'Actual dashboard'}],
+            'models':[{'id':'C'*32,'name':'Actual model'}]}))
+        (config/'migration_inventory.json').write_text(json.dumps({'input_glob':'inputs/*.twb','manifests':[],
+            'strategy_snapshot':'outputs/control/live.json'}))
+        self.c.sync()
+        self.assertFalse(any(d['targets'] for d in self.c.objects('dashboard')))
+        self.assertEqual(self.c.objects('strategy_dashboard')[0]['target_id'],'B'*32)
+        self.assertEqual(self.c.objects('mosaic_model')[0]['name'],'Actual model')
+        self.assertTrue(all(o['state']=='observed_on_platform' for kind in ('strategy_dashboard','mosaic_model') for o in self.c.objects(kind)))
+        self.assertTrue((target/'dashboard.json').exists())
+        before=self.c.objects()
+        snapshot.unlink()
+        with self.assertRaisesRegex(ValueError,'missing or incomplete'):self.c.sync()
+        self.assertEqual(self.c.objects(),before)

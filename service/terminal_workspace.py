@@ -129,7 +129,9 @@ class Workspace:
 
     def query(self,argv):return self.backend.query(argv)
 
-    def state_label(self,value):return COMPACT_STATES.get(value,self.states.get(value,value))
+    def state_label(self,value):
+        value='Not recorded' if value is None else str(value)
+        return str(COMPACT_STATES.get(value,self.states.get(value,value)))
 
     def refresh_runs(self):return self.query(['runs'])
 

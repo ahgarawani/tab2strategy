@@ -118,6 +118,20 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(viewer.call_args.args[3],self.app.detail)
         self.assertIn('Raw data',viewer.call_args.args[2])
 
+    def test_details_render_numeric_and_missing_status_values(self):
+        self.app.navigate('Pipeline')
+        self.app.detail={'status':200,'stages':[{'status':0},{'state':None},
+                                               {'status':'pending'},{'state':False}]}
+        text=self.app.readable_detail()
+        self.assertIn('State: 200',text)
+        self.assertIn('Status: 0',text)
+        self.assertIn('State: Not recorded',text)
+        self.assertIn('Status: Pending',text)
+        self.assertIn('State: False',text)
+        screen=Display([],height=32,width=130)
+        render(screen,Terminal,self.app,0)
+        self.assertTrue(any('Status: 200' in str(line) for line in screen.lines))
+
     def test_browsing_pages_immediately_queries_and_inspects_actual_records(self):
         for page,command in [('Inventory','list'),('Pipeline','runs'),('Reviews','reviews'),('Artifacts','artifacts'),('Debug','debug')]:
             self.app.navigate(page)

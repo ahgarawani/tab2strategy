@@ -403,7 +403,12 @@ recorded under outputs/runs/my-mosaic-lab.
 For the full command list use ./migrate --help, or open bare ./migrate for tabbed
 planning, execution and inspection. Every CLI command and option is also available
 from its TUI page; the Learn page explains terms and states. The [CLI guide](CLI_GUIDE.md) explains modes,
-colors, JSON output and troubleshooting.
+colors, JSON output and troubleshooting. Its pages display records immediately;
+select an inventory item or artifact to inspect it. To investigate a run before
+continuing deployment, open its Debug page: S steps once, C continues to a
+breakpoint, B toggles a breakpoint, H browses saved boundaries and I traces a source
+object. The [debugger walkthrough](PIPELINE_DEBUGGER.md) includes a local-only
+checkpoint exercise and explains which actions contact Strategy.
 
 ### 5.6 Read the definitions before deploying
 

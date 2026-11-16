@@ -13,6 +13,32 @@ def put(screen,y,x,text,style=0):
     except curses.error:pass
 
 
+def read_key(screen,terminal):
+    """Accept CSI arrows too, even when terminfo advertises application keys."""
+    key=screen.getch()
+    if key!=27 or not hasattr(terminal,'ungetch') or not hasattr(screen,'timeout'):return key
+    delay=screen.getdelay() if hasattr(screen,'getdelay') else -1
+    screen.timeout(25)
+    try:
+        follow=screen.getch()
+        if follow==-1:return 27
+        if follow not in (ord('['),ord('O')):
+            terminal.ungetch(follow);return 27
+        sequence=chr(follow)
+        for _ in range(8):
+            part=screen.getch()
+            if part<0 or part>255:return -1
+            sequence+=chr(part)
+            if chr(part).isalpha() or part==ord('~'):break
+        arrows={'A':terminal.KEY_UP,'B':terminal.KEY_DOWN,'C':terminal.KEY_RIGHT,'D':terminal.KEY_LEFT,
+                'H':terminal.KEY_HOME,'F':terminal.KEY_END}
+        if sequence in ('['+k for k in arrows) or sequence in ('O'+k for k in arrows):return arrows[sequence[-1]]
+        keys={'[1~':'KEY_HOME','[4~':'KEY_END','[5~':'KEY_PPAGE','[6~':'KEY_NPAGE',
+              '[Z':'KEY_BTAB','OP':'KEY_F1','OQ':'KEY_F2','OR':'KEY_F3','OS':'KEY_F4'}
+        return getattr(terminal,keys.get(sequence,''),-1)
+    finally:screen.timeout(delay)
+
+
 def edit_text(screen,terminal,label,value):
     value=str(value or '');cursor=len(value)
     try:terminal.curs_set(1)
@@ -69,7 +95,7 @@ def form(screen,terminal,action,parser,preferences=None,saved_values=None,advanc
         for n,line in enumerate(textwrap.wrap(field.description,max(20,w-5))[:2]):put(screen,h-5+n,2,line)
         put(screen,h-3,2,'F5  Submit operation     Esc  Cancel',terminal.A_BOLD)
         put(screen,h-2,2,error or '* Required. Left/Right changes choices. F6 shows the equivalent CLI if needed.')
-        screen.refresh();key=screen.getch()
+        screen.refresh();key=read_key(screen,terminal)
         if key==27:return None
         if key==getattr(terminal,'KEY_F6',270):
             definition(screen,terminal,{'title':action.label,'section':'command preview',
@@ -105,7 +131,7 @@ def definition(screen,terminal,entry):
         put(screen,1,2,('Learn | ' if entry['section'] in ('terms','states') else '')+entry['section'],terminal.A_BOLD)
         for i,line in enumerate(lines[scroll:scroll+size]):put(screen,3+i,2,line)
         put(screen,h-1,2,'Up/Down: scroll   Enter/Esc: back')
-        screen.refresh();key=screen.getch()
+        screen.refresh();key=read_key(screen,terminal)
         if key in (27,10,13,terminal.KEY_ENTER):return
         if key==terminal.KEY_UP:scroll=max(0,scroll-1)
         elif key==terminal.KEY_DOWN:scroll+=1

@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from .pipeline import PipelineError, locked, now, read, write
+from .pipeline import PipelineError, digest, locked, now, read, write
 
 WRITING_STAGES = {'model', 'dashboard', 'visual'}
 
@@ -55,6 +55,14 @@ class Debugger:
         write(folder/'debug/pause-request.json', {'requested_at': now()})
         return {**self.status(name), 'pause_requested': True}
 
+    def checkpoint(self, name):
+        folder, spec, state, session=self.session(name)
+        with locked(folder):
+            folder, spec, state=self.pipeline.load(name)
+            stage=next((s for s in state['stages'] if s['key']==state.get('current_stage')),state['stages'][0])
+            self.capture('checkpoint',folder,spec,state,stage)
+        return self.status(name)
+
     def capture(self, phase, folder, spec, state, stage):
         """Content-address changed evidence; manifests keep every boundary immutable."""
         debug = folder/'debug'
@@ -84,7 +92,7 @@ class Debugger:
         old = previous['artifacts']
         changed = [p for p, a in artifacts.items() if old.get(p) != a]
         removed = [p for p in old if p not in artifacts]
-        number = len(previous_paths)+1
+        number = int(previous_paths[-1].stem)+1 if previous_paths else 1
         manifest = self.console.redact({
             'id': number, 'at': now(), 'phase': phase, 'stage': stage['key'],
             'state': state, 'context': spec, 'artifacts': artifacts,
@@ -183,7 +191,6 @@ class Debugger:
                 self.pipeline.run(name, only_stage=pending['key'], observer=self.capture)
         elif action == 'continue':
             request=folder/'debug/pause-request.json'
-            if request.exists():request.unlink()
             bypass=state.get('current_stage') if state['status']=='debug_paused' else None
             # Continue consumes the current pause once; future breakpoints remain.
             def stops():
@@ -214,7 +221,10 @@ class Debugger:
             else:raise PipelineError('Execution forks select dashboards or worksheets, retaining their dependencies. Use replay --object to inspect fields/metrics.')
         # Planning from pinned source/ref snapshots permits investigation after the
         # original workbook changes. New journals cannot revive old target IDs.
-        result = self.pipeline.plan(spec['source_snapshot'], new_name,
+        source=spec['source_snapshot']
+        original=Path(spec['source_original'])
+        if original.is_file() and digest(original)==spec.get('source_file_sha256',spec['source_sha256']):source=original
+        result = self.pipeline.plan(source, new_name,
             dashboard=dashboard or spec['dashboard'], worksheet=worksheet or spec.get('worksheet'),
             route=spec['route'], validation=spec.get('validation'),
             target_name=f'{dashboard or spec["dashboard"]} - {new_name}',

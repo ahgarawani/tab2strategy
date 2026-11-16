@@ -13,12 +13,15 @@ operating-guide exercise. Then:
 
 ```bash
 ./migrate debug my-lab
+./migrate debug my-lab checkpoint
 ./migrate debug my-lab step
 ./migrate debug my-lab replay --stage model
 ./migrate inspect my-lab model
 ./migrate debug my-lab step
 ```
 
+Checkpoint saves the current local context without executing any stage. It is
+labeled `checkpoint`, not presented as reconstructed historical vendor execution.
 The first step deploys/verifies the Mosaic model using the existing adapter. The
 second step reconciles its values. Each step executes one pending stage, saves a
 before/after context and returns control. Step/continue contact real Strategy;
@@ -35,7 +38,7 @@ status and replay do not. No vendor calls are made simply by opening the debugge
 
 Continue stops **before** a breakpoint. Continuing from that pause crosses the
 current breakpoint once, then observes subsequent ones. Pause can be requested
-from another terminal while a stage runs: that stage finishes, and execution stops
+from another terminal while a stage runs, including a normal Run/Resume: that stage finishes, and execution stops
 at the next stage boundary. It does not interrupt a vendor transaction halfway
 through. Clear configured breakpoints with `--breakpoints none` (or `--breakpoints ''`) in the CLI.
 
@@ -83,3 +86,24 @@ To select another supported source dashboard/worksheet, use fork with `--dashboa
 and/or `--worksheet`, or `--object INVENTORY_ID` for a dashboard/worksheet. Unsupported
 selections are rejected and recorded for review by the normal planner. Field/metric
 IDs are inspection selections, not executable fragments with invented dependencies.
+
+## Prepared local walkthrough
+
+The local run `debug-walkthrough` was forked offline from the genuine Requests
+source and its saved reference exports. It has one explicit checkpoint and
+breakpoints at `model-check` and `dashboard`. No vendor stage has executed in this
+run. Its existence is a local UI/debugging exercise, not new migration evidence.
+
+1. Launch `./migrate`, select `debug-walkthrough` in Overview/Pipeline and press
+   Enter. Debug shows the pending stages and current source/target context.
+2. Press H, choose the saved checkpoint (rather than Capture current context),
+   then choose `extraction/workbook_ir.json`. Inspect the field definitions.
+3. Return to Debug and press I. Select Requests to trace its saved definitions
+   through extraction, object mappings, Mosaic planning and visual planning.
+4. Browse Artifacts to inspect the current files separately from saved history.
+5. S executes the first real vendor stage. Use it only when you intend to contact
+   Strategy; the preceding walkthrough is entirely local.
+
+This named run and its evidence are ignored local assets. A clone can create an
+equivalent exercise with fork/checkpoint after supplying a genuine supported
+source and Tableau reference results.

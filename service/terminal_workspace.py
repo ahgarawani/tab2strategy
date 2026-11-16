@@ -18,7 +18,7 @@ import threading
 import time
 
 from .interface_catalog import PAGES, catalog
-from .terminal_menu import put, edit_text, form
+from .terminal_menu import put, edit_text, form, read_key
 
 
 COMPACT_STATES={
@@ -245,7 +245,7 @@ class Workspace:
                 if self.job.code and isinstance(self.job.result,dict):
                     self.message=self.job.result.get('message',self.message)
                 if self.job.code==0 and isinstance(self.job.result,dict) and self.job.result.get('name'):
-                    self.run=self.job.result['name']
+                    self.run=self.job.result['name'];self.subject=None
                 self.reload()
                 if self.job.result is not None:self.last_result=self.job.result
 
@@ -288,7 +288,7 @@ def choose_item(screen,terminal,title,items,label):
         size=max(1,h-6);top=max(0,selected-size+1)
         for index,item in enumerate(items[top:top+size],top):
             put(screen,3+index-top,2,label(item),terminal.A_REVERSE if index==selected else 0)
-        put(screen,h-2,2,'↑/↓ choose   Enter select   Esc back');screen.refresh();key=screen.getch()
+        put(screen,h-2,2,'↑/↓ choose   Enter select   Esc back');screen.refresh();key=read_key(screen,terminal)
         if key==27:return None
         if key==terminal.KEY_UP:selected=(selected-1)%max(1,len(items))
         elif key==terminal.KEY_DOWN:selected=(selected+1)%max(1,len(items))
@@ -305,7 +305,7 @@ def document(screen,terminal,title,value):
         for i,line in enumerate(lines[scroll:scroll+size]):
             put(screen,3+i,2,line,terminal.A_REVERSE if search and search.casefold() in line.casefold() else 0)
         put(screen,h-2,2,f'{scroll+1}–{min(len(lines),scroll+size)} / {len(lines)}   ↑/↓ PgUp/PgDn Home/End   / search   Esc back')
-        screen.refresh();key=screen.getch()
+        screen.refresh();key=read_key(screen,terminal)
         if key in (27,ord('q')):return
         if key==terminal.KEY_UP:scroll=max(0,scroll-1)
         elif key==terminal.KEY_DOWN:scroll+=1
@@ -330,7 +330,7 @@ def confirm(screen,terminal,title,message):
     put(screen,screen.getmaxyx()[0]-3,3,'Enter: execute this operation   Esc: cancel')
     screen.refresh()
     while True:
-        key=screen.getch()
+        key=read_key(screen,terminal)
         if key in (10,13,terminal.KEY_ENTER):return True
         if key==27:return False
 
@@ -366,9 +366,12 @@ def history(screen,terminal,app):
     if not app.run:return
     data=app.query(['debug',app.run]);snapshots=data['snapshots']
     screen.timeout(-1)
-    selection=choose_item(screen,terminal,'Saved stage boundaries | historical read-only replay',snapshots,
-        lambda s:f'{s["id"]:>3}  {s["stage"]:<18} {s["phase"]:<12} {s["at"]}')
-    if selection:
+    selection=choose_item(screen,terminal,'Saved boundaries | checkpoint captures current files locally',
+        [{'capture':True},*snapshots],lambda s:'＋ Capture current context (no vendor calls)' if s.get('capture') else
+        f'{s["id"]:>3}  {s["stage"]:<18} {s["phase"]:<12} {s["at"]}')
+    if selection and selection.get('capture'):
+        app.debug_action('checkpoint')
+    elif selection:
         replay=app.query(['debug',app.run,'replay','--snapshot',str(selection['id'])])
         manifest=replay['snapshots'][0]
         choices=[{'path':path,**value} for path,value in manifest['artifacts'].items()]
@@ -471,7 +474,7 @@ def run_workspace(screen,terminal,app):
     tick=0
     while True:
         app.poll();render(screen,terminal,app,tick);tick+=1
-        key=screen.getch()
+        key=read_key(screen,terminal)
         if key==-1:continue
         try:
             if key in (27,ord('q'),ord('Q')):
@@ -505,7 +508,7 @@ def run_workspace(screen,terminal,app):
                 if value is not None:app.search=value;app.row=0;app.load_detail()
             elif key in (10,13,terminal.KEY_ENTER):
                 item=app.selected()
-                if app.page in ('Overview','Pipeline') and item:app.run=item.key;app.navigate('Debug')
+                if app.page in ('Overview','Pipeline') and item:app.run=item.key;app.subject=None;app.navigate('Debug')
                 elif item:
                     screen.timeout(-1);document(screen,terminal,str(item.cells[0]),app.detail);screen.timeout(150)
             elif key in (ord('n'),ord('N')) and app.page in ('Overview','Pipeline','Debug'):action_form(screen,terminal,app,'plan')

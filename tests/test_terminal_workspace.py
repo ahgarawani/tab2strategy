@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from service.control_cli import build_parser,STATES
 from service.terminal_workspace import Workspace,CommandJob,run_workspace,lines_for,render
+from service.terminal_menu import read_key
 from test_terminal_menu import Keys,Screen
 
 
@@ -88,6 +89,10 @@ class WorkspaceTests(unittest.TestCase):
         screen=Display([Terminal.KEY_RESIZE,ord('q')],height=10,width=40)
         self.assertEqual(run_workspace(screen,Terminal,self.app),0)
         self.assertTrue(any('Resize' in str(line) for line in screen.lines))
+    def test_raw_csi_arrow_is_navigation_rather_than_escape_exit(self):
+        with patch.object(Terminal,'ungetch',create=True):
+            screen=Display([27,ord('['),ord('C')])
+            self.assertEqual(read_key(screen,Terminal),Terminal.KEY_RIGHT)
     def test_execution_is_an_explicit_job_and_does_not_block_navigation(self):
         with patch('service.terminal_workspace.CommandJob') as job:
             job.return_value.code=None

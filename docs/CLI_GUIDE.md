@@ -41,7 +41,7 @@ rerun actions describe their effects before submission.
 Long operations run in a separate CLI process. The workspace remains open for
 browsing while it shows progress and elapsed time. **F3** opens the operation's
 output/result, including failures. **P** requests a pause at the next stage boundary
-for a debugger Continue operation. **X** interrupts the active operation; inspect
+for Continue or normal Run/Resume operations. **X** interrupts the active operation; inspect
 journals before retrying uncertain vendor outcomes. Leaving the workspace while an
 operation is running is blocked so it cannot be abandoned accidentally.
 
@@ -51,7 +51,8 @@ every CLI argument. Both use the same CLI handlers and parser registry. Forms ar
 for entering parameters, not the default navigation model. All CLI capabilities
 remain available through these advanced options.
 
-In Debug, H selects an immutable boundary, then an artifact from that boundary.
+In Debug, H offers a local checkpoint capture or selects an existing immutable
+boundary, then an artifact from that boundary.
 I selects a source object and shows its matching saved definitions across stages.
 These are historical reads. S/Continue execute real stages; U explicitly reruns a
 selected stage and invalidates downstream checks. K creates an offline isolated

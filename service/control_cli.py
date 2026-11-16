@@ -75,7 +75,7 @@ def build_parser():
         if name!='validate':q.add_argument('--until',choices=['model','model-check','dashboard','visual','dashboard-check'],help='Stop after this stage, e.g. model-check for semantic-only execution')
     debug=sub.add_parser('debug',help='Stage debugger: inspect, step, breakpoints, immutable replay and isolated forks')
     debug.add_argument('run',help='Existing pipeline run name')
-    debug.add_argument('action',nargs='?',default='status',choices=['status','step','continue','pause','breakpoints','replay','rerun','fork'])
+    debug.add_argument('action',nargs='?',default='status',choices=['status','checkpoint','step','continue','pause','breakpoints','replay','rerun','fork'])
     debug.add_argument('--stage',choices=['extract','model','model-check','dashboard','visual','dashboard-check'],help='Select a stage for replay or explicit rerun')
     debug.add_argument('--breakpoints',help='Comma-separated stages; empty string clears breakpoints')
     debug.add_argument('--snapshot',type=int,help='Saved boundary ID for immutable replay')
@@ -294,7 +294,7 @@ def main(argv=None,root=None):
             from .pipeline_debug import Debugger
             debugger=Debugger(pipeline)
             allowed={
-                'status':set(),'step':set(),'continue':set(),'pause':set(),
+                'status':set(),'checkpoint':set(),'step':set(),'continue':set(),'pause':set(),
                 'breakpoints':{'breakpoints'},'replay':{'stage','snapshot','object_id','artifact'},
                 'rerun':{'stage','allow_writes'},'fork':{'name','dashboard','worksheet','object_id'}}
             for option in ('stage','snapshot','object_id','artifact','breakpoints','name','dashboard','worksheet','allow_writes'):
@@ -302,6 +302,7 @@ def main(argv=None,root=None):
                     raise PipelineError('--'+option.replace('_','-')+' does not apply to debug '+args.action+'. No operation was started.')
             if args.snapshot is not None and args.snapshot<1:raise PipelineError('Snapshot IDs start at 1.')
             if args.action=='status':data=debugger.status(args.run)
+            elif args.action=='checkpoint':data=debugger.checkpoint(args.run)
             elif args.action=='breakpoints':
                 if args.breakpoints is None:raise PipelineError('Supply --breakpoints STAGE,STAGE (or an empty string to clear).')
                 data=debugger.breakpoints(args.run,[] if args.breakpoints=='none' else [s.strip() for s in args.breakpoints.split(',') if s.strip()])

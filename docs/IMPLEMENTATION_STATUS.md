@@ -2,6 +2,21 @@
 
 Updated: 2026-11-16. Local tests and real vendor execution are distinguished below.
 
+**Debugger hardening and prepared walkthrough:** local checkpoints can now capture
+planned/current artifacts without vendor execution. Boundary pause requests also
+work during ordinary Run/Resume, are consumed under the run lock, and cannot be
+lost by a second writer. Downstream invalidation clears stale completion fields
+while preserving prior attempts. Forks retain the current source's inventory
+identity, falling back to the pinned revision if the original changed. Raw CSI
+arrow sequences are accepted alongside application-mode terminal keys. All 142
+tests pass with PostgreSQL contracts. A source-only export passes too, with three
+expected optional/environment skips. A real PTY verified raw CSI arrows and saved
+checkpoint IR browsing. The ignored local `debug-walkthrough` run
+was forked from genuine Requests inputs, checkpointed and replayed for the Requests
+object entirely offline; no new vendor stage executed. Inventory counts and the
+original golden workbook hash are unchanged. See the prepared walkthrough in
+[PIPELINE_DEBUGGER.md](PIPELINE_DEBUGGER.md).
+
 **Data-first terminal workspace:** `./migrate` now opens actual overview/run,
 inventory, review, artifact, environment and glossary records immediately, with
 selection-driven inspectors and searchable full documents. The Debug page adds

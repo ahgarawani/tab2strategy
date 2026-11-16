@@ -359,7 +359,10 @@ class Pipeline:
                 for path in ([folder/'model/deployment.json'] if spec['route']=='mosaic' else [])+[folder/'dashboard/dashboard.json']:
                     if not path.exists():raise PipelineError('Targets do not exist yet. Run the pipeline before validating.')
                 if '--publish-to-own-library' in commands['dashboard-check']:commands['dashboard-check'].remove('--publish-to-own-library')
+            pause_request=folder/'debug/pause-request.json'
+            if state['status']=='debug_paused' and pause_request.exists():pause_request.unlink()
             state.update(status='running',updated_at=now());write(folder/'run.json',state)
+            active_stage=None
             try:
                 for stage in selected:
                     if stage['key']=='extract':continue
@@ -369,11 +372,12 @@ class Pipeline:
                             stage['exit_code']=0
                         self.console.say('Already completed: '+stage['title'],'muted',progress=True);continue
                     stops=pause_before() if callable(pause_before) else pause_before
-                    if stage['key'] in stops:
+                    if stage['key'] in stops or pause_request.exists():
                         state.update(status='debug_paused',current_stage=stage['key'],updated_at=now())
                         write(folder/'run.json',state)
                         if observer:observer('breakpoint',folder,spec,state,stage)
                         return state
+                    active_stage=stage
                     if observer:observer('before',folder,spec,state,stage)
                     if force:
                         # A rerun changes the provenance of every downstream gate.
@@ -383,10 +387,11 @@ class Pipeline:
                             if after:
                                 downstream.setdefault('attempt_history',[]).append({**downstream,'attempt_history':[]})
                                 downstream.update(status='pending',invalidated_by=stage['key'])
+                                for field in ('started_at','finished_at','exit_code','diagnostic','log'):downstream.pop(field,None)
                             if downstream is stage:after=True
                     if stage.get('started_at'):
                         stage.setdefault('attempt_history',[]).append({k:stage[k] for k in ('status','started_at','finished_at','exit_code','diagnostic') if k in stage})
-                    for key in ('finished_at','exit_code','diagnostic'):stage.pop(key,None)
+                    for key in ('finished_at','exit_code','diagnostic','invalidated_by'):stage.pop(key,None)
                     stage.update(status='running',started_at=now());state.update(current_stage=stage['key'],updated_at=now());write(folder/'run.json',state)
                     self.console.say(stage['title']+' — '+stage['description'],'title',progress=True)
                     if stage['key']=='model':self.reuse_model(folder,spec,retired)
@@ -423,6 +428,7 @@ class Pipeline:
                 for s in state['stages']:
                     if s['status']=='running':s['status']='interrupted'
                 write(folder/'run.json',state)
+                if observer and active_stage:observer('interrupted',folder,spec,state,active_stage)
                 raise PipelineError('Interrupted. Vendor outcomes may need inspection; retained adapter journals guard retries. Use resume after inspection.') from None
             except Exception:
                 if state['status']=='running':
@@ -430,5 +436,6 @@ class Pipeline:
                     for s in state['stages']:
                         if s['status']=='running':s['status']='failed'
                     write(folder/'run.json',state)
+                    if observer and active_stage:observer('failed',folder,spec,state,active_stage)
                 raise
             return state

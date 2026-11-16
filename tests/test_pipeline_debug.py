@@ -37,6 +37,34 @@ class DebugTests(unittest.TestCase):
         self.assertEqual([s['phase'] for s in result['snapshots']],['before','after'])
         self.assertEqual(result['status'],'awaiting_next_stage')
 
+    def test_checkpoint_is_local_and_replays_source_objects_before_deployment(self):
+        state=self.debug.checkpoint('lab')
+        self.assertEqual(self.calls,[])
+        self.assertEqual(state['snapshots'][0]['phase'],'checkpoint')
+        view=self.debug.replay('lab',object_id='Requests')
+        self.assertTrue(any(v['path']=='extraction/workbook_ir.json' for v in view['object']['views']))
+
+    def test_pause_also_stops_normal_run_and_resume_consumes_it(self):
+        self.pause_on='deploy_mosaic.py'
+        state=self.pipeline.run('lab')
+        self.assertEqual(state['status'],'debug_paused');self.assertEqual(len(self.calls),1)
+        self.pause_on=None
+        state=self.pipeline.run('lab')
+        self.assertEqual(state['status'],'succeeded');self.assertEqual(len(self.calls),5)
+
+    def test_second_writer_cannot_consume_a_pause_request(self):
+        from service.pipeline import locked
+        self.debug.pause('lab')
+        request=self.pipeline.folder('lab')/'debug/pause-request.json'
+        with locked(self.pipeline.folder('lab')):
+            with self.assertRaisesRegex(PipelineError,'Another process'):self.debug.execute('lab','continue')
+        self.assertTrue(request.exists());self.assertEqual(self.calls,[])
+
+    def test_current_source_fork_keeps_the_original_inventory_identity(self):
+        spec=self.pipeline.load('lab')[1]
+        self.debug.fork('lab','same-revision')
+        self.assertEqual(self.pipeline.load('same-revision')[1]['source_original'],spec['source_original'])
+
     def test_continue_stops_before_breakpoint_and_consumes_pause_once(self):
         self.debug.breakpoints('lab',['dashboard','visual'])
         state=self.debug.execute('lab','continue')
@@ -78,6 +106,7 @@ class DebugTests(unittest.TestCase):
         self.assertEqual(len(self.calls),6)
         self.assertEqual(state['next_stage'],'dashboard')
         self.assertTrue(all(s['status']=='pending' for s in state['stages'][3:]))
+        self.assertTrue(all('finished_at' not in s for s in state['stages'][3:]))
         state=self.debug.execute('lab','continue')
         self.debug.execute('lab','rerun','dashboard-check')
         self.assertNotIn('--publish-to-own-library',self.calls[-1])

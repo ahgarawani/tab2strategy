@@ -7,6 +7,7 @@ exercise. Use the [CLI guide](CLI_GUIDE.md) while operating the framework.
 | Topic | Document |
 | --- | --- |
 | Current implementation and verified boundaries | [Implementation status](IMPLEMENTATION_STATUS.md) |
+| Stage stepping, breakpoints, replay and forks | [Pipeline debugger](PIPELINE_DEBUGGER.md) |
 | Retained demo and target ownership | [Active demo](ACTIVE_DEMO.md) |
 | Semantic objects and concrete IR examples | [Education and IR walkthrough](EDUCATION_AND_IR_WALKTHROUGH.md) |
 | Genuine Tableau setup | [Tableau quickstart](TABLEAU_QUICKSTART.md) |

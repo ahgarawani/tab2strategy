@@ -1,22 +1,8 @@
-"""Tabbed TUI driven by the same argparse actions as the CLI; standard library only."""
+"""Shared terminal editors and low-capability fallback; workspace lives separately."""
 import os
 import textwrap
 
 from .interface_catalog import catalog,PAGES
-
-
-def move(key,page,row,counts,keys):
-    if key in (27,ord('q'),ord('Q')):return page,row,'exit'
-    if key in (keys.KEY_RIGHT,9):return (page+1)%len(counts),0,'move'
-    if key in (keys.KEY_LEFT,getattr(keys,'KEY_BTAB',353)):return (page-1)%len(counts),0,'move'
-    if key==getattr(keys,'KEY_F1',265):return len(counts)-1,0,'move'
-    count=max(1,counts[page])
-    if key in (keys.KEY_UP,ord('k')):row=(row-1)%count
-    elif key in (keys.KEY_DOWN,ord('j')):row=(row+1)%count
-    elif key==keys.KEY_HOME:row=0
-    elif key==keys.KEY_END:row=count-1
-    elif key in (10,13,keys.KEY_ENTER):return page,row,'select'
-    return page,row,'move'
 
 
 def put(screen,y,x,text,style=0):
@@ -58,28 +44,31 @@ def edit_text(screen,terminal,label,value):
         except terminal.error:pass
 
 
-def form(screen,terminal,action,parser,preferences=None,saved_values=None):
+def form(screen,terminal,action,parser,preferences=None,saved_values=None,advanced=True):
     from .pipeline import PipelineError
     values=saved_values if saved_values is not None else action.defaults()
     if not values:values.update(action.defaults());values.update(preferences or {})
     elif saved_values is None:values.update(preferences or {})
+    fields=[f for f in action.fields if advanced or not f.global_option]
+    if not fields:return action.arguments(values)
     selected=0;error=''
     while True:
         h,w=screen.getmaxyx()
         if h<12 or w<45:return None
-        screen.erase();put(screen,1,2,action.label+' | ./migrate '+action.command,terminal.A_BOLD)
+        screen.erase();put(screen,1,2,action.label,terminal.A_BOLD)
         put(screen,2,2,action.effect)
-        put(screen,3,2,'Up/Down: field | Enter: edit | F5: execute | F6: CLI preview | Esc: back')
+        put(screen,3,2,'Up/Down: field | Enter: edit | F5: submit | F6: optional CLI reference | Esc: cancel')
         size=max(1,h-11);top=max(0,selected-size+1)
-        for i,field in enumerate(action.fields[top:top+size],top):
+        for i,field in enumerate(fields[top:top+size],top):
             value=values[field.key]
             rendered=('Yes' if value else 'No') if field.boolean else str(value) if value not in ('',None) else '(not set)'
-            put(screen,5+i-top,2,('> ' if i==selected else '  ')+field.label+' = '+rendered,
+            label=field.key.replace('_',' ').capitalize()+(' *' if field.required else '')
+            put(screen,5+i-top,2,('> ' if i==selected else '  ')+label+' = '+rendered,
                 terminal.A_REVERSE if i==selected else 0)
-        field=action.fields[selected]
+        field=fields[selected]
         for n,line in enumerate(textwrap.wrap(field.description,max(20,w-5))[:2]):put(screen,h-5+n,2,line)
-        put(screen,h-3,2,action.equivalent(values))
-        put(screen,h-2,2,error or '* Required field. Choices: Left/Right. Output options are shared CLI flags.')
+        put(screen,h-3,2,'F5  Submit operation     Esc  Cancel',terminal.A_BOLD)
+        put(screen,h-2,2,error or '* Required. Left/Right changes choices. F6 shows the equivalent CLI if needed.')
         screen.refresh();key=screen.getch()
         if key==27:return None
         if key==getattr(terminal,'KEY_F6',270):
@@ -90,10 +79,10 @@ def form(screen,terminal,action,parser,preferences=None,saved_values=None):
             try:argv=action.arguments(values);parser.parse_args(argv)
             except ValueError as ex:error=str(ex);continue
             return argv
-        if key==terminal.KEY_UP:selected=(selected-1)%len(action.fields)
-        elif key in (terminal.KEY_DOWN,9):selected=(selected+1)%len(action.fields)
+        if key==terminal.KEY_UP:selected=(selected-1)%len(fields)
+        elif key in (terminal.KEY_DOWN,9):selected=(selected+1)%len(fields)
         elif key in (10,13,terminal.KEY_ENTER,terminal.KEY_LEFT,terminal.KEY_RIGHT,32):
-            field=action.fields[selected];choices=list(field.action.choices or [])
+            field=fields[selected];choices=list(field.action.choices or [])
             if choices and not field.required and field.default in ('',None):choices.insert(0,'')
             if field.boolean:values[field.key]=not values[field.key]
             elif choices:
@@ -130,56 +119,6 @@ def rows_for_page(actions,definitions,page,search=''):
     return rows
 
 
-def choose(screen,terminal,parser,actions,definitions,state,color=True):
-    try:terminal.curs_set(0)
-    except terminal.error:pass
-    screen.keypad(True)
-    title_style=terminal.A_BOLD
-    if color and terminal.has_colors():
-        terminal.start_color();terminal.init_pair(1,terminal.COLOR_CYAN,terminal.COLOR_BLACK)
-        title_style|=terminal.color_pair(1)
-    while True:
-        h,w=screen.getmaxyx()
-        if h<15 or w<55:return None
-        page=state['page'];items=rows_for_page(actions,definitions,PAGES[page],state.get('search',''))
-        state['row']=min(state['row'],max(0,len(items)-1));row=state['row'];screen.erase()
-        put(screen,0,2,'Tableau -> Strategy | Migration control',title_style)
-        # Show a sliding horizontal tab strip if the terminal is narrow.
-        labels=[' '+p+' ' for p in PAGES];start=0
-        while sum(len(s)+1 for s in labels[start:page+1])>w-5:start+=1
-        x=2
-        for i in range(start,len(PAGES)):
-            if x+len(labels[i])>w-1:break
-            put(screen,2,x,labels[i],terminal.A_REVERSE|terminal.A_BOLD if i==page else terminal.A_BOLD)
-            x+=len(labels[i])+1
-        put(screen,4,2,'Left/Right or Tab: page | Up/Down: select | Enter: open | Esc/q: exit')
-        size=max(1,h-10);top=max(0,row-size+1)
-        for i,(kind,item) in enumerate(items[top:top+size],top):
-            label=item.label if kind=='action' else ('State: ' if item['section']=='states' else '')+item['title']
-            put(screen,6+i-top,2,('> ' if i==row else '  ')+label,terminal.A_REVERSE if i==row else 0)
-        if items:
-            kind,item=items[row]
-            detail=item.effect if kind=='action' else item['description']
-            put(screen,h-3,2,detail)
-            put(screen,h-2,2,'CLI: ./migrate '+item.command+' --help' if kind=='action' else './migrate glossary '+item['key'])
-        put(screen,h-1,2,'F1: Learn | /: search Learn | All actions use the same CLI handlers and arguments.')
-        screen.refresh();key=screen.getch()
-        if PAGES[page]=='Learn' and key==ord('/'):
-            query=edit_text(screen,terminal,'Search terminology / states (blank clears)',state.get('search',''))
-            if query is not None:state.update(search=query,row=0)
-            continue
-        counts=[max(1,len(rows_for_page(actions,definitions,p,state.get('search','')))) for p in PAGES]
-        page,row,event=move(key,page,row,counts,terminal);state.update(page=page,row=row)
-        if event=='exit':return []
-        if event=='select' and items:
-            kind,item=items[row]
-            if kind=='definition':definition(screen,terminal,item)
-            else:
-                saved=state.setdefault('forms',{}).setdefault(item.command,{})
-                argv=form(screen,terminal,item,parser,state.get('preferences'),saved)
-                if argv is not None:return argv
-
-
 def numbered(parser,actions,definitions,dispatch,preferences=None):
     """All commands/flags remain reachable when a terminal cannot run curses."""
     page=0
@@ -196,6 +135,11 @@ def numbered(parser,actions,definitions,dispatch,preferences=None):
         if kind=='definition':dispatch(['glossary',item['key']])
         else:
             values=item.defaults();values.update(preferences or {})
+            # Browsing works immediately even in the plain-terminal fallback.
+            if item.command in ('status','runs','modes','list','inventory','reviews','doctor','help','glossary'):
+                dispatch(item.arguments(values))
+                input('Enter to return to pages > ')
+                continue
             for field in item.fields:
                 value=input(f'{field.label} [{values[field.key]}]'+(' (y/n)' if field.boolean else '')+' > ').strip()
                 if value:
@@ -211,27 +155,22 @@ def numbered(parser,actions,definitions,dispatch,preferences=None):
         input('Enter to return to pages > ')
 
 
-def launch(parser,states,dispatch,console):
+def launch(parser,states,dispatch,console,root=None):
     from .glossary import entries
     actions=catalog(parser);definitions=entries(states)
     preferences={'color':'always' if console.color else 'never'}
     if os.environ.get('TERM','dumb')=='dumb':return numbered(parser,actions,definitions,dispatch,preferences)
     try:import curses
     except ImportError:return numbered(parser,actions,definitions,dispatch,preferences)
-    state={'page':0,'row':0,'search':'','preferences':preferences}
-    while True:
-        try:
-            if hasattr(curses,'set_escdelay'):curses.set_escdelay(100)
-            argv=curses.wrapper(lambda screen:choose(screen,curses,parser,actions,definitions,state,console.color))
-        except curses.error:return numbered(parser,actions,definitions,dispatch,preferences)
-        if argv is None:return numbered(parser,actions,definitions,dispatch,preferences)
-        if not argv:return 0
-        # wrapper restores the normal terminal before CLI execution, so progress,
-        # JSON, paging and interruption use exactly the existing CLI semantics.
-        import shlex
-        console.say('\nCommand: '+shlex.join(['./migrate',*argv]),'title')
-        code=dispatch(argv)
-        console.say('Command completed.' if code==0 else f'Command stopped (exit {code}); inspect the message above.',
-                    'good' if code==0 else 'warning')
-        try:input('\nPress Enter to return to '+PAGES[state['page']]+'...')
-        except EOFError:return 0
+    from .terminal_workspace import Workspace,run_workspace
+    app=Workspace(root or console.root,parser,states,color=console.color)
+    if hasattr(curses,'set_escdelay'):curses.set_escdelay(100)
+    # Once a workspace is active, never tear it down into a CLI prompt between
+    # operations. Unexpected errors must not orphan a running deployment.
+    try:return curses.wrapper(lambda screen:run_workspace(screen,curses,app))
+    finally:
+        if app.job and app.job.code is None:
+            app.job.interrupt()
+            try:app.job.process.wait(timeout=15)
+            except __import__('subprocess').TimeoutExpired:
+                console.say('Operation is still stopping. Inspect the run journal before resuming.','warning')

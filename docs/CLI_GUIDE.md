@@ -14,48 +14,69 @@ Bare `./migrate` is the TUI entry point. `./migrate menu` is no longer a command
 Explicit subcommands remain non-interactive CLI operations; bare invocation in a
 non-terminal prints help rather than waiting for keyboard input.
 
-The horizontal pages are **Overview**, **Pipeline**, **Inventory**, **Artifacts**,
-**Reviews**, **Tools** and **Learn**. Left/Right or Tab changes pages; Up/Down selects
-an action and Enter opens its form. F1 jumps to Learn. Esc returns or exits.
+The horizontal pages are **Overview**, **Pipeline**, **Debug**, **Inventory**,
+**Artifacts**, **Reviews**, **Tools** and **Learn**. Each page opens with its actual
+records already loaded. Up/Down selects a row; its details appear immediately in
+an adjacent inspector on terminals at least 110 columns wide. Enter opens a full,
+searchable inspector. Left/Right or Tab changes pages. `/` filters the current list;
+PgUp/PgDn scrolls the side inspector. Q exits when no operation is running.
 
-Each form is generated from the actual CLI argument registry, including optional
-flags, choice values, output format and color settings. Enter edits text or toggles
-a value; Left/Right cycles choices. Required fields have an asterisk. **F5 executes**
-the operation; **F6 shows the full equivalent CLI command**. No vendor action runs
-just because you switch tabs, open a form or read a definition. Form values remain
-available when you return to the same action. Commands use the same handlers as
-the CLI, stream their ordinary output/progress, and then return to the same page.
+| Page | What appears immediately | Main actions |
+| --- | --- | --- |
+| Overview | Estate counts and recorded pipeline runs | Enter opens the selected run's debugger |
+| Pipeline | Run states, routes and selected run stages | N plan; C attach references; G run/resume; V validate |
+| Debug | Selected run's stages, breakpoints, context and saved boundaries | S step; C continue; B breakpoint; P boundary pause; H history; I object trace; U rerun; K fork; O choose run |
+| Inventory | Names, object types and migration states | F filter type; T filter state; R sync local inventory; A browse selected object's artifacts |
+| Artifacts | Real file paths and sizes, with selected file contents | O choose run; Enter expand inspector |
+| Reviews | Recorded reasons and decision states | T template; A apply a supplied human decision |
+| Tools | Local environment/dependency checks | L explicitly adds read-only live discovery |
+| Learn | Searchable terms and states | `/` search; Enter read explanation |
 
-All CLI operations are available from these pages: planning/configuration,
-execution/resume/validation and stop points, inventory filters/object details,
-artifact JSON selection/paging/log tails, review templates/decisions/overlays,
-environment checks, image comparison, command help, and glossary searches. Global
-JSON/color flags are present in the forms too. Tests compare the CLI parser's
-complete command/argument set against the TUI registry so additions cannot silently
-be omitted from the interface.
+Browsing does not build a command or require a submit step. Planning and operations
+that need input use forms. Required fields have an asterisk; Enter edits a value,
+Left/Right changes choices and **F5 submits the operation**. F6 is an optional CLI
+reference, not a step required for execution. Real run/resume and explicit stage
+rerun actions describe their effects before submission.
 
-Learn explains terminology and every displayed state, including IR, model versus
-schema, cached versus live, source/target IDs, snapshots, hashes, journals, uncertain
-writes, acceptance gates and retired evidence. Press `/` on Learn to search. Read
-any definition with Enter; its equivalent CLI lookup is displayed. The same content
-is callable without the TUI:
+Long operations run in a separate CLI process. The workspace remains open for
+browsing while it shows progress and elapsed time. **F3** opens the operation's
+output/result, including failures. **P** requests a pause at the next stage boundary
+for a debugger Continue operation. **X** interrupts the active operation; inspect
+journals before retrying uncertain vendor outcomes. Leaving the workspace while an
+operation is running is blocked so it cannot be abandoned accidentally.
+
+**F2** opens all operations; read-only browsing actions display their results
+immediately. **F4** opens the current page's advanced operation options, including
+every CLI argument. Both use the same CLI handlers and parser registry. Forms are
+for entering parameters, not the default navigation model. All CLI capabilities
+remain available through these advanced options.
+
+In Debug, H selects an immutable boundary, then an artifact from that boundary.
+I selects a source object and shows its matching saved definitions across stages.
+These are historical reads. S/Continue execute real stages; U explicitly reruns a
+selected stage and invalidates downstream checks. K creates an offline isolated
+fork. Read the [stage debugger guide](PIPELINE_DEBUGGER.md) for exact replay,
+prerequisite and vendor-write safeguards.
+
+F1 opens Learn. The same explanations are callable without the TUI:
 
 ```bash
 ./migrate glossary grain
-./migrate glossary succeeded
+./migrate glossary debug_paused
 ./migrate glossary --section states --pager
-./migrate glossary --json
-./migrate help inspect
-./migrate modes
+./migrate help debug
+./migrate debug my-lab
+./migrate debug my-lab step
 ```
 
-Unsupported or small terminals use numbered pages and forms with the same action
-and argument registry. Color-disabled terminals still highlight selection through
-reverse video. No new dependency is required.
+Terminals need at least 72 columns × 18 rows; narrower windows display resize
+instructions while preserving the active operation. Terminals without curses use
+numbered pages, with immediate output for read-only lists. Color-disabled terminals
+still highlight selection. No new dependency is required.
 
-Environment checking is available from Tools and through `./migrate doctor`.
-`doctor --live` adds real read-only Strategy discovery. It does not install packages,
-start containers or establish complete warehouse connectivity.
+Environment checking is also available through `./migrate doctor`. `doctor --live`
+adds real read-only Strategy discovery. It does not install packages, start
+containers or establish complete warehouse connectivity.
 
 ## The normal workflow
 

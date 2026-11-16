@@ -69,7 +69,10 @@ see [SDS setup](docs/SDS_SETUP.md). Vendor licenses and SDS packages are not inc
 ./migrate glossary grain
 ```
 
-Every CLI action and argument is available in the TUI. On a noninteractive terminal,
+The TUI opens populated lists and artifact inspectors directly. Its Debug page
+provides stage stepping, breakpoints and saved-history replay; see the
+[debugger guide](docs/PIPELINE_DEBUGGER.md). Every CLI action and argument remains
+available through advanced operation options. On a noninteractive terminal,
 bare invocation prints help. For a supported, genuine Tableau workbook and its
 exported reference results:
 

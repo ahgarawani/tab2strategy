@@ -2,6 +2,20 @@
 
 Updated: 2026-11-16. Local tests and real vendor execution are distinguished below.
 
+**Data-first terminal workspace:** `./migrate` now opens actual overview/run,
+inventory, review, artifact, environment and glossary records immediately, with
+selection-driven inspectors and searchable full documents. The Debug page adds
+stage controls, local breakpoints, immutable history/artifact browsing, source
+object traces and offline forks. Long operations use a separate CLI process, so
+the workspace stays usable; progress/output, explicit interruption and boundary
+pause remain visible. Type/state filters, retired-target labels, empty states and
+small-terminal resizing are handled directly. F2 exposes all operations and F4
+all parser options; input forms are reserved for parameterized actions. The
+previous command-building navigation is removed. All 137 local tests pass with
+PostgreSQL contracts, including real child-process streaming/interruption tests.
+Read-only tab/selection/JSON inspection was also exercised in a genuine PTY.
+No vendor deployment was performed for this interface change.
+
 **Stage debugger:** CLI `debug` adds single-stage stepping, continue-to-breakpoint,
 boundary pause requests, redacted immutable artifact/context snapshots, historical
 object-focused replay, explicit guarded stage reruns and offline isolated forks.

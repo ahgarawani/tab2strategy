@@ -7,7 +7,7 @@ from unittest.mock import patch
 from service.control_cli import build_parser,main,STATES
 from service.interface_catalog import catalog,PAGES,COMMAND_PAGES
 from service.glossary import entries,lookup
-from service.terminal_menu import move,choose,form,rows_for_page
+from service.terminal_menu import form,rows_for_page
 
 class Keys:
     KEY_UP,KEY_DOWN,KEY_HOME,KEY_END,KEY_ENTER,KEY_RESIZE=259,258,262,360,343,410
@@ -42,17 +42,6 @@ class MenuTests(unittest.TestCase):
             expected={a.dest for a in action.parser._actions if not isinstance(a,argparse._HelpAction)}|{'json','color','no_color'}
             self.assertEqual({f.key for f in action.fields},expected)
         self.assertTrue(all(rows_for_page(self.actions,self.definitions,page) for page in PAGES))
-    def test_tabs_wrap_and_arrows_select_within_the_active_page(self):
-        counts=[3]*len(PAGES)
-        self.assertEqual(move(Keys.KEY_RIGHT,0,2,counts,Keys),(1,0,'move'))
-        self.assertEqual(move(Keys.KEY_LEFT,0,0,counts,Keys),(len(PAGES)-1,0,'move'))
-        self.assertEqual(move(Keys.KEY_DOWN,1,0,counts,Keys),(1,1,'move'))
-        self.assertEqual(move(10,1,1,counts,Keys),(1,1,'select'))
-        self.assertEqual(move(Keys.KEY_F1,1,0,counts,Keys),(len(PAGES)-1,0,'move'))
-    def test_escape_cancels_and_small_terminal_uses_fallback(self):
-        state={'page':0,'row':0}
-        self.assertEqual(choose(Screen([27]),Keys,self.parser,self.actions,self.definitions,state,False),[])
-        self.assertIsNone(choose(Screen([],height=10),Keys,self.parser,self.actions,self.definitions,state,False))
     def test_action_form_emits_same_cli_and_never_executes_on_enter_alone(self):
         status=next(a for a in self.actions if a.command=='status')
         self.assertEqual(form(Screen([Keys.KEY_F5]),Keys,status,self.parser),['status'])

@@ -130,15 +130,13 @@ class Debugger:
                     obj = next((o for o in engine.objects() if o['id'] == object_id), None)
                 finally:
                     engine.close()
-                if obj is None:
-                    raise PipelineError('Unknown inventory object ID.')
-                if obj.get('source_sha256') != spec['source_sha256']:
+                if obj is not None and obj.get('source_sha256') != spec['source_sha256']:
                     raise PipelineError('The selected object belongs to a different source revision.')
-                selected = obj['name']
+                if obj is not None:selected = obj['name']
             def matches(value):
                 if isinstance(value, dict):
                     direct = any(str(value.get(k, '')) == selected for k in
-                                 ('name', 'id', 'source_id', 'source_field_id', 'source_name', 'source_worksheet', 'source_dashboard'))
+                                 ('name', 'caption', 'id', 'source_id', 'source_field_id', 'source_name', 'source_worksheet', 'source_dashboard'))
                     if direct:
                         return [value]
                     return [m for v in value.values() for m in matches(v)]

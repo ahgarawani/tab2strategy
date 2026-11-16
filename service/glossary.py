@@ -1,5 +1,8 @@
 """Shared explanations for CLI output and the TUI Learn page; no platform calls."""
 TERMS={
+ 'stage-debugger':('Stage debugger','Execution pauses at pipeline stage boundaries. Inspect saved IR, plans, contexts, logs and result evidence, then step one pending stage or continue to a breakpoint. This is not a live Python stack-frame debugger.'),
+ 'replay':('Historical replay','Read immutable redacted snapshots from earlier stage boundaries without contacting Strategy. Object selection filters evidence; it does not execute a metric independently of its dependencies.'),
+ 'debug-fork':('Debug fork','An offline new plan from pinned source/reference snapshots with isolated target journals. Use it to rerun extraction or a whole pipeline; qualified exact model reuse still follows the normal provenance rules.'),
  'workbook':('Tableau workbook','A saved Tableau document containing sources, calculations, worksheets and dashboards. A readable workbook is not proof that every view executes correctly.'),
  'worksheet':('Worksheet','One Tableau view, with its shelves, marks, calculations and filters.'),
  'dashboard':('Dashboard','A page combining one or more views and interactions. Migrating one chart does not qualify every dashboard interaction.'),
@@ -63,6 +66,7 @@ TERMS={
  'exception':('Exception / unsupported operation','A recorded missing rule or qualification boundary. Read its adapter scope: an offline semantic exception does not prove that every visual adapter is incapable of the operation.'),
 }
 STATE_DETAILS={
+ 'debug_paused':'Execution stopped before the next stage. Inspect current artifacts or saved snapshots. Step executes one pending stage; continue crosses this breakpoint once and observes later breakpoints.',
  'succeeded':'Configured stages passed. Full visual, functional and security acceptance remains separate.',
  'ready':'Offline checks and required references are present. Vendor execution has not been proved by planning.',
  'needs_reference':'The source plan exists but genuine Tableau references must be attached before deployment.',

@@ -24,6 +24,7 @@ STATES={
  'interrupted':'Interrupted; inspect before resuming', 'pending':'Not started'}
 STATES['partially_validated']='Checks passed; other stages incomplete'
 STATES['awaiting_next_stage']='Stopped at requested stage; ready to resume'
+STATES['debug_paused']='Paused before a stage; inspect or step to continue'
 STATES.update({'inventoried':'Discovered; not yet qualified','candidate':'Rule recognized; target unverified',
                'manual_review':'Needs semantic review','blocked_dependency':'Blocked by a calculation dependency',
                'target_manual_review':'Target rule needs qualification','created':'Created; reconciliation pending',
@@ -72,6 +73,19 @@ def build_parser():
     for name,help_text in [('run','Run pending stages; creates real Strategy objects'),('resume','Resume an interrupted/failed run with existing journals'),('validate','Re-query existing model/charts and reconcile; does not create persistent models/dashboards or publish')]:
         q=sub.add_parser(name,help=help_text);q.add_argument('run',help='Existing run name from ./migrate runs; not a vendor dashboard ID')
         if name!='validate':q.add_argument('--until',choices=['model','model-check','dashboard','visual','dashboard-check'],help='Stop after this stage, e.g. model-check for semantic-only execution')
+    debug=sub.add_parser('debug',help='Stage debugger: inspect, step, breakpoints, immutable replay and isolated forks')
+    debug.add_argument('run',help='Existing pipeline run name')
+    debug.add_argument('action',nargs='?',default='status',choices=['status','step','continue','pause','breakpoints','replay','rerun','fork'])
+    debug.add_argument('--stage',choices=['extract','model','model-check','dashboard','visual','dashboard-check'],help='Select a stage for replay or explicit rerun')
+    debug.add_argument('--breakpoints',help='Comma-separated stages; empty string clears breakpoints')
+    debug.add_argument('--snapshot',type=int,help='Saved boundary ID for immutable replay')
+    debug.add_argument('--object',dest='object_id',help='Inventory ID or exact source name to inspect; forks accept dashboard/worksheet IDs')
+    debug.add_argument('--artifact',help='Relative artifact path to read from the saved boundary, not its current file')
+    debug.add_argument('--name',help='New isolated run name for fork; never resets existing journals')
+    debug.add_argument('--dashboard',help='Select a source dashboard when forking')
+    debug.add_argument('--worksheet',help='Select a source worksheet when forking')
+    debug.add_argument('--allow-writes',action='store_true',help='Explicitly permit rerunning a target-writing stage using retained adapter journals')
+    debug.add_argument('--pager',action='store_true',help='Page long debugger contexts/replays')
     d=sub.add_parser('doctor',help='Check local configuration/dependencies; --live adds real read-only Strategy discovery')
     d.add_argument('--live',action='store_true')
     listing=sub.add_parser('list',help='Browse objects with readable state descriptions')
@@ -276,6 +290,37 @@ def main(argv=None,root=None):
             engine=Control(root);engine.sync()
             run_view(state,console);return 0
         if args.command=='configure':run_view(pipeline.configure(args.run,args.validation,args.tableau_export),console);return 0
+        if args.command=='debug':
+            from .pipeline_debug import Debugger
+            debugger=Debugger(pipeline)
+            allowed={
+                'status':set(),'step':set(),'continue':set(),'pause':set(),
+                'breakpoints':{'breakpoints'},'replay':{'stage','snapshot','object_id','artifact'},
+                'rerun':{'stage','allow_writes'},'fork':{'name','dashboard','worksheet','object_id'}}
+            for option in ('stage','snapshot','object_id','artifact','breakpoints','name','dashboard','worksheet','allow_writes'):
+                if getattr(args,option) not in (None,False) and option not in allowed[args.action]:
+                    raise PipelineError('--'+option.replace('_','-')+' does not apply to debug '+args.action+'. No operation was started.')
+            if args.snapshot is not None and args.snapshot<1:raise PipelineError('Snapshot IDs start at 1.')
+            if args.action=='status':data=debugger.status(args.run)
+            elif args.action=='breakpoints':
+                if args.breakpoints is None:raise PipelineError('Supply --breakpoints STAGE,STAGE (or an empty string to clear).')
+                data=debugger.breakpoints(args.run,[] if args.breakpoints=='none' else [s.strip() for s in args.breakpoints.split(',') if s.strip()])
+            elif args.action=='pause':data=debugger.pause(args.run)
+            elif args.action=='replay':data=debugger.replay(args.run,args.stage,args.snapshot,args.object_id,args.artifact)
+            elif args.action=='fork':
+                data=debugger.fork(args.run,args.name,args.dashboard,args.worksheet,args.object_id)
+                engine=Control(root);engine.sync()
+            else:data=debugger.execute(args.run,args.action,args.stage,args.allow_writes)
+            if json_mode:console.emit(data)
+            elif args.action=='fork':run_view(data,console)
+            elif args.action=='replay':console.document(data,args.pager)
+            else:
+                console.say('Debugger — '+args.run+' | '+STATES.get(data['status'],data['status']),'title')
+                console.say('Next stage: '+str(data['next_stage'] or 'None')+' | Breakpoints: '+(', '.join(data['breakpoints']) or 'None'),'info')
+                console.table(['STAGE','STATE','DESCRIPTION'],[(s['key'],STATES.get(s['status'],s['status']),s['description']) for s in data['stages']])
+                console.table(['SNAPSHOT','STAGE','BOUNDARY','ARTIFACTS'],[(s['id'],s['stage'],s['phase'],s['artifact_count']) for s in data['snapshots']])
+                console.say('Step executes one stage. Replay reads saved evidence only. Rerun preserves target journals and invalidates downstream checks.','muted')
+            return 0
         if args.command in ('run','resume','validate'):
             result=pipeline.run(args.run,args.command=='validate',getattr(args,'until',None));run_view(result,console)
             engine=Control(root);engine.sync();return 0

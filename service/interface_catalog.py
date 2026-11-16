@@ -3,15 +3,17 @@ import argparse
 from dataclasses import dataclass
 import shlex
 
-PAGES=('Overview','Pipeline','Inventory','Artifacts','Reviews','Tools','Learn')
+PAGES=('Overview','Pipeline','Debug','Inventory','Artifacts','Reviews','Tools','Learn')
 COMMAND_PAGES={
  'status':'Overview','runs':'Overview','modes':'Overview',
  'plan':'Pipeline','configure':'Pipeline','run':'Pipeline','resume':'Pipeline','validate':'Pipeline',
+ 'debug':'Debug',
  'sync':'Inventory','list':'Inventory','inventory':'Inventory','show':'Inventory',
  'artifacts':'Artifacts','inspect':'Artifacts',
  'reviews':'Reviews','review-template':'Reviews','review-apply':'Reviews','review-overlay':'Reviews',
  'doctor':'Tools','parity':'Tools','help':'Tools','glossary':'Learn'}
 LABELS={'status':'Migration status','runs':'Pipeline runs','modes':'Operating modes',
+ 'debug':'Stage debugger',
  'plan':'Plan a workbook offline','configure':'Attach validation references','run':'Execute pending stages',
  'resume':'Resume a run','validate':'Fresh model/chart validation','sync':'Refresh local inventory',
  'list':'Browse inventory','inventory':'Browse inventory (alias)','show':'Object details',
@@ -20,6 +22,7 @@ LABELS={'status':'Migration status','runs':'Pipeline runs','modes':'Operating mo
  'review-overlay':'Export approved naming','doctor':'Environment checks','parity':'Compare screenshots',
  'help':'Command help','glossary':'Search terminology and states'}
 EFFECTS={'plan':'Local files only; no vendor calls','configure':'Local reference snapshots only',
+ 'debug':'Status/replay/fork are local; step/continue/rerun can contact real Strategy',
  'run':'Writes real Strategy objects and may publish to your Library',
  'resume':'Continues real vendor operations from saved journals',
  'validate':'Real model/chart queries; updates local evidence',

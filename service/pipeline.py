@@ -330,15 +330,27 @@ class Pipeline:
             except subprocess.TimeoutExpired:os.killpg(child.pid,signal.SIGTERM);child.wait()
             raise
 
-    def run(self,name,validate_only=False,until=None):
+    def run(self,name,validate_only=False,until=None,*,only_stage=None,force=False,
+            pause_before=(),observer=None):
         folder,spec,state=self.load(name)
         with locked(folder):
+            # Reload after acquiring the lock: another writer may have completed
+            # between the initial lookup and acquiring this run.
+            folder,spec,state=self.load(name)
             self.verify_inputs(spec)
             retired={e['id'] for e in (read(self.root/'outputs/cleanup/retirement_results.json').get('events',[]) if (self.root/'outputs/cleanup/retirement_results.json').exists() else []) if e.get('deleted')}
             for filename,key in [(folder/'model/deployment.json','model_id'),(folder/'dashboard/dashboard.json','dashboard_id')]:
                 if filename.exists() and read(filename).get(key) in retired:raise PipelineError('This run references a retired vendor object. Create a new run instead of reviving it.')
             commands=self.commands(folder,spec)
             selected=[s for s in state['stages'] if s['key'] in ('model-check','dashboard-check')] if validate_only else state['stages']
+            if only_stage:
+                keys=[s['key'] for s in state['stages']]
+                if only_stage not in keys or only_stage=='extract':
+                    raise PipelineError('Select an executable stage in this route; fork a new run to repeat extraction.')
+                predecessors=state['stages'][:keys.index(only_stage)]
+                if any(s['status']!='succeeded' for s in predecessors):
+                    raise PipelineError('Earlier stages must succeed before executing this stage.')
+                selected=[state['stages'][keys.index(only_stage)]]
             if until:
                 keys=[s['key'] for s in selected]
                 if until not in keys:raise PipelineError('That stage is not part of this route.')
@@ -351,11 +363,27 @@ class Pipeline:
             try:
                 for stage in selected:
                     if stage['key']=='extract':continue
-                    if not validate_only and stage['status']=='succeeded':
+                    if not validate_only and not force and stage['status']=='succeeded':
                         if stage.get('exit_code',0)!=0:
                             stage.setdefault('attempt_history',[]).append({'prior_failed_exit_code':stage['exit_code'],'scope':'Prior attempt; see retained stage log'})
                             stage['exit_code']=0
                         self.console.say('Already completed: '+stage['title'],'muted',progress=True);continue
+                    stops=pause_before() if callable(pause_before) else pause_before
+                    if stage['key'] in stops:
+                        state.update(status='debug_paused',current_stage=stage['key'],updated_at=now())
+                        write(folder/'run.json',state)
+                        if observer:observer('breakpoint',folder,spec,state,stage)
+                        return state
+                    if observer:observer('before',folder,spec,state,stage)
+                    if force:
+                        # A rerun changes the provenance of every downstream gate.
+                        # Preserve journals/attempts; never reset target identities.
+                        after=False
+                        for downstream in state['stages']:
+                            if after:
+                                downstream.setdefault('attempt_history',[]).append({**downstream,'attempt_history':[]})
+                                downstream.update(status='pending',invalidated_by=stage['key'])
+                            if downstream is stage:after=True
                     if stage.get('started_at'):
                         stage.setdefault('attempt_history',[]).append({k:stage[k] for k in ('status','started_at','finished_at','exit_code','diagnostic') if k in stage})
                     for key in ('finished_at','exit_code','diagnostic'):stage.pop(key,None)
@@ -380,9 +408,11 @@ class Pipeline:
                         stage.update(status='failed',finished_at=now(),exit_code=code,log=str(log));state.update(status='failed',updated_at=now())
                         stage['diagnostic']=detail
                         write(folder/'run.json',state)
+                        if observer:observer('failed',folder,spec,state,stage)
                         raise PipelineError(f'{stage["title"]} stopped (exit {code}). {detail}\nInspect: ./migrate inspect {name} logs --stage {stage["key"]}. Then fix the cause and use ./migrate resume {name}.')
                     stage.update(status='succeeded',finished_at=now(),log=str(log),exit_code=0);stage.pop('diagnostic',None)
                     state['updated_at']=now();write(folder/'run.json',state)
+                    if observer:observer('after',folder,spec,state,stage)
                     self.console.say('Passed: '+stage['title'],'good',progress=True)
                 state.update(status='succeeded' if all(s['status']=='succeeded' for s in state['stages']) else 'partially_validated' if validate_only else 'awaiting_next_stage',updated_at=now(),current_stage=None,
                     acceptance_note='Configured stages passed. Full visual, functional and security equivalence remains a separate acceptance gate.')

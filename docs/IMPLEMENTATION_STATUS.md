@@ -2,6 +2,16 @@
 
 Updated: 2026-11-16. Local tests and real vendor execution are distinguished below.
 
+**Stage debugger:** CLI `debug` adds single-stage stepping, continue-to-breakpoint,
+boundary pause requests, redacted immutable artifact/context snapshots, historical
+object-focused replay, explicit guarded stage reruns and offline isolated forks.
+Target journals, source fingerprints, prerequisites and retirement guards remain
+in force. Reruns invalidate downstream checks; target-writing reruns need the
+explicit write flag. Thirteen new deterministic tests exercise this behavior; all
+128 local tests pass with PostgreSQL contracts. This is stage orchestration, not
+a live Python variable debugger, and no new vendor execution was performed. See
+[PIPELINE_DEBUGGER.md](PIPELINE_DEBUGGER.md).
+
 **Repository hygiene (2026-11-16):** source, declarative configuration, tests and
 current operating documentation are tracked in a local Git repository on `main`.
 Credentials, trial/vendor runtimes, workbooks, generated evidence, courseware and

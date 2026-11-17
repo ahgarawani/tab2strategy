@@ -40,6 +40,32 @@ workbook must contain exactly one dashboard with one worksheet. In the copies,
 remove the baseline dashboard and worksheet after creating the replacement.
 Do not edit the baseline or an exercise workbook after its pipeline plan exists.
 
+## Open the TUI and use its forms
+
+After saving the Tableau workbook and its real reference export, launch the TUI
+from the repository directory:
+
+```bash
+./migrate
+```
+
+Use Left/Right or Tab to select **Migration runs**. N opens **Plan a workbook
+offline**. In a form, Up/Down selects a field; Enter opens its text editor, then
+Enter accepts the entered text. Left/Right changes a choice or toggles Yes/No.
+**F5 submits** the form; Enter alone does not submit the operation. Esc cancels.
+Paths are relative to the repository directory; enter them without shell quotes.
+
+The form scrolls as you move down. Fields with `*` are required. Planning forms
+remember previous values, so replace the source, name, dashboard, worksheet and
+export for each exercise. Leave **Validation** unset when using **Tableau export**.
+Use a new run name for a new attempt/source revision; existing names are durable.
+
+F3 opens the latest operation's output and result; Esc returns. Wait for each
+operation to finish before starting the next one. You can browse while it runs.
+**?** shows current keyboard controls. Q exits when idle. These exercises require
+only the launch command above; planning and execution happen inside the TUI.
+Exercise 1 stays manual in Tableau and Strategy.
+
 ## 1. Create a different metric in Tableau, then recreate it manually in Strategy
 
 Goal: **Double Requests by Agency**, shown as a vertical column chart.
@@ -101,34 +127,54 @@ In Tableau:
    by hand. In particular, `__COUNT_NULL__` has 2 categorized requests, while the
    baseline Requests count for that Agency is 0.
 
-Run from the repository directory:
+Plan and run from the TUI:
 
-```bash
-./migrate plan \
-  --source inputs/demo/pipeline_categorized_requests.twb \
-  --name categorized-requests \
-  --dashboard 'Pipeline Categorized Requests' \
-  --worksheet 'Categorized Requests by Agency' \
-  --tableau-export inputs/references/pipeline_categorized_requests.tsv
+1. Open **Migration runs** and press **N**. Fill the planning form with these
+   values (overwrite any values left from an earlier exercise):
 
-./migrate inspect categorized-requests visual-plan --pager
-./migrate run categorized-requests
-./migrate status categorized-requests
-./migrate inspect categorized-requests validation --pager
-```
+   | Form field | Value |
+   | --- | --- |
+   | Source * | `inputs/demo/pipeline_categorized_requests.twb` |
+   | Name * | `categorized-requests` |
+   | Dashboard | `Pipeline Categorized Requests` |
+   | Worksheet | `Categorized Requests by Agency` |
+   | Route | `mosaic` |
+   | Validation | Unset |
+   | Tableau export | `inputs/references/pipeline_categorized_requests.tsv` |
+   | Target name | `Pipeline Categorized Requests` |
+   | Preserve colors | No |
+   | No publish | No |
 
-Planning is offline. `run` deploys/publishes a cached model, compares live model
-values with SQL and the supplied export, creates a model-backed report/dashboard,
-authors/saves/reopens its horizontal bar, and checks saved chart values. It can
-create real Strategy objects. Stop and inspect the recorded error if a stage
-fails; use `./migrate resume categorized-requests` after correcting the cause.
-Do not delete journals to retry a create.
+2. Press **F5** and wait for planning to finish. This extracts/checks the source
+   offline; it creates no vendor targets. Press **F3** to inspect the result,
+   then Esc. The run should appear in the list with state **Ready**. If it does
+   not, press R to refresh and use F3 to inspect the planning failure.
+3. To inspect the plan before execution, switch to **Files & evidence**, press
+   **O**, select `categorized-requests`, then select
+   `planning/visual-plan.json`. Enter opens its full details; Esc closes them.
+   Check the selected worksheet, metric and horizontal-bar visual.
+4. Return to **Migration runs**, select `categorized-requests`, and press **G**.
+   Read the execution confirmation and press **Enter** to execute (Esc cancels).
+   **G is used in the run list**; Enter on the run instead opens its stage view.
+5. Watch the running indicator and live output. **F3** opens the full output.
+   Execution deploys/publishes the cached Mosaic model, reconciles its values,
+   creates a model-backed report/dashboard, authors/saves/reopens the native bar,
+   and reconciles saved chart values. These are real Strategy operations.
+6. When the operation finishes, select the run and press Enter to open its
+   stages. Check that every configured stage passed. Esc returns to the list.
+   If a stage failed, inspect F3 and its Details; after correcting the cause,
+   return to the run list and press G again to resume using the saved journals.
+   Do not delete journals to retry a create. If the source itself needs changing,
+   save a new source revision and plan a new run name instead.
+7. In **Files & evidence**, choose this run with O and inspect
+   `dashboard/validation/reconciliation.json`. Check the SQL and supplied Tableau
+   reference comparisons, not just the overall pass label. Open the resulting
+   Strategy dashboard and compare every category against Tableau. Its Library
+   URL appears in the run's Details/operation result after publication.
 
-In the TUI, use **Migration runs**, N to enter the same planning fields and F5 to
-submit. Select the created run and use G to run it. F3 shows operation output.
-Open the resulting Strategy URL and compare all categories against Tableau.
 Configured stages passing does not establish complete visual, interaction or
-security equivalence.
+security equivalence. **V**, from the run list, requests fresh numerical
+validation of existing targets with a confirmation; it is not the initial run.
 
 ## 3. Create another Tableau visual and migrate with stage debugging
 
@@ -147,47 +193,68 @@ In Tableau:
    categories are Closed = 88, Pending = 12, Unspecified = 3. These are observed
    warehouse expectations to cross-check, not an export to manufacture.
 
-```bash
-./migrate plan \
-  --source inputs/demo/debug_requests_by_status.twb \
-  --name requests-by-status-debug \
-  --dashboard 'Debug Requests by Status' \
-  --worksheet 'Requests by Status' \
-  --tableau-export inputs/references/debug_requests_by_status.tsv
+Plan from the TUI:
 
-# Save an offline starting checkpoint and configure stage breakpoints.
-./migrate debug requests-by-status-debug checkpoint
-./migrate debug requests-by-status-debug breakpoints --breakpoints model-check,dashboard
-./migrate debug requests-by-status-debug continue
-```
+1. Open **Migration runs**, press **N**, and enter these values:
 
-Continue first executes the model stage, then pauses before model-check. Inspect
-its retained model and captured boundary:
+   | Form field | Value |
+   | --- | --- |
+   | Source * | `inputs/demo/debug_requests_by_status.twb` |
+   | Name * | `requests-by-status-debug` |
+   | Dashboard | `Debug Requests by Status` |
+   | Worksheet | `Requests by Status` |
+   | Route | `mosaic` |
+   | Validation | Unset |
+   | Tableau export | `inputs/references/debug_requests_by_status.tsv` |
+   | Target name | `Debug Requests by Status` |
+   | Preserve colors | No |
+   | No publish | No |
 
-```bash
-./migrate inspect requests-by-status-debug model --pager
-./migrate debug requests-by-status-debug replay --stage model
-./migrate debug requests-by-status-debug continue
-```
+2. Press **F5**, wait for completion, inspect F3, then return with Esc. Select
+   `requests-by-status-debug` in the run list and press **Enter** to open its
+   stage view. **Do not press G for this exercise**: the run-list action executes
+   normal pending stages without the debugger's saved-boundary observer. There
+   is no separate global "debug mode" switch; use this run's stage controls.
+3. Press **H**, select **Capture current context (no vendor calls)**, and press
+   Enter. Wait for the local checkpoint operation to finish. This records the
+   starting files without deploying a target.
+4. Select **Reconcile Mosaic** (`model-check`) with Up/Down and press **B**.
+   A filled dot in its Breakpoint column confirms the breakpoint. Select
+   **Create target dashboard** (`dashboard`) and press B too. B toggles, so press
+   it once per stage unless you intend to remove that breakpoint.
+5. Press **C in the stage view**. It deploys/verifies the model, then pauses
+   **before Reconcile Mosaic**. Wait until the running indicator clears and
+   check that the run is paused with model-check next. F3 shows the operation
+   result. C in the run list has a different meaning: configure references.
+6. Press **H**, select the model stage's saved **after** boundary, and select
+   `model/deployment.json`. Inspect real target IDs and recorded state; Esc
+   returns. You can also use **I** to select Requests and trace its saved
+   definitions. History/object trace browsing does not execute stages.
+7. Press **C** again. It crosses the current model-check breakpoint once, runs
+   live numerical reconciliation, and pauses **before Create target dashboard**.
+   Use H to open the model-check **after** boundary and its
+   `model/validation/status/reconciliation.json`; inspect its SQL/Tableau
+   comparisons. If the stage failed, stop here and inspect its output.
+8. Press **S**, then wait for completion. This creates the report/dashboard.
+   Press H to inspect the dashboard stage's saved **after** boundary and
+   `dashboard/dashboard.json`.
+9. Press **S** again and wait. This authors, saves and reopens the chart.
+10. Press **S** again and wait. This checks actual saved chart values against
+    SQL and the Tableau export, then publishes to your Library when configured.
+    Use F3 and H to inspect the final result and the dashboard-check **after**
+    boundary's `dashboard/validation/reconciliation.json`.
+11. Confirm all stages passed, press Esc to return to the run list, and open the
+    saved Strategy dashboard to compare its three category values with Tableau.
 
-That continuation crosses the model-check breakpoint, runs reconciliation and
-pauses before dashboard creation. Inspect validation, then execute one stage at a
-time:
+**S executes the next pending stage**, regardless of which row is highlighted.
+Selecting a row changes Details and the target of B; it does not make that row
+execute when you press S. Each S/C debugger execution saves before/after boundaries.
+If a stage fails, inspect F3, correct the cause, then use S/C to retry the pending
+work with its retained journals. Avoid U (explicit rerun) for this first exercise.
 
-```bash
-./migrate inspect requests-by-status-debug validation --pager
-./migrate debug requests-by-status-debug step  # create report/dashboard
-./migrate debug requests-by-status-debug step  # author/save/reopen chart
-./migrate debug requests-by-status-debug step  # compare persisted chart values
-./migrate status requests-by-status-debug
-```
-
-In the TUI, select this run in **Migration runs** and press Enter. The run's stage
-view contains S (step), C (continue), B (toggle breakpoint), H (history), I (object
-trace), and Esc (back to runs). Select a stage before B. H reads an existing saved
-boundary or captures a local checkpoint. D opens raw data; Details is a readable
-view of the selected stage. Debugging pauses between stages, not inside arbitrary
-Python code. S and C perform real operations; opening status/history does not.
+Debugging pauses between stages, not inside arbitrary Python code. S and C
+perform real operations; opening Details, saved history, or object traces does not.
+D opens raw data, and Esc backs out of a document or returns to the run list.
 
 ## Export details and supported scope
 

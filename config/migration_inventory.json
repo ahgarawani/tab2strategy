@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Active two-workbook demo and user lab workbooks. Historical stress candidates and golden seed inputs remain archived as evidence outside this active inventory.",
+  "description": "Clean baseline: one Tableau Desktop workbook and current Strategy presence snapshot; no historical run artifacts.",
   "input_glob": "inputs/demo/*.twb*",
   "manifests": [],
   "strategy_snapshot": "outputs/control/strategy-live-inventory.json"

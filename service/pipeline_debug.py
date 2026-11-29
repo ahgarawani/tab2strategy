@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from .pipeline import PipelineError, digest, locked, now, read, write
+from .run_store import PipelineError, digest, locked, now, read, write
 
 WRITING_STAGES = {'model', 'dashboard', 'visual'}
 

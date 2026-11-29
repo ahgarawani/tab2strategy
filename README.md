@@ -87,6 +87,20 @@ RUN_POSTGRES_CONTRACT=1 .venv/bin/python -m unittest discover -s tests -v
 
 Offline tests verify deterministic source extraction, conversion guards, real-response fixtures, pipeline recovery, and CLI/TUI parity. Historical results are documented in [TEST_EVIDENCE.md](TEST_EVIDENCE.md).
 
+## Application architecture
+
+Model and dashboard reconciliation use ports and adapters. Both the pipeline and the standalone reconciliation commands run the same use cases.
+
+| Responsibility | Where to look |
+| --- | --- |
+| Select stages, enforce prerequisites, resume runs | `service/pipeline.py` |
+| Parse operator arguments and wire dependencies | `service/interfaces/reconciliation.py` |
+| Coordinate reconciliation and record its outcome | `service/application/` |
+| Query external systems and execute child processes | `service/adapters/` |
+| Compare results by business key and tolerance | `service/domain/reconciliation.py` |
+
+To change what counts as a mismatch, edit the domain rule. To support a new query mechanism, implement the operation the use case calls and wire it at the command entry point. The subprocess runner keeps stage logs, progress, and interruption handling available to the CLI and debugger.
+
 ## Repository layout
 
 | Path | Purpose |

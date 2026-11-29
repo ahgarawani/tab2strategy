@@ -4,17 +4,12 @@ import csv
 from hashlib import sha256
 import importlib.util
 import json
-import os
 from pathlib import Path
-import queue
 import re
 import shutil
-import signal
-import subprocess
 import sys
-import threading
-import time
 
+from .adapters.process import run_process
 from .migration import run as extract, AGGREGATE, IDENTIFIER
 from .dashboard_translation import plan_dashboard, plan_visual_dashboard
 from .strategy_deploy import plan_model
@@ -279,33 +274,7 @@ class Pipeline:
             self.console.say('Reusing an exact qualified Mosaic model; the adapter will verify its real definition.','info',progress=True)
 
     def execute(self, command, log, progress):
-        """Stream redacted child output to a log; keep terminal output readable."""
-        log.parent.mkdir(parents=True,exist_ok=True)
-        child=subprocess.Popen(command,cwd=self.root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                               text=True,bufsize=1,start_new_session=True)
-        messages=queue.Queue()
-        def drain():
-            for line in child.stdout:messages.put(line)
-            messages.put(None)
-        thread=threading.Thread(target=drain,daemon=True);thread.start()
-        last=time.monotonic()
-        try:
-            with log.open('a') as stream:
-                while True:
-                    try:line=messages.get(timeout=1)
-                    except queue.Empty:
-                        if time.monotonic()-last>=15:
-                            progress('Still running; inspect this run from another terminal for current state.');last=time.monotonic()
-                        continue
-                    if line is None:break
-                    stream.write(self.console.redact(line));stream.flush()
-                    if line.startswith(('Browser phase:','UI step:','UI instruction')):progress(line.strip())
-            return child.wait()
-        except KeyboardInterrupt:
-            os.killpg(child.pid,signal.SIGINT)
-            try:child.wait(timeout=10)
-            except subprocess.TimeoutExpired:os.killpg(child.pid,signal.SIGTERM);child.wait()
-            raise
+        return run_process(command, log, progress, cwd=self.root, redact=self.console.redact)
 
     def run(self,name,validate_only=False,until=None,*,only_stage=None,force=False,
             pause_before=(),observer=None):

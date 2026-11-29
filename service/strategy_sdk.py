@@ -14,6 +14,21 @@ def library_base(url):
     return urlunsplit((parsed.scheme,parsed.netloc,path,'',''))
 
 
+def connect(settings):
+    from mstrio.connection import Connection
+
+    kwargs = {'base_url': library_base(settings['STRATEGY_LIBRARY_URL']) + '/api',
+              'project_id': settings.get('STRATEGY_PROJECT_ID') or None,
+              'ssl_verify': True, 'verbose': False, 'request_timeout': 30,
+              'request_retry_on_timeout_count': 0}
+    if settings.get('STRATEGY_API_TOKEN'):
+        kwargs.update(api_token=settings['STRATEGY_API_TOKEN'], login_mode=4096)
+    else:
+        kwargs.update(username=settings['STRATEGY_USERNAME'], password=settings['STRATEGY_PASSWORD'],
+                      login_mode=int(settings.get('STRATEGY_LOGIN_MODE') or 1))
+    return Connection(**kwargs)
+
+
 def probe(settings=None, connection_factory=None, projects_reader=None):
     settings=os.environ if settings is None else settings
     base=library_base(settings.get('STRATEGY_LIBRARY_URL',''))

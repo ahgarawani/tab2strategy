@@ -1,33 +1,17 @@
 """Read deployed Strategy capabilities without persisting secrets or object changes."""
 import json
-import os
 from pathlib import Path
 import re
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from service.strategy_sdk import library_base
+from service.adapters.settings import load_settings as load_worker_settings
+from service.strategy_sdk import connect as connection
 
 
 def load_settings():
-    for line in (ROOT/'.env').read_text().splitlines():
-        if line and not line.startswith('#') and '=' in line:
-            key,value=line.split('=',1);os.environ.setdefault(key,value)
-    return os.environ
-
-
-def connection(settings):
-    from mstrio.connection import Connection
-    kwargs={'base_url':library_base(settings['STRATEGY_LIBRARY_URL'])+'/api',
-            'project_id':settings.get('STRATEGY_PROJECT_ID') or None,
-            'ssl_verify':True,'verbose':False,'request_timeout':30,
-            'request_retry_on_timeout_count':0}
-    if settings.get('STRATEGY_API_TOKEN'):
-        kwargs.update(api_token=settings['STRATEGY_API_TOKEN'],login_mode=4096)
-    else:kwargs.update(username=settings['STRATEGY_USERNAME'],password=settings['STRATEGY_PASSWORD'],
-                       login_mode=int(settings.get('STRATEGY_LOGIN_MODE') or 1))
-    return Connection(**kwargs)
+    return load_worker_settings(ROOT)
 
 
 def relevant_flags(data, path=''):

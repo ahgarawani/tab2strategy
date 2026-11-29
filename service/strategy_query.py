@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import time
+from .domain.reconciliation import normalize_null_key
 from .strategy_model import GUID, require
 
 
@@ -93,24 +94,3 @@ def canonical_frame(result, attribute, metrics, group_column):
     canonical = frame[names].rename(columns={attribute['name']: group_column})
     canonical.attrs['strategy_metric_types'] = {m['name']:m['dataType'] for m in returned_metrics}
     return canonical
-
-
-def normalize_null_key(frame, references, key, null_label):
-    """Explicit profile policy: target blank means NULL only if SQL has no empty key.
-
-    Strategy's serialized form label for a NULL element can be an empty string.
-    Never merge genuine SQL empty-string and NULL business keys silently.
-    """
-    if not null_label or not isinstance(null_label, str):
-        raise ValueError('Explicit nonempty NULL label required')
-    if any(r[key] == '' for r in references):
-        raise ValueError('SQL contains an empty-string key; NULL/empty labels are ambiguous')
-    if any(r[key] == null_label for r in references) or frame[key].eq(null_label).any():
-        raise ValueError('NULL label collides with a real business key')
-    blank = frame[key].isna() | frame[key].eq('')
-    if blank.any() and not any(r[key] is None for r in references):
-        raise ValueError('Target blank key has no NULL group in SQL reference')
-    frame = frame.copy()
-    frame.loc[blank, key] = null_label
-    references = [{**r, key: null_label if r[key] is None else r[key]} for r in references]
-    return frame, references

@@ -5,8 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 import yaml
-from service.migration import normalize, compile_workbook, run
-from service.tableau_xml import parse_workbook
+from service.adapters.migration import normalize, compile_workbook, run
+from service.adapters.tableau_xml import parse_workbook
 
 FIXTURE='''<workbook version="test"><datasources><datasource name="source">
 <connection class="postgres" dbname="demo"><relation type="table" table="[public_data].[events]"/></connection>

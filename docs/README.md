@@ -1,31 +1,17 @@
-# Documentation index
+# Migration documentation
 
-Read the [operating guide](FRAMEWORK_OPERATING_GUIDE.md) first for architecture,
-source extraction, intermediate representations, review decisions and the Mosaic
-exercise. Use the [CLI guide](CLI_GUIDE.md) while operating the framework.
-
-| Topic | Document |
+| Task | Guide |
 | --- | --- |
-| Current implementation and verified boundaries | [Implementation status](IMPLEMENTATION_STATUS.md) |
-| Stage stepping, breakpoints, replay and forks | [Pipeline debugger](PIPELINE_DEBUGGER.md) |
-| Retained demo and target ownership | [Active demo](ACTIVE_DEMO.md) |
-| Semantic objects and concrete IR examples | [Education and IR walkthrough](EDUCATION_AND_IR_WALKTHROUGH.md) |
-| Genuine Tableau setup | [Tableau quickstart](TABLEAU_QUICKSTART.md) |
-| Private warehouse connectivity | [SDS setup](SDS_SETUP.md) |
-| API authoring qualification | [API qualification](API_AUTHORING_QUALIFICATION.md) |
-| Migration generalization research | [Generalization assessment](GENERALIZATION_ASSESSMENT.md) |
-| Scripted two-chart route | [Two-chart demo](TWO_CHART_DEMO.md) |
-| Local and vendor execution evidence | [Test evidence](../TEST_EVIDENCE.md) |
+| Set up a checkout or find an implementation module | [Repository setup and architecture](../README.md) |
+| Trace a migration through application code and stored evidence | [Low-level design and migration journey](LOW_LEVEL_DESIGN.md) |
+| Migrate a Tableau visual using an existing Mosaic model | [Operating guide and worked example](FRAMEWORK_OPERATING_GUIDE.md) |
+| Run commands, inspect artifacts, or resolve a review | [CLI and terminal UI](CLI_GUIDE.md) |
+| Step, pause, replay or resume a migration | [Pipeline debugger](PIPELINE_DEBUGGER.md) |
+| Check what a migration result establishes | [Implementation scope and evidence](IMPLEMENTATION_STATUS.md) |
+| Set up connectivity or a source workbook | [SDS setup](SDS_SETUP.md) · [Tableau quickstart](TABLEAU_QUICKSTART.md) |
 
-Other research documents describe particular experiments and may reference retired
-objects or earlier counts. Prefer the current status and active-demo documents for
-the retained estate. The [archived README](archive/README_POC_HISTORY.md) preserves
-previous milestone descriptions; its links reflect its original location.
+## Demonstrations and project records
 
-Private course-derived notes and generated study packs remain locally under
-`docs/study/`. Original licensed exercises and enterprise assessments remain under
-`project_init/`. Both directories are intentionally excluded from Git. Study-builder
-scripts and configuration are retained, but need the separately supplied original
-courseware; a clone does not include those materials or historical output evidence.
-
-- [Clean-start manual, pipeline, and debugger exercises](CLEAN_START_EXERCISES.md)
+- **Training.** Start with the [clean-start exercises](CLEAN_START_EXERCISES.md) or the [worked IR examples](training/EDUCATION_AND_IR_WALKTHROUGH.md). The [training directory](training/) contains the presenter material. Generated packs and licensed source material stay local under `docs/study/` and `project_init/`.
+- **Team decisions.** The [pilot proposal](team/MEETING_PROPOSAL.md), [meeting walkthrough](team/MEETING_WALKTHROUGH.md) and [modeling draft](team/MODELING_REVIEW_DRAFT.md) capture the discussion. The [vendor support request](team/STRATEGY_AUTHORING_SUPPORT_REQUEST.md) is an unsent draft.
+- **Historical evidence.** Use the [milestone history](archive/IMPLEMENTATION_HISTORY.md) and [test evidence](../TEST_EVIDENCE.md) to trace earlier claims. The [archive](archive/) includes the [retained demo inventory](archive/ACTIVE_DEMO.md), [Mosaic trial](archive/MOSAIC_MIGRATION.md), and [mixed dashboard qualification](archive/MIXED_DASHBOARD_QUALIFICATION.md).

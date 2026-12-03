@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from service.strategy_dashboard import plan_grid, report_body, GridDeployment
+from service.adapters.strategy_dashboard import plan_grid, report_body, GridDeployment
 
 
 class DashboardTests(unittest.TestCase):
@@ -61,7 +61,7 @@ class DashboardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Uncertain'):GridDeployment(NoWrites(),plan,d)
 
     def sql_plan(self):
-        from service.strategy_dashboard import plan_sql_projection
+        from service.adapters.strategy_dashboard import plan_sql_projection
         ir=copy.deepcopy(self.ir);ir['fields'][0]['caption']='Agency'
         semantic={'source_sha256':'abc','namespace':'public_data','table':'nyc311','datasource_id':'E1E38443D8494395C69E3FB01EE2711A',
                   'attributes':[{'column':'agency','datatype':'string'},{'column':'unique_key','datatype':'string'}],
@@ -70,7 +70,7 @@ class DashboardTests(unittest.TestCase):
         return plan_sql_projection(grid,semantic,ir),semantic,ir,grid
 
     def test_sql_fallback_preserves_count_input_and_allocates_report_local_ids(self):
-        from service.strategy_dashboard import plan_sql_projection
+        from service.adapters.strategy_dashboard import plan_sql_projection
         plan,semantic,ir,grid=self.sql_plan()
         self.assertIn('COUNT("unique_key")',plan['source_sql'])
         self.assertNotIn('COUNT(*)',plan['source_sql'])
@@ -83,7 +83,7 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn('id',body['dataSource']['table']['metrics'][0])
 
     def test_sql_projection_rejects_unsupported_semantics_and_identifiers(self):
-        from service.strategy_dashboard import plan_sql_projection
+        from service.adapters.strategy_dashboard import plan_sql_projection
         _,semantic,ir,grid=self.sql_plan()
         for kind in ['sum','calculated_input','identifier','hash','date_group']:
             changed=copy.deepcopy(semantic)
@@ -111,7 +111,7 @@ class DashboardTests(unittest.TestCase):
     def test_actual_native_grid_response_contains_complete_numeric_counts(self):
         import importlib.util
         if not importlib.util.find_spec('mstrio'):self.skipTest('Optional Strategy SDK parser required')
-        from service.strategy_query import canonical_frame
+        from service.adapters.strategy_query import canonical_frame
         response=json.loads((Path(__file__).parent/'fixtures/strategy_dashboard_agency_response.json').read_text())
         attribute=response['definition']['grid']['rows'][0]
         metrics=response['definition']['grid']['columns'][0]['elements']
@@ -128,3 +128,35 @@ class DashboardTests(unittest.TestCase):
                 state={'plan_sha256':plan['plan_sha256'],'steps':[{'method':'post','endpoint':endpoint,'http_status':201,'status':'received'}]}
                 (Path(d)/'dashboard.json').write_text(json.dumps(state))
                 with self.subTest(endpoint=endpoint),self.assertRaisesRegex(ValueError,'lacks an adopted ID'):GridDeployment(None,plan,d)
+
+    def test_explicit_template_bootstrap_requires_exact_draft_report(self):
+        from types import SimpleNamespace
+
+        plan = plan_grid(self.ir, self.model, 'Agency', 'D'*32)
+        seed = {'datasets': [],
+                'chapters': [{'pages': [{'visualizations': [{'visualizationType': 'grid'}]}]}]}
+        for report_matches in (True, False):
+            with self.subTest(report_matches=report_matches), tempfile.TemporaryDirectory() as directory:
+                worker = GridDeployment(None, plan, directory)
+                worker.state.update(report_saved=True, report_id='E'*32)
+                responses = [seed, {'id': '0'*32, 'mid': 'A'*32},
+                             {'datasets': [{'id': 'E'*32 if report_matches else 'F'*32}]},
+                             {'id': 'C'*32}]
+                requests = []
+
+                def request(method, endpoint, codes, **kwargs):
+                    requests.append((method, endpoint, kwargs))
+                    payload = responses[len(requests)-1]
+                    return SimpleNamespace(json=lambda: payload)
+
+                worker.request = request
+                if report_matches:
+                    state = worker.build('D'*32, template_id='B'*32)
+                    self.assertEqual(state['dashboard_id'], 'C'*32)
+                    self.assertEqual(state['dashboard_template_id'], 'B'*32)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'intended report'):
+                        worker.build('D'*32, template_id='B'*32)
+                    self.assertFalse(any(path.endswith('/saveAs') for _, path, _ in requests))
+                self.assertEqual(requests[1][2]['json'],
+                                 {'templateId': 'B'*32, 'datasets': [{'id': 'E'*32}]})

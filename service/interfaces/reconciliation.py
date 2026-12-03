@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from service.adapters.settings import load_settings
-from service.strategy_sdk import connect
+from service.adapters.strategy_sdk import connect
 from service.adapters.strategy import DashboardStrategyAdapter, fetch_model
 from service.adapters.warehouse import query_warehouse_reference
 from service.application.reconcile_dashboard import reconcile_dashboard

@@ -8,8 +8,8 @@ from typing import Any, Callable
 
 from .ports import ModelQuery, WarehouseQuery
 
-from service.migration import IDENTIFIER
-from service.reconciliation import (
+from service.domain.formulas import IDENTIFIER
+from service.application.reconciliation import (
     MOSAIC_TABLEAU_HEADER_ERROR,
     MOSAIC_TABLEAU_SHAPE_ERROR,
     reconcile_metric_evidence,

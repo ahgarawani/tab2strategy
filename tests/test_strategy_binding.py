@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from service.strategy_binding import check_binding
+from service.adapters.strategy_binding import check_binding
 
 class Response:
     status_code=200

@@ -1,10 +1,8 @@
-import copy
 import os
 from pathlib import Path
-import sys
 import unittest
 from decimal import Decimal
-from service.dashboard_translation import compile_dashboard_metric,plan_dashboard
+from service.adapters.dashboard_translation import compile_dashboard_metric,plan_dashboard
 
 
 def source_ir():
@@ -36,8 +34,7 @@ class TranslationTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('RUN_POSTGRES_CONTRACT')=='1','Explicit local PostgreSQL contract run required')
     def test_sql_boundary_and_null_semantics_against_postgres(self):
         import psycopg
-        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-        from strategy_preflight import load_settings
+        from service.adapters.settings import worker_settings as load_settings
         s=load_settings();sql=compile_dashboard_metric(source_ir(),'avg')['sql_expression']
         cases=[('2024-01-01 23:59:59.9','2024-01-02 00:00:00.1'),
                ('2024-01-01 12:34:59','2024-01-01 12:34:59.5'),
@@ -55,7 +52,7 @@ class TranslationTests(unittest.TestCase):
     def test_native_layout_and_metric_plan_comes_from_selected_dashboard(self):
         import tempfile
         import xml.etree.ElementTree as ET
-        from service.strategy_dashboard import report_body
+        from service.adapters.strategy_dashboard import report_body
         root=ET.Element('workbook');ds=ET.SubElement(ET.SubElement(root,'datasources'),'datasource',name='ds')
         conn=ET.SubElement(ds,'connection',{'class':'postgres'});ET.SubElement(conn,'relation',type='table',table='[demo].[events]')
         for name,dtype in [('agency','string'),('key','string'),('start','datetime'),('end','datetime')]:

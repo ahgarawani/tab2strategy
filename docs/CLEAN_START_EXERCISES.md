@@ -157,7 +157,7 @@ Plan and run from the TUI:
    Read the execution confirmation and press **Enter** to execute (Esc cancels).
    **G is used in the run list**; Enter on the run instead opens its stage view.
 5. Watch the running indicator and live output. **F3** opens the full output.
-   Execution deploys/publishes the cached Mosaic model, reconciles its values,
+   Execution verifies the existing published model and its saved physical binding, reconciles its values,
    creates a model-backed report/dashboard, authors/saves/reopens the native bar,
    and reconciles saved chart values. These are real Strategy operations.
 6. When the operation finishes, select the run and press Enter to open its
@@ -222,7 +222,7 @@ Plan from the TUI:
    A filled dot in its Breakpoint column confirms the breakpoint. Select
    **Create target dashboard** (`dashboard`) and press B too. B toggles, so press
    it once per stage unless you intend to remove that breakpoint.
-5. Press **C in the stage view**. It deploys/verifies the model, then pauses
+5. Press **C in the stage view**. It verifies the existing model, then pauses
    **before Reconcile Mosaic**. Wait until the running indicator clears and
    check that the run is paused with model-check next. F3 shows the operation
    result. C in the run list has a different meaning: configure references.

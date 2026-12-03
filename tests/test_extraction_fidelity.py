@@ -1,8 +1,8 @@
 from pathlib import Path
 import tempfile,unittest
 import xml.etree.ElementTree as E
-from service.tableau_xml import parse_workbook
-from service.migration import normalize
+from service.adapters.tableau_xml import parse_workbook
+from service.adapters.migration import normalize
 
 class ExtractionTests(unittest.TestCase):
     def test_layout_format_filter_and_parameter_defaults_survive_extraction(self):

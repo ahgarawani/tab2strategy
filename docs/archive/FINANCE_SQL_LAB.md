@@ -424,7 +424,7 @@ proof for every possible analysis.
 ### 6.4 Query and reconcile the model
 
 ```bash
-.venv/bin/python scripts/validate_semantic_model.py \
+.venv/bin/python tools/qualification/validate_semantic_model.py \
   --deployment outputs/mosaic/my_finance_lab --group channel
 ```
 

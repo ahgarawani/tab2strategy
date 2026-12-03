@@ -7,10 +7,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from service.console import Console
-from service.control_cli import main
-from service.pipeline import Pipeline, PipelineError, read, write
-from service.pipeline_debug import Debugger
+from service.interfaces.console import Console
+from service.interfaces.control_cli import main
+from service.bootstrap import Pipeline
+from service.domain.errors import PipelineError
+from service.adapters.run_store import read, write
+from service.bootstrap import Debugger
 from test_control_cli import fixture
 
 
@@ -21,7 +23,7 @@ class DebugTests(unittest.TestCase):
         export=self.root/'ref.tsv';export.write_text('Agency\tRequests\nA\t2\n')
         self.calls=[];self.failure=None;self.pause_on=None
         def runner(command,log,progress):
-            script=Path(command[1]).name;self.calls.append(command)
+            script=command[2].rsplit('.', 1)[-1] + '.py';self.calls.append(command)
             log.parent.mkdir(parents=True,exist_ok=True);log.write_text('adapter test only\n')
             if self.pause_on==script:self.debug.pause('lab')
             return 7 if script==self.failure else 0
@@ -53,7 +55,7 @@ class DebugTests(unittest.TestCase):
         self.assertEqual(state['status'],'succeeded');self.assertEqual(len(self.calls),5)
 
     def test_second_writer_cannot_consume_a_pause_request(self):
-        from service.pipeline import locked
+        from service.adapters.run_store import locked
         self.debug.pause('lab')
         request=self.pipeline.folder('lab')/'debug/pause-request.json'
         with locked(self.pipeline.folder('lab')):

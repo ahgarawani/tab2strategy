@@ -1,18 +1,11 @@
-"""Execute a live model and compare it with declarative SQL/Tableau references."""
-
+"""Compatibility launcher for the reconcile_mosaic migration command."""
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-from service.reconciliation import write_rows  # Imported by qualification tools.
-from service.interfaces.reconciliation import mosaic_command
-
-
-def main():
-    mosaic_command(ROOT)
-
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from service.interfaces.commands import reconcile_mosaic as implementation
 
 if __name__ == "__main__":
-    main()
+    implementation.main()
+else:
+    sys.modules[__name__] = implementation

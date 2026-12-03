@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from .ports import DashboardGateway, WarehouseQuery
 
-from service.reconciliation import (
+from service.application.reconciliation import (
     DASHBOARD_TABLEAU_HEADER_ERROR,
     DASHBOARD_TABLEAU_SHAPE_ERROR,
     reconcile_metric_evidence,
@@ -35,7 +35,7 @@ def reconcile_dashboard(
 
     source = plan.get("report_source")
     if source is None and plan.get("target_mode") == "mosaic":
-        from service.mosaic_visual import reference_source
+        from service.domain.source_binding import reference_source
 
         source = reference_source(
             json.loads((dashboard / "source_ir.json").read_text()), plan

@@ -1,0 +1,16 @@
+"""Wire the zoned dashboard workflow to the local workspace and Strategy."""
+from service.adapters.stage_plans import worker_command
+from service.adapters.tableau_xml import parse_workbook
+from service.adapters.zoned_target import create_verified_dashboard, model_bindings, compile_zones
+from service.application.zoned_workflow import STEPS, STAGE_SECONDS, plan_objects, folder_for
+from service.application import zoned_workflow
+
+
+def plan_zoned(pipeline, source, dashboard, name):
+    return zoned_workflow.plan_zoned(pipeline, source, dashboard, name, parse_workbook=parse_workbook,
+                                     model_bindings=model_bindings, compile_zones=compile_zones)
+
+
+def run_zoned(pipeline, name):
+    return zoned_workflow.run_zoned(pipeline, name, create_verified_dashboard=create_verified_dashboard,
+                                    worker_command=worker_command)

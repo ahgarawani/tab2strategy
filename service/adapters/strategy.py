@@ -5,7 +5,7 @@ from typing import Any, Callable, Mapping
 
 
 def fetch_model(conn, state, key, out_dir):
-    from service.strategy_query import query_model
+    from service.adapters.strategy_query import query_model
 
     try:
         return query_model(conn, state, key, out_dir)
@@ -31,17 +31,17 @@ class DashboardStrategyAdapter:
         key: str,
         charts: bool = False,
     ) -> tuple[Any, Any]:
-        from service.strategy_dashboard import GridDeployment
+        from service.adapters.strategy_dashboard import GridDeployment
 
         conn = self.connection_factory()
         try:
             worker = GridDeployment(conn, plan, Path(dashboard_dir))
             if charts:
-                from service.strategy_visual_validation import query_charts
+                from service.adapters.strategy_visual_validation import query_charts
 
                 frame = query_charts(worker, key)
             else:
-                from service.strategy_query import canonical_frame
+                from service.adapters.strategy_query import canonical_frame
 
                 result = worker.verify()
                 frame = canonical_frame(
@@ -56,7 +56,7 @@ class DashboardStrategyAdapter:
 
     def publish(self, worker):
         from mstrio.project_objects.dashboard import Dashboard
-        from service.strategy_sdk import library_base
+        from service.adapters.strategy_sdk import library_base
 
         conn = self.connection_factory()
         try:

@@ -6,4 +6,4 @@ if [ ! -x "$PROJECT_DIR/.venv/bin/python" ]; then
   echo "Python environment missing. Create .venv and install service/requirements.txt first." >&2
   exit 2
 fi
-exec "$PROJECT_DIR/.venv/bin/python" -m service.control_cli "$@"
+exec "$PROJECT_DIR/.venv/bin/python" -m service "$@"

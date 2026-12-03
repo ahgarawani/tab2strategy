@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 from service.application.reconcile_dashboard import reconcile_dashboard
 from service.application.reconcile_mosaic import reconcile_mosaic
-from service.run_store import read, write
+from service.adapters.run_store import read, write
 
 
 class ReconciliationTests(unittest.TestCase):

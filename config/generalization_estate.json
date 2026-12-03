@@ -1,0 +1,820 @@
+{
+  "revision": "generalization-2026-11-19-v1",
+  "description": "Positive controls, changed definitions, unsupported marks and semantic edge cases.",
+  "workbooks": [
+    {
+      "id": "finance_commercial",
+      "department": "Finance",
+      "team": "Commercial BI",
+      "name": "Commercial Performance FY26",
+      "table": "billing.invoice_payments",
+      "group": "channel",
+      "group_caption": "Sales Channel",
+      "style": "compact executive / blue",
+      "metrics": [
+        {
+          "id": "Revenue",
+          "caption": "Revenue",
+          "formula": "SUM([billed_amount])"
+        },
+        {
+          "id": "Invoices",
+          "caption": "Invoices",
+          "formula": "COUNT([invoice_id])"
+        },
+        {
+          "id": "Adjustments",
+          "caption": "Write-offs",
+          "formula": "SUM([writeoff_amount])"
+        },
+        {
+          "id": "ReviewMetric",
+          "caption": "Customer Revenue LOD",
+          "formula": "{ FIXED [account_id] : SUM([billed_amount]) }"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "FIN | Commercial Summary",
+          "charts": [
+            [
+              "Revenue",
+              "horizontal_bar"
+            ],
+            [
+              "Invoices",
+              "vertical_bar"
+            ],
+            [
+              "Adjustments",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "FIN | Digital Channel",
+          "filter": {
+            "column": "channel",
+            "value": "Digital"
+          },
+          "charts": [
+            [
+              "Revenue",
+              "vertical_bar"
+            ],
+            [
+              "Invoices",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "FIN | Customer Fixed Revenue",
+          "charts": [
+            [
+              "ReviewMetric",
+              "horizontal_bar"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finance_collections",
+      "department": "Finance",
+      "team": "Collections Analytics",
+      "name": "Collections Daily Pack",
+      "table": "billing.invoice_payments",
+      "group": "channel",
+      "group_caption": "Collection Route",
+      "style": "operational / green",
+      "metrics": [
+        {
+          "id": "Revenue",
+          "caption": "Revenue",
+          "formula": "SUM([collected_amount])"
+        },
+        {
+          "id": "Invoices",
+          "caption": "Invoice Count",
+          "formula": "COUNT([invoice_id])"
+        },
+        {
+          "id": "AverageBill",
+          "caption": "Mean Invoice Value",
+          "formula": "AVG([billed_amount])"
+        },
+        {
+          "id": "ReviewMetric",
+          "caption": "Revenue Running Total",
+          "formula": "RUNNING_SUM(SUM([collected_amount]))"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "COLL | Cash Desk",
+          "charts": [
+            [
+              "Revenue",
+              "vertical_bar"
+            ],
+            [
+              "Invoices",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "COLL | Route Comparison",
+          "charts": [
+            [
+              "Revenue",
+              "horizontal_bar"
+            ],
+            [
+              "AverageBill",
+              "vertical_bar"
+            ],
+            [
+              "Invoices",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "COLL | Running Revenue",
+          "charts": [
+            [
+              "ReviewMetric",
+              "horizontal_bar"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "it_service",
+      "department": "IT Operations",
+      "team": "Service Assurance",
+      "name": "IT BAU Team Scorecard",
+      "table": "itops.service_tickets",
+      "group": "team",
+      "group_caption": "Support Squad",
+      "style": "service operations / amber",
+      "metrics": [
+        {
+          "id": "Tickets",
+          "caption": "Tickets",
+          "formula": "COUNT([ticket_id])"
+        },
+        {
+          "id": "Duration",
+          "caption": "Resolution Hours",
+          "formula": "IF [resolved_at] >= [opened_at] THEN DATEDIFF('minute', [opened_at], [resolved_at]) / 60.0 END"
+        },
+        {
+          "id": "MTTR",
+          "caption": "MTTR Hours",
+          "formula": "AVG([Duration])"
+        },
+        {
+          "id": "Resolved",
+          "caption": "Resolved Tickets",
+          "formula": "COUNT([resolved_at])"
+        },
+        {
+          "id": "ReviewMetric",
+          "caption": "Window Average",
+          "formula": "WINDOW_AVG(AVG([Duration]))"
+        },
+        {
+          "id": "Minimum",
+          "caption": "Minimum ticket ID",
+          "formula": "MIN([ticket_id])"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "IT | Service Health",
+          "charts": [
+            [
+              "Tickets",
+              "horizontal_bar"
+            ],
+            [
+              "MTTR",
+              "vertical_bar"
+            ],
+            [
+              "Resolved",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "IT | P1 Watch",
+          "filter": {
+            "column": "priority",
+            "value": "P1"
+          },
+          "charts": [
+            [
+              "Tickets",
+              "vertical_bar"
+            ],
+            [
+              "MTTR",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "IT | Window Comparison",
+          "charts": [
+            [
+              "ReviewMetric",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "IT Four Chart Mix",
+          "charts": [
+            [
+              "Tickets",
+              "vertical_bar"
+            ],
+            [
+              "MTTR",
+              "horizontal_bar"
+            ],
+            [
+              "Resolved",
+              "vertical_bar"
+            ],
+            [
+              "Minimum",
+              "horizontal_bar"
+            ]
+          ]
+        },
+        {
+          "name": "IT Mixed Grain",
+          "charts": [
+            [
+              "Tickets",
+              "horizontal_bar"
+            ],
+            [
+              "Resolved",
+              "vertical_bar",
+              {
+                "group": "priority"
+              }
+            ]
+          ]
+        },
+        {
+          "name": "IT Mixed Filter",
+          "charts": [
+            [
+              "Tickets",
+              "horizontal_bar"
+            ],
+            [
+              "Resolved",
+              "vertical_bar",
+              {
+                "filter": {
+                  "column": "priority",
+                  "value": "P1"
+                }
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "network_assurance",
+      "department": "Network",
+      "team": "Radio Performance",
+      "name": "Radio Availability Review",
+      "table": "networkops.cell_incidents",
+      "group": "region",
+      "group_caption": "Operating Area",
+      "style": "regional review / purple",
+      "metrics": [
+        {
+          "id": "Incidents",
+          "caption": "Incidents",
+          "formula": "COUNT([incident_id])"
+        },
+        {
+          "id": "Downtime",
+          "caption": "Downtime Minutes",
+          "formula": "SUM([minutes_down])"
+        },
+        {
+          "id": "Impact",
+          "caption": "Subscriber Impacts",
+          "formula": "SUM([subscribers_impacted])"
+        },
+        {
+          "id": "ReviewMetric",
+          "caption": "Impacted Subscribers",
+          "formula": "COUNTD([subscribers_impacted])"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "NET | Regional Pulse",
+          "charts": [
+            [
+              "Incidents",
+              "horizontal_bar"
+            ],
+            [
+              "Downtime",
+              "vertical_bar"
+            ]
+          ]
+        },
+        {
+          "name": "NET | Critical Focus",
+          "filter": {
+            "column": "severity",
+            "value": "Critical"
+          },
+          "charts": [
+            [
+              "Incidents",
+              "vertical_bar"
+            ],
+            [
+              "Downtime",
+              "horizontal_bar"
+            ],
+            [
+              "Impact",
+              "vertical_bar"
+            ]
+          ]
+        },
+        {
+          "name": "NET | Impact Distribution",
+          "charts": [
+            [
+              "ReviewMetric",
+              "pie"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "request_definitions",
+      "department": "Pilot",
+      "team": "Requests contracts",
+      "name": "Requests contracts",
+      "table": "migration_contract.nyc311_100",
+      "group": "agency",
+      "style": "native seed with controlled source variation",
+      "metrics": [
+        {
+          "id": "Metric1",
+          "caption": "Request ID Count",
+          "formula": "COUNT([unique_key])"
+        },
+        {
+          "id": "Metric2",
+          "caption": "Complaint Type Count",
+          "formula": "COUNT([complaint_type])"
+        },
+        {
+          "id": "Metric3",
+          "caption": "Distinct Request IDs",
+          "formula": "COUNTD([unique_key])"
+        },
+        {
+          "id": "Metric4",
+          "caption": "Double Request Count",
+          "formula": "COUNT([unique_key]) * 2"
+        },
+        {
+          "id": "Metric5",
+          "caption": "Count Empty Subset",
+          "formula": "COUNT([unique_key])"
+        },
+        {
+          "id": "Metric6",
+          "caption": "Count All-null Subset",
+          "formula": "COUNT([unique_key])"
+        },
+        {
+          "id": "Metric7",
+          "caption": "Count Open and Closed",
+          "formula": "COUNT([unique_key])"
+        },
+        {
+          "id": "Metric8",
+          "caption": "Count by Alternate Grain",
+          "formula": "COUNT([unique_key])"
+        },
+        {
+          "id": "Metric9",
+          "caption": "Count on Numeric Shelf",
+          "formula": "COUNT([unique_key])"
+        },
+        {
+          "id": "Metric10",
+          "caption": "Closed Conditional Count",
+          "formula": "SUM(IF [status] = \"Closed\" THEN 1 ELSE 0 END)"
+        },
+        {
+          "id": "Metric11",
+          "caption": "Requests Percent of Total",
+          "formula": "COUNT([unique_key]) / TOTAL(COUNT([unique_key]))"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Request ID Count",
+          "charts": [
+            [
+              "Metric1",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Complaint Type Count",
+          "charts": [
+            [
+              "Metric2",
+              "vertical_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Distinct Request IDs",
+          "charts": [
+            [
+              "Metric3",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Double Request Count",
+          "charts": [
+            [
+              "Metric4",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Count Empty Subset",
+          "charts": [
+            [
+              "Metric5",
+              "vertical_bar",
+              {
+                "filter": {
+                  "column": "agency",
+                  "value": "__NO_SUCH_AGENCY__"
+                }
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Count All-null Subset",
+          "charts": [
+            [
+              "Metric6",
+              "horizontal_bar",
+              {
+                "filter": {
+                  "column": "agency",
+                  "value": "__COUNT_NULL__"
+                }
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Count Open and Closed",
+          "charts": [
+            [
+              "Metric7",
+              "horizontal_bar",
+              {
+                "filter": {
+                  "column": "status",
+                  "members": [
+                    "Open",
+                    "Closed"
+                  ]
+                }
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Count by Alternate Grain",
+          "charts": [
+            [
+              "Metric8",
+              "horizontal_bar",
+              {
+                "group": "borough"
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Count on Numeric Shelf",
+          "charts": [
+            [
+              "Metric9",
+              "horizontal_bar",
+              {
+                "group": "created_date"
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Closed Conditional Count",
+          "charts": [
+            [
+              "Metric10",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Requests Percent of Total",
+          "charts": [
+            [
+              "Metric11",
+              "text",
+              {}
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finance_formulas",
+      "department": "Pilot",
+      "team": "Finance formulas",
+      "name": "Finance formulas",
+      "table": "billing.invoice_payments",
+      "group": "channel",
+      "style": "native seed with controlled source variation",
+      "metrics": [
+        {
+          "id": "Metric1",
+          "caption": "Minimum Billed",
+          "formula": "MIN([billed_amount])"
+        },
+        {
+          "id": "Metric2",
+          "caption": "Maximum Billed",
+          "formula": "MAX([billed_amount])"
+        },
+        {
+          "id": "Metric3",
+          "caption": "Median Bill",
+          "formula": "MEDIAN([billed_amount])"
+        },
+        {
+          "id": "Metric4",
+          "caption": "Weighted Collection Rate",
+          "formula": "SUM([collected_amount]) / SUM([billed_amount])"
+        },
+        {
+          "id": "Metric5",
+          "caption": "Customer Fixed Billing",
+          "formula": "{ FIXED [account_id] : SUM([billed_amount]) }"
+        },
+        {
+          "id": "Metric6",
+          "caption": "Distinct Accounts",
+          "formula": "COUNTD([account_id])"
+        },
+        {
+          "id": "Metric7",
+          "caption": "Billed Value Label",
+          "formula": "SUM([billed_amount])"
+        },
+        {
+          "id": "Metric8",
+          "caption": "Billed Value Pie",
+          "formula": "SUM([billed_amount])"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Minimum Billed",
+          "charts": [
+            [
+              "Metric1",
+              "vertical_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Maximum Billed",
+          "charts": [
+            [
+              "Metric2",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Median Bill",
+          "charts": [
+            [
+              "Metric3",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Weighted Collection Rate",
+          "charts": [
+            [
+              "Metric4",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Customer Fixed Billing",
+          "charts": [
+            [
+              "Metric5",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Distinct Accounts",
+          "charts": [
+            [
+              "Metric6",
+              "vertical_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Billed Value Label",
+          "charts": [
+            [
+              "Metric7",
+              "text",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Billed Value Pie",
+          "charts": [
+            [
+              "Metric8",
+              "pie",
+              {}
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "network_marks",
+      "department": "Pilot",
+      "team": "Network marks",
+      "name": "Network marks",
+      "table": "networkops.cell_incidents",
+      "group": "region",
+      "style": "native seed with controlled source variation",
+      "metrics": [
+        {
+          "id": "Metric1",
+          "caption": "Downtime Line",
+          "formula": "SUM([minutes_down])"
+        },
+        {
+          "id": "Metric2",
+          "caption": "Downtime Area",
+          "formula": "SUM([minutes_down])"
+        },
+        {
+          "id": "Metric3",
+          "caption": "Downtime Dot",
+          "formula": "SUM([minutes_down])"
+        },
+        {
+          "id": "Metric4",
+          "caption": "Downtime Shape",
+          "formula": "SUM([minutes_down])"
+        },
+        {
+          "id": "Metric5",
+          "caption": "Downtime Min",
+          "formula": "MIN([minutes_down])"
+        },
+        {
+          "id": "Metric6",
+          "caption": "Open Filter Rejected",
+          "formula": "COUNT([incident_id])"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Downtime Line",
+          "charts": [
+            [
+              "Metric1",
+              "line",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Downtime Area",
+          "charts": [
+            [
+              "Metric2",
+              "area",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Downtime Dot",
+          "charts": [
+            [
+              "Metric3",
+              "circle",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Downtime Shape",
+          "charts": [
+            [
+              "Metric4",
+              "shape",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Downtime Min",
+          "charts": [
+            [
+              "Metric5",
+              "horizontal_bar",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Open Filter Rejected",
+          "charts": [
+            [
+              "Metric6",
+              "horizontal_bar",
+              {
+                "filter": {
+                  "column": "severity",
+                  "members": [
+                    "Critical",
+                    "High"
+                  ]
+                }
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

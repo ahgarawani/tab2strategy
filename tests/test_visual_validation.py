@@ -1,7 +1,7 @@
 import copy,json,importlib.util
 from pathlib import Path
 import unittest
-from service.strategy_visual_validation import query_charts
+from service.adapters.strategy_visual_validation import query_charts
 
 FIXTURES=Path(__file__).parent/'fixtures'
 

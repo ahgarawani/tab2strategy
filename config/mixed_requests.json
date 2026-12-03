@@ -1,0 +1,29 @@
+{
+  "revision": "mixed-requests-v2",
+  "workbooks": [{
+    "id": "mixed_requests",
+    "department": "Operations",
+    "team": "Service quality",
+    "name": "Requests service quality",
+    "table": "migration_contract.nyc311_100",
+    "group": "agency",
+    "native_mark_encodings": true,
+    "group_caption": "Agency",
+    "style": "Three colored chart panels and an audit grid",
+    "metrics": [
+      {"id": "Requests", "caption": "Requests", "formula": "COUNT([unique_key])"},
+      {"id": "RepeatRecords", "caption": "Repeat Request Records", "formula": "COUNT([unique_key]) - COUNTD([unique_key])"},
+      {"id": "ClosureRate", "caption": "Closure Rate", "formula": "AVG(IF [status] = 'Closed' THEN 1 ELSE 0 END)"},
+      {"id": "UniqueRequests", "caption": "Unique Requests", "formula": "COUNTD([unique_key])"}
+    ],
+    "dashboards": [{
+      "name": "Requests Service Quality",
+      "charts": [
+        ["Requests","horizontal_bar"],
+        ["UniqueRequests","pie"],
+        ["ClosureRate","text"],
+        ["RepeatRecords","vertical_bar"]
+      ]
+    }]
+  }]
+}

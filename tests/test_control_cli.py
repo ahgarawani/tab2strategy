@@ -10,10 +10,12 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 import zipfile
 
-from service.console import Console
-from service.control_cli import main, artifact_path
-from service.pipeline import Pipeline, PipelineError, locked, read
-from service.strategy_deploy import plan_model
+from service.interfaces.console import Console
+from service.interfaces.control_cli import main, artifact_path
+from service.bootstrap import Pipeline
+from service.domain.errors import PipelineError
+from service.adapters.run_store import locked, read
+from service.adapters.strategy_deploy import plan_model
 import sys
 
 
@@ -41,7 +43,7 @@ class PipelineTests(unittest.TestCase):
         self.console=Console(self.root,stream=io.StringIO(),error_stream=io.StringIO())
         self.calls=[];self.fail=None
         def adapter(command,log,progress):
-            self.calls.append(command);script=Path(command[1]).name
+            self.calls.append(command);script=command[2].rsplit('.', 1)[-1] + '.py'
             log.parent.mkdir(parents=True,exist_ok=True);log.write_text('Offline test adapter; no real vendor call\n')
             if script==self.fail:return 7
             return 0
@@ -66,7 +68,7 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(PipelineError):self.pipeline.run('lab')
         self.assertEqual(self.pipeline.load('lab')[2]['status'],'failed')
         self.fail=None;state=self.pipeline.run('lab')
-        scripts=[Path(c[1]).name for c in self.calls]
+        scripts=[c[2].rsplit('.', 1)[-1] + '.py' for c in self.calls]
         self.assertEqual(scripts.count('deploy_mosaic.py'),1)
         self.assertEqual(scripts.count('deploy_mosaic_visual.py'),1)
         self.assertEqual(scripts.count('author_visual_dashboard.py'),2)
@@ -87,12 +89,57 @@ class PipelineTests(unittest.TestCase):
         self.pipeline.configure('lab',tableau_export=self.export)
         self.assertEqual(self.pipeline.load('lab')[2]['status'],'ready')
 
+    def test_blank_and_duplicate_tableau_keys_stop_automatic_planning(self):
+        for rows, diagnostic in [('\t1\n', 'Blank Tableau grouping key'),
+                                 ('A\t1\nA\t2\n', 'Duplicate Tableau grouping keys')]:
+            with self.subTest(diagnostic=diagnostic):
+                self.export.write_text('Agency\t\n' + rows)
+                with self.assertRaisesRegex(PipelineError, diagnostic):
+                    self.pipeline.plan(self.source, diagnostic.split()[0], tableau_export=self.export)
+        self.assertEqual(self.calls, [])
+
     def test_unsupported_calculation_is_a_retained_rejected_plan(self):
         fixture(self.source,'COUNTD([unique_key])')
         with self.assertRaises(ValueError):self.plan()
         folder=self.pipeline.folder('lab')
         self.assertEqual(read(folder/'run.json')['status'],'needs_review')
         self.assertTrue((folder/'extraction/exceptions.json').exists());self.assertEqual(self.calls,[])
+
+    def test_workbook_assessment_reports_each_route_without_creating_a_run(self):
+        tree = ET.parse(self.source)
+        dashboards = tree.getroot().find('dashboards')
+        unsupported = ET.SubElement(dashboards, 'dashboard', name='Missing Worksheet')
+        ET.SubElement(ET.SubElement(unsupported, 'zones'), 'zone', name='Unknown')
+        tree.write(self.source)
+        package = self.source.with_suffix('.twbx')
+        with zipfile.ZipFile(package, 'w') as workbook:
+            workbook.write(self.source, 'lab.twb')
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(['assess', '--source', str(package), '--json'], self.root)
+
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(data['source']['dashboard_count'], 2)
+        self.assertNotEqual(data['source']['file_sha256'], data['source']['workbook_sha256'])
+        self.assertEqual(data['route_counts']['mosaic'], {'needs_reference': 1, 'needs_review': 1})
+        self.assertEqual(data['route_counts']['sql'], {'needs_review': 2})
+        self.assertEqual(data['planning_blockers'][0]['dashboard_count'], 2)
+        valid, missing = data['dashboards']
+        self.assertEqual(valid['worksheets'][0]['marks'], ['Bar'])
+        self.assertEqual(valid['routes']['mosaic']['metric_rules'], ['physical_count_v1'])
+        self.assertIn('exactly one worksheet', missing['routes']['mosaic']['reason'])
+        self.assertEqual(missing['routes']['mixed']['status'], 'requires_profile')
+        self.assertFalse(self.pipeline.runs.exists())
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(['assess', '--source', str(self.source), '--dashboard', 'Lab', '--json'], self.root)
+        self.assertEqual(code, 0)
+        selected = json.loads(output.getvalue())
+        self.assertEqual([item['name'] for item in selected['dashboards']], ['Lab'])
+        self.assertEqual(selected['source']['workbook_sha256'], data['source']['workbook_sha256'])
 
     def test_run_lock_blocks_second_writer(self):
         self.plan()
@@ -108,7 +155,7 @@ class PipelineTests(unittest.TestCase):
             path.parent.mkdir(exist_ok=True);path.write_text('{}')
         state=self.pipeline.run('lab',True)
         self.assertEqual(state['status'],'partially_validated')
-        self.assertEqual([Path(c[1]).name for c in self.calls],['reconcile_mosaic.py','reconcile_dashboard.py'])
+        self.assertEqual([c[2].rsplit('.', 1)[-1] + '.py' for c in self.calls],['reconcile_mosaic.py','reconcile_dashboard.py'])
         self.assertTrue(all('--publish-to-own-library' not in c for c in self.calls))
 
     def test_profile_and_export_snapshots_cannot_be_silently_modified(self):
@@ -150,7 +197,7 @@ class PipelineTests(unittest.TestCase):
     def test_semantic_only_mode_stops_then_resumes_remaining_stages(self):
         self.plan();state=self.pipeline.run('lab',until='model-check')
         self.assertEqual(state['status'],'awaiting_next_stage')
-        self.assertEqual([Path(c[1]).name for c in self.calls],['deploy_mosaic.py','reconcile_mosaic.py'])
+        self.assertEqual([c[2].rsplit('.', 1)[-1] + '.py' for c in self.calls],['deploy_mosaic.py','reconcile_mosaic.py'])
         self.pipeline.run('lab')
         self.assertEqual(len(self.calls),5)
 
@@ -221,5 +268,34 @@ class PipelineTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):code=main(['status','lab','--json'],self.root)
         data=json.loads(out.getvalue())
         self.assertEqual(code,0);self.assertEqual(data['status'],'needs_review');self.assertTrue(data['error'])
+
+    def test_rejected_attempt_is_reviewable_before_sync(self):
+        from service.adapters.migration_control import Control
+        fixture(self.source,'COUNTD([unique_key])')
+        with self.assertRaises(ValueError):self.plan()
+        control=Control(self.root)
+        try:
+            item=next(r for r in control.reviews() if r['code']=='PLAN_REJECTED')
+            self.assertEqual(item['run'],'lab')
+            self.assertEqual(item['detail'],self.pipeline.state('lab')['error'])
+            decision=control.template(item['review_id'])
+            decision.update(reviewed_by='analyst',reason='Needs a qualified distinct-count rule')
+            control.apply(decision)
+            control.sync()
+            self.assertEqual(next(r for r in control.reviews() if r['code']=='PLAN_REJECTED')['status'],'deferred')
+            self.assertEqual(self.pipeline.state('lab')['status'],'needs_review')
+        finally:control.close()
+
+    def test_normal_cli_run_captures_replayable_stage_ir(self):
+        from service.bootstrap import Debugger
+        self.plan()
+        with patch('service.interfaces.control_cli.Pipeline',return_value=self.pipeline), contextlib.redirect_stdout(io.StringIO()):
+            code=main(['run','lab','--until','model','--json'],self.root)
+        self.assertEqual(code,0)
+        debug=Debugger(self.pipeline)
+        snapshots=debug.status('lab')['snapshots']
+        self.assertEqual([(s['stage'],s['phase']) for s in snapshots],[('model','before'),('model','after')])
+        replay=debug.replay('lab',snapshot=snapshots[-1]['id'],artifact='extraction/workbook_ir.json')
+        self.assertEqual(replay['artifact']['source_sha256'],self.pipeline.state('lab')['source_sha256'])
 
 if __name__=='__main__':unittest.main()

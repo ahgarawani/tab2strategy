@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys,tempfile,unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'outputs/visual_deps'))
-from service.visual_parity import compare_images
+from service.adapters.visual_parity import compare_images
 
 @unittest.skipUnless(importlib.util.find_spec('PIL'),'Optional image comparison dependency')
 class ParityTests(unittest.TestCase):

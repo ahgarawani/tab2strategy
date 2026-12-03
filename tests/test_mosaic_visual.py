@@ -1,7 +1,7 @@
 import copy
 import unittest
-from service.mosaic_visual import plan_mosaic_visual, reference_source
-from service.strategy_dashboard import report_body
+from service.adapters.mosaic_visual import plan_mosaic_visual, reference_source
+from service.adapters.strategy_dashboard import report_body
 
 
 def contract():
@@ -45,3 +45,14 @@ class MosaicVisualTests(unittest.TestCase):
         with self.assertRaises(ValueError):plan_mosaic_visual(changed,model,'Requests by Category','Requests','F'*32)
         changed=copy.deepcopy(ir);changed['worksheets'][0]['mark_types']=['Pie']
         with self.assertRaises(ValueError):plan_mosaic_visual(changed,model,'Requests by Category','Requests','F'*32)
+
+    def test_explicit_worksheet_qualification_retains_source_zone_and_scope(self):
+        ir, model = contract()
+        zones = ir['dashboards'][0]['desktop_zones']
+        zones[0].update(x='25000', w='75000')
+        zones.append({'name': 'Other worksheet'})
+        plan = plan_mosaic_visual(ir, model, 'Requests by Category', 'Requests', 'F'*32,
+                                  worksheet_only=True)
+        self.assertEqual(plan['qualification_scope'], 'worksheet_only')
+        self.assertEqual(plan['source_dashboard'], 'Requests')
+        self.assertEqual(plan['charts'][0]['source_zone']['x'], '25000')

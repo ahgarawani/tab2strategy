@@ -19,7 +19,7 @@ Docker Engine 29.4.0, Compose v5.1.3, host Python 3.10.12, PostgreSQL 16.15. A p
 
 Queried actual container PostgreSQL: crm.accounts 7,000; billing.invoice_payments 95,000; planning.collection_targets 345; itops.service_tickets 9,500; networkops.cell_incidents 42,000.
 
-`scripts/validate_warehouse.py` executed against TCP localhost using all three reader credentials. Each reader authenticated, read exact expected counts, had no INSERT/UPDATE/DELETE/TRUNCATE privileges on source tables and no CREATE privilege on mart or the database. Finance grain uniqueness, absence of missing targets for actual rows, and raw-to-monthly collected totals passed. Structured evidence is in ignored outputs/warehouse_validation.json. This checks current provisioned roles, not hypothetical preexisting privilege inheritance or future objects.
+`tools/operations/validate_warehouse.py` executed against TCP localhost using all three reader credentials. Each reader authenticated, read exact expected counts, had no INSERT/UPDATE/DELETE/TRUNCATE privileges on source tables and no CREATE privilege on mart or the database. Finance grain uniqueness, absence of missing targets for actual rows, and raw-to-monthly collected totals passed. Structured evidence is in ignored outputs/warehouse_validation.json. This checks current provisioned roles, not hypothetical preexisting privilege inheritance or future objects.
 
 Actual SQL exports: Finance 330 rows, IT 84 rows, Network 660 rows. The 345 targets exceed the 330 Finance actual groups; target-only periods are excluded by the current view. Reference hashes are recorded in outputs/warehouse_reference_manifest.json.
 
@@ -27,7 +27,7 @@ Actual SQL exports: Finance 330 rows, IT 84 rows, Network 660 rows. The 345 targ
 
 12 tests cover catalog design scope, candidate schema and dialect structure, rejection of obsolete wrapper, unsafe nonadditive facts excluded, offline XML extraction and LOD flag, credential omission from parsed connection metadata, and CSV tolerance/mismatch/missing/duplicate key behavior plus schema/empty/nonfinite validation.
 
-The Apache schema is pinned by commit under config/ossie, including upstream license and notice. Passing that schema is not proof the target Strategy release accepts the format or that imported metrics compute correctly.
+The Apache schema is pinned by commit under service/resources/ossie, including upstream license and notice. Passing that schema is not proof the target Strategy release accepts the format or that imported metrics compute correctly.
 
 ## Not verified
 
@@ -67,7 +67,7 @@ No workbook XML was generated or edited to manufacture these artifacts.
 - Native formulas: Requests = COUNT(unique_key); guarded minute-boundary duration;
   Average Resolution Hours referencing that duration; Closed Rate. Closed Rate is
   defined but not visualized or independently reconciled yet.
-- scripts/verify_native_workbooks.py passed: genuine PostgreSQL source mapping,
+- tools/qualification/verify_native_workbooks.py passed: genuine PostgreSQL source mapping,
   populated worksheet shelves, expected dashboards and no nonempty password
   attributes. SHA256 and names recorded in outputs/native_workbook_evidence.json.
 - Ran the CLI extractor against both saved workbooks; inventories retained as
@@ -76,7 +76,7 @@ No workbook XML was generated or edited to manufacture these artifacts.
   under outputs/tableau_exports. Explicitly normalized en-US thousands separators
   and mapped the unnamed measure header per worksheet. Resolution export set to
   six decimal places before copying.
-- scripts/reconcile_tableau_nyc311.py: all 17 agency request counts match SQL exactly;
+- tools/qualification/reconcile_tableau_nyc311.py: all 17 agency request counts match SQL exactly;
   all 17 agency average durations match within 0.000001 hours. No missing keys or
   mismatches. SQL uses minute boundaries matching Tableau DATEDIFF semantics.
 - Found/fixed an extractor defect where object-graph copies were counted as a
@@ -105,7 +105,7 @@ metrics and schema version are not yet verified against a Mosaic release.
 
 ## 2026-11-11 authenticated real Strategy SDK discovery
 
-scripts/probe_strategy_sdk.py succeeded using user-supplied local .env credentials.
+tools/operations/probe_strategy_sdk.py succeeded using user-supplied local .env credentials.
 Official mstrio-py 11.6.10.101 reports Intelligence Server 11.6.1000 and one project.
 Read-only follow-up selected that project and listed two existing sample Mosaic
 models. The project datasource list was empty. No model/dashboard/datasource writes
@@ -194,7 +194,7 @@ outputs and incorrect semantic IDs.
 Typed Requests: exact SQL match for all 17 agencies and 7 borough groups; exact
 saved Tableau request-export match for 17 agencies. Typed Closed Rate: maximum
 absolute differences 4.992446668e-11 / 3.671568301e-11 respectively. Active POC
-tolerance is explicitly 1e-10. Strict 1e-12 fails and is retained under
+tolerance is explicitly 1e-10. The [strict validation profile](config/nyc311_mosaic_validation_strict.json) reproduces the tighter threshold. Strict 1e-12 fails and is retained under
 validation/agency/strict_precision_1e-12.json. These final typed results supersede
 the earlier text-output precision claim; rounding location is unverified.
 
@@ -220,7 +220,7 @@ are under `outputs/mosaic/nyc311_dashboard_model`.
 The publisher now follows the documented publish → poll original instance →
 cleanup sequence. An accepted publish request or status from an unrelated fresh
 instance does not count as successful cache loading. See
-`docs/DASHBOARD_AUTOMATION.md` and `docs/IMPLEMENTATION_STATUS.md` for current scope.
+`docs/archive/DASHBOARD_AUTOMATION.md` and `docs/IMPLEMENTATION_STATUS.md` for current scope.
 
 Corrected publication run reached its 600-second deadline while table state was
 still `publishing` (status 6). Outcome is unknown, not success. Instance cleanup
@@ -283,7 +283,7 @@ keeps credentials in memory and does not save authentication state. It invokes
 normal product controls, with no AI runtime or private authoring request replay.
 This is an explicit, version-sensitive UI fallback over a report-local SQL
 projection; direct Mosaic dashboard consumption and pixel-perfect/full-workbook
-parity remain unverified. See docs/TWO_CHART_DEMO.md.
+parity remain unverified. See docs/archive/TWO_CHART_DEMO.md.
 
 ## Public API template and Mosaic consumption qualification — 2026-11-14
 
@@ -313,4 +313,4 @@ two grains and common status-filter policy, with SQL oracles. It remains unexecu
 in Tableau and is rejected by the two-chart adapter. Windows PowerShell execution
 returned Permission denied; no new genuine source-platform validation is claimed.
 
-Full evidence and alternatives: docs/API_AUTHORING_QUALIFICATION.md.
+Full evidence and alternatives: docs/archive/API_AUTHORING_QUALIFICATION.md.

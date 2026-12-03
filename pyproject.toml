@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stc-tableau-strategy-migration"
+version = "0.1.0"
+description = "Plan, execute and reconcile Tableau workbook migrations to Strategy"
+requires-python = ">=3.10"
+dynamic = ["dependencies", "optional-dependencies"]
+
+[project.scripts]
+stc-migrate = "service.interfaces.control_cli:main"
+
+[tool.setuptools.packages.find]
+include = ["service", "service.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+service = ["resources/ossie/*"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["service/requirements.txt"]}
+
+[tool.setuptools.dynamic.optional-dependencies]
+strategy = {file = ["service/requirements-strategy.txt"]}
+ui = {file = ["service/requirements-ui.txt"]}
+visual = {file = ["service/requirements-visual.txt"]}

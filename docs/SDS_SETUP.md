@@ -1,9 +1,8 @@
 # Local SDS POC deployment
 
-SDS is running as `stc-sds-agent` from the downloaded vendor image
-`dgs-sds:m2610-.-11.6.1000.00564`. The cloud command channel is CONNECTED,
-including after a container restart. This verifies agent deployment/registration,
-and Strategy REST catalog/preview/count queries through SDS are now verified. See the dated result below.
+The 12 November 2026 trial used the vendor image `dgs-sds:m2610-.-11.6.1000.00564`.
+The agent reconnected after a restart, and Strategy successfully queried PostgreSQL through SDS.
+Use the checks below to determine the state of your installation.
 
 ## Start and verify
 
@@ -12,8 +11,8 @@ a new machine, extract secrets/sds/secure-data-service-container.zip there first
 The warehouse Compose stack and its warehouse_private network must already exist.
 
 ```bash
-bash scripts/start_sds.sh
-.venv/bin/python scripts/verify_sds.py
+bash tools/operations/start_sds.sh
+.venv/bin/python tools/operations/verify_sds.py
 docker compose -f docker-compose.sds.yml ps
 ```
 
@@ -67,15 +66,15 @@ and tested using the public REST connection-test endpoint (204 success). Public
 keyword documentation was not found; compatibility is verified for this tenant,
 not claimed for arbitrary Strategy releases.
 
-scripts/provision_strategy_sds.py creates the datasource through POST /api/datasources,
+tools/operations/provision_strategy_sds.py creates the datasource through POST /api/datasources,
 stores its ID in ignored .env, and reuses an exact matching definition on reruns.
 Configuration drift fails without overwriting. Actual warehouse passwords remain
 in SDS; cloud metadata contains a placeholder. Environment settings required:
 STRATEGY_SDS_AGENT_ID and STRATEGY_SDS_AGENT_NAME, plus the existing SDK credentials.
 
 ```bash
-.venv/bin/python scripts/provision_strategy_sds.py
-.venv/bin/python scripts/strategy_warehouse_check.py --path inputs/nyc311_resolution.twb --preview
+.venv/bin/python tools/operations/provision_strategy_sds.py
+.venv/bin/python tools/operations/strategy_warehouse_check.py --path inputs/nyc311_resolution.twb --preview
 ```
 
 Provisioning is serial and name-based; concurrent multi-process provisioning is

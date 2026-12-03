@@ -4,9 +4,9 @@ from pathlib import Path
 from decimal import Decimal
 import yaml
 from jsonschema import ValidationError
-from service.ossie import candidate, validate_candidate
-from service.reconciliation import compare
-from service.tableau_xml import parse_workbook
+from service.adapters.ossie import candidate, validate_candidate
+from service.application.reconciliation import compare
+from service.adapters.tableau_xml import parse_workbook
 
 
 class ContractTests(unittest.TestCase):
@@ -64,7 +64,7 @@ class ContractTests(unittest.TestCase):
 
 class NumericPrecisionEvidenceTests(unittest.TestCase):
     def test_rate_difference_is_reported_even_when_tolerance_accepts_it(self):
-        from service.reconciliation import compare
+        from service.application.reconciliation import compare
         from decimal import Decimal
         import tempfile
         from pathlib import Path

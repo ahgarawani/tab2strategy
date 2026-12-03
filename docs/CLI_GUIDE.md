@@ -31,7 +31,7 @@ list, and PgUp/PgDn scrolls Details. **?** shows all current-page and global key
 | Page | Purpose | Main actions |
 | --- | --- | --- |
 | Overview | Choose the next workspace using recorded counts and next steps | Enter open workspace; N plan |
-| Source inventory | Browse source objects and migration states | F type; T state; R sync; A evidence |
+| Source inventory | Open a workbook, then a dashboard, then its worksheets. Each dashboard and worksheet shows the recorded migration state and reason. | Enter drill down; Esc back; W preview dashboard or run workbook; F type; T state; R sync; A evidence |
 | Migration runs | Plan, execute and validate a workbook migration | N plan; C references; G run/resume; V validate; Enter stages |
 | Run stages (inside a run) | Step through stages and inspect saved boundaries | S step; C continue; B breakpoint; P pause; H history; I trace; U rerun; K fork; Esc back |
 | Review queue | Inspect recorded reasons and supplied human decisions | T template; A apply decision |
@@ -58,6 +58,10 @@ output/result, including failures. **P** requests a pause at the next stage boun
 for Continue or normal Run/Resume operations. **X** interrupts the active operation; inspect
 journals before retrying uncertain vendor outcomes. Leaving the workspace while an
 operation is running is blocked so it cannot be abandoned accidentally.
+
+Migration runs show a progress bar, current stage, and estimated time remaining.
+The estimate uses the remaining stages and adjusts to the pace of completed
+stages. Short operations with no stage estimates display activity and elapsed time.
 
 **F2** opens all operations; read-only browsing actions display their results
 immediately. **F4** opens the current page's advanced operation options, including
@@ -93,7 +97,97 @@ Environment checking is also available through `./migrate doctor`. `doctor --liv
 adds real read-only Strategy discovery. It does not install packages, start
 containers or establish complete warehouse connectivity.
 
+For presentation-specific steps and the two rehearsal workbooks, use the [team walkthrough](team/MEETING_WALKTHROUGH.md).
+
 ## The normal workflow
+
+To run a complete local workbook, open **Source inventory**, select the workbook,
+and press **W**. The equivalent command is:
+
+```bash
+./migrate run-workbook --source path/to/workbook.twb --name workbook-run
+```
+
+This checks the live Mosaic model tables before considering metric creation.
+An exact binding uses the configured Strategy datasource ID and the physical
+PostgreSQL schema and table. The report covers every dashboard and its worksheets,
+including pages held for missing, unresolved, or ambiguous bindings. It is saved
+at `outputs/workbook_runs/<name>/result.json`. A partial or held workbook run
+returns exit status 2.
+
+Use `--profiles profiles.json` with a JSON object mapping dashboard names to
+qualified mixed validation profiles. The profile selects an existing model and
+supplies genuine Tableau references. Eligible plans still pass the existing
+formula, visual and validation guards. Prepare missing tables through schema
+onboarding before running the migration. An ordinary Mosaic `run` can also reuse
+an exact verified existing model.
+
+Use `scripts/onboard_mosaic_table.py` for the separate, authorized setup of a direct
+PostgreSQL table in Mosaic. It saves and verifies the physical binding before any
+Tableau calculations are applied. `scripts/migrate_onboarded_metrics.py` adds
+supported calculations to that published model and reconciles two or more
+specified groups against read-only PostgreSQL queries. Pass the parent of the
+per-table reconciliation directories as `--semantic-evidence` to show those
+results in the dashboard inventory.
+
+Use `scripts/deploy_mosaic_visual.py --worksheet-only` to qualify a native
+horizontal bar from a larger page. Author it with `scripts/author_visual_dashboard.py`
+and compare the saved chart with SQL and a Tableau crosstab using
+`scripts/qualify_mixed_dashboard.py chart-check`. The worksheet result appears
+under its source dashboard while the page keeps its own migration status.
+
+Successful Strategy authoring retains the adapter revision, compiled visual
+instructions, executed steps, and saved-view evidence in `visual-recipe.json`.
+Read it with `./migrate inspect RUN visual-recipe` or from the run evidence menu.
+
+For a fixed-layout page backed by a reconciled Mosaic model, the zoned dashboard
+recipe reads each worksheet's mark, metric, grouping, and position directly from
+Tableau. It supports metric-only KPI cards, discrete grids and bars, and calendar
+month line and area charts. It also supports a Tableau select-to-filter action
+that targets the other visuals on the page.
+
+For the meeting demo, open **Source inventory → Telecom Operations Review** and
+highlight **Service Impact Explorer**. Press **W**, enter a fresh run name, and
+press **Enter** to show the offline migration plan. It shows the exact Strategy
+objects it will create and reuse, including metric IDs and Tableau formulas, derived
+attributes, chart positions, filter targets, and the checks required for acceptance.
+Use **PgUp/PgDn** or **↓/↑** to review it. **Enter** on the plan starts the real
+migration. **Esc** saves the plan locally and returns to inventory. **F3** shows
+live progress and the result. To execute a previously saved plan, press **F2**
+and choose **Execute native dashboard plan**.
+
+```bash
+.venv/bin/python scripts/deploy_zoned_dashboard.py \
+  --source SOURCE.twb --dashboard 'Dashboard name' --model MODEL_EVIDENCE --output TARGET_EVIDENCE
+.venv/bin/python scripts/author_zoned_dashboard.py --dashboard TARGET_EVIDENCE
+for stage in add-headers wire-actions format-numbers color-marks; do
+  .venv/bin/python scripts/author_zoned_dashboard.py --dashboard TARGET_EVIDENCE "--$stage"
+done
+.venv/bin/python scripts/validate_zoned_dashboard.py \
+  --dashboard TARGET_EVIDENCE --model MODEL_EVIDENCE --check-actions
+.venv/bin/python scripts/author_zoned_dashboard.py --dashboard TARGET_EVIDENCE --verify-actions
+```
+
+The final verification retains the saved visual types, relative geometry, model
+bindings, warehouse comparisons and browser selections in the evidence directory.
+This acceptance profile measures native visual types, bindings and layout.
+
+Assess an unfamiliar workbook before creating a run:
+
+```bash
+./migrate assess --source inputs/demo/example.twbx
+./migrate assess --source inputs/demo/example.twbx --dashboard 'Revenue' --json
+```
+
+The assessment uses the same offline Mosaic and report-local SQL checks as
+`plan`. It reports the first planning failure for each route and ranks repeated
+failures by the number of affected dashboards. The JSON output includes marks,
+shelves, encodings, both workbook fingerprints, and the matched adapter rules.
+These source details remain available when a route stops before inspecting charts.
+A matched route still needs genuine Tableau references. Evaluate the mixed route
+with `plan --route mixed --validation PROFILE.json` and its existing Mosaic evidence.
+Assessment makes no vendor calls and creates no run. In the TUI, open **F2** and
+choose **Assess workbook routes offline**.
 
 Create your Tableau workbook and save its genuine two-column crosstab first. For
 the current single-COUNT Mosaic exercise:

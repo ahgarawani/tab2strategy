@@ -4,10 +4,10 @@ import io
 import unittest
 from unittest.mock import patch
 
-from service.control_cli import build_parser,main,STATES
-from service.interface_catalog import catalog,PAGES,COMMAND_PAGES
-from service.glossary import entries,lookup
-from service.terminal_menu import form,rows_for_page
+from service.interfaces.control_cli import build_parser,main,STATES
+from service.interfaces.interface_catalog import catalog,PAGES,COMMAND_PAGES
+from service.interfaces.glossary import entries,lookup
+from service.interfaces.terminal_menu import form,rows_for_page
 
 class Keys:
     KEY_UP,KEY_DOWN,KEY_HOME,KEY_END,KEY_ENTER,KEY_RESIZE=259,258,262,360,343,410
@@ -85,9 +85,9 @@ class MenuTests(unittest.TestCase):
     def test_only_bare_invocation_launches_tui(self):
         class Terminal(io.StringIO):
             def isatty(self):return True
-        with patch('sys.stdin',Terminal()),patch('sys.stdout',Terminal()),patch('service.control_cli.tui',return_value=0) as ui:
+        with patch('sys.stdin',Terminal()),patch('sys.stdout',Terminal()),patch('service.interfaces.control_cli.tui',return_value=0) as ui:
             self.assertEqual(main([]),0);ui.assert_called_once()
-        with patch('sys.stdout',io.StringIO()),patch('service.control_cli.tui') as ui:
+        with patch('sys.stdout',io.StringIO()),patch('service.interfaces.control_cli.tui') as ui:
             self.assertEqual(main(['menu','--json']),2);ui.assert_not_called()
             self.assertEqual(main(['--json']),0);ui.assert_not_called()
 

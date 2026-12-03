@@ -11,7 +11,7 @@ and scripts, including a headless browser; it does not call an AI to decide what
 a calculation means.
 
 **What you will accomplish:** create a Tableau Requests bar yourself, inspect its extracted definition,
-create and qualify a required Mosaic model, and build a genuine Strategy visual
+verify the existing Mosaic model and reconcile its values, and build a genuine Strategy visual
 that consumes that model. Compare the actual target values with your Tableau
 export and PostgreSQL reference. Full visual identity and all interactions are not implemented yet.
 
@@ -99,7 +99,7 @@ model-to-visual patterns still require qualification.
 | Journal | Persistent record of deployment requests and returned IDs | `dashboard.json` |
 | Reconciliation | Comparison at matching keys, filters and aggregation | Three Channel totals from Tableau versus Strategy |
 | Source hash | Fingerprint of the saved workbook bytes | Links evidence to one precise source revision |
-| Model / schema | A semantic model is one reusable definition; shared schemas add broader organization and relationships | This adapter creates models, not a completed enterprise schema |
+| Model / schema | A semantic model is one reusable definition; shared schemas add broader organization and relationships | Migration reuses a verified physical table binding; schema onboarding is a separate operator action |
 
 An **attribute** is not automatically a proven primary key. A text column called
 Customer does not tell us whether it uniquely identifies a customer. Likewise,
@@ -383,7 +383,7 @@ shapes rather than silently repairing business results.
 
 ### 5.5 Plan the migration through the CLI
 
-The CLI now controls extraction, model creation, chart authoring and reconciliation.
+The CLI controls extraction, existing-model verification, chart authoring and reconciliation.
 You do not need to invoke the individual scripts in this exercise.
 
 ```bash
@@ -427,7 +427,7 @@ unresolved target bindings. They are not imported objects or real target IDs.
 The exceptions report belongs to the offline semantic compiler; inspect the
 separate visual plan for the visual adapter's qualified coverage.
 
-### 5.7 Create and qualify only the required Mosaic model first
+### 5.7 Verify and reconcile the existing Mosaic model
 
 ```bash
 ./migrate run my-mosaic-lab --until model-check
@@ -436,9 +436,7 @@ separate visual plan for the visual adapter's qualified coverage.
 ./migrate inspect my-mosaic-lab validation
 ```
 
-This explicitly writes to real Strategy. It creates/commits/publishes the cached
-model, then queries and compares it with PostgreSQL and your genuine Tableau
-export. The qualified cached expression is:
+This stage contacts Strategy. Supply a published model with matching local deployment evidence for the configured datasource, schema and physical table. The worker verifies the saved identity and definition, then compares model values with PostgreSQL and your Tableau export. Missing or ambiguous bindings require review. Complete schema onboarding separately before retrying. The qualified cached expression is:
 
 ```text
 NullToZero(Count<Distinct=False>([src_unique_key]@ID))
@@ -529,7 +527,7 @@ starts, missing references can be attached with configure:
 - [ ] I can explain the three different counts and the zero-valued group.
 - [ ] I saved a native workbook, genuine TSV and screenshots.
 - [ ] I followed the formula/dependency in the IR.
-- [ ] I created, published and reconciled the Mosaic model.
+- [ ] I verified the existing published Mosaic model and reconciled its values.
 - [ ] I confirmed the visual plan requires that model and has no SQL fallback.
 - [ ] I created and reopened the native Strategy bar through scripts.
 - [ ] I verified dashboard -> report -> Mosaic model -> metric identity.
@@ -544,7 +542,7 @@ ApplyAgg("SUM(#0)", [src_billed_amount]@ID), with explicit numeric metadata and
 experimental opt-in. It does not prove that cached SUM or every model consumer
 supports identical behavior.
 
-See [EDUCATION_AND_IR_WALKTHROUGH.md](EDUCATION_AND_IR_WALKTHROUGH.md) for real IR
+See [EDUCATION_AND_IR_WALKTHROUGH.md](training/EDUCATION_AND_IR_WALKTHROUGH.md) for real IR
 excerpts, actual target payload shapes and a step-by-step explanation of pipeline,
 changeset, table, attribute-form and metric creation. The historic Finance model
 has exact query evidence by Channel, but cleanup may retire that unlinked target;
@@ -680,21 +678,7 @@ names and reviewer/reason. It stores an immutable decision payload and hash in
 SQLite. Refreshing the inventory preserves decisions; changed source/finding
 content makes an old decision inapplicable.
 
-The overlay does not change an existing vendor model. Supply it to a new semantic
-deployment with a fresh output directory:
-
-```bash
-.venv/bin/python scripts/deploy_mosaic.py \
-  --path outputs/source_native_v6/sources/finance_commercial.twb \
-  --output outputs/mosaic/finance_reviewed_new_run \
-  --review-overlay outputs/approved_names.json \
-  --experimental-numeric --commit
-```
-
-This changes approved target naming for matching source fields; it does not merge
-formulas, rewrite SQL or certify parity. The local reviewer string is an audit
-declaration, not authenticated enterprise approval. Production needs authenticated
-reviewers and appropriate access controls.
+The overlay records the approved names for the exact reviewed source revision. The one-bar migration workflow does not consume naming overlays automatically. Keep the decision with the run evidence so an operator can review it against the existing model.
 
 ### 8.5 Decisions that do not yet have executable configuration
 
@@ -724,44 +708,7 @@ binding conservatively asks for revalidation after a source revision.
 
 ## 9. Use the inventory CLI
 
-```bash
-./migrate sync
-./migrate status
-./migrate list --kind workbook
-./migrate list --kind dashboard
-./migrate list --kind calculation --json
-./migrate list --kind mosaic_model
-./migrate list --kind semantic_metric --json
-./migrate reviews
-./migrate show ACTUAL_OBJECT_ID
-```
-
-`sync` indexes curated source files and retained evidence into
-`outputs/control/state.sqlite`. It does not run a migration or make a fresh vendor
-probe. Its roots are configured in `config/migration_inventory.json`; debug source
-generations are excluded, and historical candidates remain traceable.
-
-| Status/dimension | Read it as |
-|---|---|
-| `not_migrated` | No matching saved target evidence |
-| `target_created_unverified` | Target ID exists; checks incomplete |
-| `target_verified_source_or_parity_pending` | Numerical evidence passed; remaining acceptance incomplete |
-| `migrated` | Matching source, Tableau numerical, visual, functional and security gates passed |
-| `warehouse_verified` | Compared to a warehouse reference only |
-| `tableau_verified` | Retained Tableau numerical comparison for the checked scope |
-| Source `partially_executed` | Genuine initial view exported; not all workbook behavior |
-| Source `vendor_load_failed` | Actual loader failure for this source revision |
-
-A new filename, a green API response or a reviewer comment cannot replace those
-gates. The registry is an evidence browser, not a complete production workflow UI.
-
-For strict screenshot comparison, optional visual dependencies and `./migrate
-parity` are available. Inputs must show genuine comparable content at equal canvas
-size and data/filter state. Different sizes fail without resizing; any changed
-pixel fails by default. Explicit relaxed tolerances change the acceptance claim.
-Pixel similarity still does not prove correct formulas or security. Capturing
-matching source/target states and completing the remaining authoring rules are
-separate work; no tool paints a fake platform result to pass this comparison.
+Use the [inventory and human review commands](CLI_GUIDE.md#inspect-progress-inventory-and-human-review) to find source objects, model IDs, review decisions and their evidence. Run `./migrate sync` after changing the local inventory inputs. Use the [platform refresh procedure](CLI_GUIDE.md#refresh-platform-inventory) for a fresh Strategy snapshot.
 
 ## 10. Troubleshooting and safe reruns
 
@@ -827,20 +774,20 @@ numerical evidence, and one correctly blocked case.
 
 | Question | Code / document |
 |---|---|
-| Where is native XML read? | `service/tableau_xml.py` |
-| Where is the typed IR / offline compiler? | `service/migration.py` |
-| Where are chart contracts and SQL compiled? | `service/dashboard_translation.py` |
-| Where are target reports/dashboards created? | `service/strategy_dashboard.py` |
-| Where are browser instructions executed? | `scripts/author_visual_dashboard.py`, `service/strategy_ui.py` |
-| Where are actual saved chart values queried? | `service/strategy_visual_validation.py` |
-| Where are three-way checks performed? | `scripts/reconcile_dashboard.py` |
-| Where are live semantic objects planned/deployed? | `service/strategy_deploy.py`, `scripts/deploy_mosaic.py` |
-| Where do statuses and human decisions live? | `service/migration_control.py` |
-| Where does the unified terminal interface live? | `service/control_cli.py`, `service/console.py` |
-| Where are named pipeline runs and resumable stages orchestrated? | `service/pipeline.py` |
+| Where is native XML read? | `service/adapters/tableau_xml.py` |
+| Where is the typed IR / offline compiler? | `service/domain/workbook.py` |
+| Where are chart contracts and SQL compiled? | `service/adapters/dashboard_translation.py` |
+| Where are target reports/dashboards created? | `service/adapters/strategy_dashboard.py` |
+| Where are browser instructions executed? | `service/adapters/workers/author_visual_dashboard.py`, `service/adapters/strategy_ui.py` |
+| Where are actual saved chart values queried? | `service/adapters/strategy_visual_validation.py` |
+| Where are three-way checks performed? | `service/application/reconcile_dashboard.py` |
+| Where are live semantic objects planned/deployed? | `service/adapters/strategy_deploy.py`, `service/adapters/workers/deploy_mosaic.py` |
+| Where do statuses and human decisions live? | `service/adapters/migration_control.py` |
+| Where does the unified terminal interface live? | `service/interfaces/control_cli.py`, `service/interfaces/console.py` |
+| Where are named pipeline runs and resumable stages orchestrated? | `service/application/pipeline.py` |
 | What remains verified/unverified? | [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) |
-| What did the original two-chart demo establish? | [TWO_CHART_DEMO.md](TWO_CHART_DEMO.md) |
-| What are wider generalization limits? | [GENERALIZATION_ASSESSMENT.md](GENERALIZATION_ASSESSMENT.md) |
+| What did the original two-chart demo establish? | [TWO_CHART_DEMO.md](archive/TWO_CHART_DEMO.md) |
+| What are wider generalization limits? | [GENERALIZATION_ASSESSMENT.md](archive/GENERALIZATION_ASSESSMENT.md) |
 
 Official product references, separate from the implementation-specific commands:
 

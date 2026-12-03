@@ -7,11 +7,11 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from service.dashboard_translation import plan_visual_dashboard
-from service.visual_ir import instructions
-from service.stress_validation import evaluate
-from service.migration import normalize
-from service.tableau_xml import parse_workbook
+from service.adapters.dashboard_translation import plan_visual_dashboard
+from service.domain.visual_ir import instructions
+from service.adapters.stress_validation import evaluate
+from service.adapters.migration import normalize
+from service.adapters.tableau_xml import parse_workbook
 
 
 def workbook():
@@ -111,7 +111,7 @@ class VerticalResponseContracts(unittest.TestCase):
         return json.loads((Path(__file__).parent/'fixtures/strategy_vertical_bar_response.json').read_text())
 
     def decode(self,data):
-        from service.strategy_query import canonical_frame
+        from service.adapters.strategy_query import canonical_frame
         attr=data['definition']['grid']['columns'][0]
         metric=data['definition']['grid']['columns'][1]['elements'][0]
         return canonical_frame(data,attr,[metric],'channel')

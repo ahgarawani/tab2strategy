@@ -2,25 +2,9 @@
 
 A Python proof of concept for migrating genuine Tableau workbook definitions to Strategy semantic objects and dashboards, backed by an independent PostgreSQL warehouse. Unsupported conversions are recorded for review. There is no AI agent in the migration runtime.
 
-## Qualification boundaries
+The default route verifies an existing published Mosaic model and authors a single horizontal bar. Other qualified routes have their own source, binding and validation requirements. See [migration scope and evidence](docs/IMPLEMENTATION_STATUS.md).
 
-The qualified demonstration covers a narrow single-bar Mosaic-backed route and an explicit two-bar SQL route. It does **not** establish general workbook or pixel-perfect dashboard migration. Chart authoring currently uses deterministic, headless browser automation; it is release-sensitive. Generated Ossie YAML remains a candidate until imported and verified in Mosaic Studio. Offline test fixtures do not establish live vendor integration.
-
-## Deployment warnings
-
-- Planning (`./migrate plan`) is completely offline.
-- **`./migrate run` writes directly to the configured real Strategy environment.** Always review the plan and references before deploying.
-- Never overwrite existing credentials in `.env`.
-- Private connectivity from Strategy Cloud requires an appropriately configured SDS or reachable warehouse; vendor licenses and SDS packages are not included.
-
-## Key guides
-
-- [Operating guide and hands-on exercise](docs/FRAMEWORK_OPERATING_GUIDE.md)
-- [CLI and tabbed terminal interface](docs/CLI_GUIDE.md)
-- [Pipeline debugger guide](docs/PIPELINE_DEBUGGER.md)
-- [Implementation status and verification boundaries](docs/IMPLEMENTATION_STATUS.md)
-- [SDS setup guide](docs/SDS_SETUP.md)
-- [Documentation index](docs/README.md)
+Planning runs offline. **`./migrate run` writes to the configured Strategy environment.** Review the plan and supply genuine Tableau references before deployment.
 
 ## Local setup
 
@@ -51,6 +35,10 @@ Use `./migrate` on the host for the full workflow. Configure Strategy credential
 .venv/bin/python -m pip install -r service/requirements-visual.txt
 ```
 
+## Installed CLI
+
+Install with `python -m pip install .` in a virtual environment, then run `stc-migrate --help`. The wheel includes the migration code and pinned Ossie schema. In an installed environment the current directory is the default workspace. Set `STC_MIGRATION_WORKSPACE` to select another directory. Supply the catalogs, source workbooks, validation exports and credentials required by your commands in that workspace. Live integrations use the optional `strategy`, `ui` and `visual` extras.
+
 ## Use the framework
 
 ```bash
@@ -77,6 +65,8 @@ For a supported, genuine Tableau workbook and its exported reference results:
 
 Run journals, snapshots, review decisions, and reconciliation evidence remain under `outputs/`.
 
+For a first migration, follow the [worked example](docs/FRAMEWORK_OPERATING_GUIDE.md). The [documentation index](docs/README.md) links to command reference, troubleshooting, training and historical records.
+
 ## Verification
 
 ```bash
@@ -89,25 +79,25 @@ Offline tests verify deterministic source extraction, conversion guards, real-re
 
 ## Application architecture
 
-Model and dashboard reconciliation use ports and adapters. Both the pipeline and the standalone reconciliation commands run the same use cases.
+The migration runtime uses ports and adapters. Start at `./migrate` or `python -m service`. The CLI wires the workspace in `service/bootstrap.py`.
 
-| Responsibility | Where to look |
+| Layer | Responsibility |
 | --- | --- |
-| Select stages, enforce prerequisites, resume runs | `service/pipeline.py` |
-| Parse operator arguments and wire dependencies | `service/interfaces/reconciliation.py` |
-| Coordinate reconciliation and record its outcome | `service/application/` |
-| Query external systems and execute child processes | `service/adapters/` |
-| Compare results by business key and tolerance | `service/domain/reconciliation.py` |
+| `service/domain/` | Workbook semantics, calculation rules, physical source matching, visual contracts, and numeric comparisons. |
+| `service/application/` | Workbook assessment, stage sequencing, debugging, reconciliation, and run evidence. Ports describe the capabilities the workflows call. |
+| `service/adapters/` | Tableau input, Strategy and browser operations, PostgreSQL queries, SQLite inventory, run storage, and subprocess execution. |
+| `service/interfaces/` | CLI, terminal UI, and worker argument parsing. |
 
-To change what counts as a mismatch, edit the domain rule. To support a new query mechanism, implement the operation the use case calls and wire it at the command entry point. The subprocess runner keeps stage logs, progress, and interruption handling available to the CLI and debugger.
+For example, `run` invokes the migration pipeline, which selects stages and records their results. The process adapter launches package workers. A Mosaic deployment worker checks the saved model binding before proceeding. Operators can still invoke its original `scripts/deploy_mosaic.py` path. See the [low-level design](docs/LOW_LEVEL_DESIGN.md) for the stage contracts, dependency boundaries and recovery behavior.
 
 ## Repository layout
 
 | Path | Purpose |
 | --- | --- |
 | `service/` | Extraction, intermediate representations, target adapters and CLI/TUI |
-| `scripts/` | Integration, qualification, dataset and study preparation utilities |
-| `config/` | Declarative catalogs, validation profiles and pinned Ossie schema |
+| `scripts/` | Compatibility launchers for existing worker commands |
+| `tools/` | Checkout utilities grouped under `qualification/`, `operations/` and `training/` |
+| `config/` | Declarative catalogs, validation profiles |
 | `warehouse/` | Independently deployable PostgreSQL schema and synthetic data SQL |
 | `tests/` | Offline tests and documented sanitized vendor-response fixtures |
 | `docs/` | Operating guides, integration research and historical assessments |

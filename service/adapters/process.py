@@ -7,12 +7,24 @@ import subprocess
 import threading
 import time
 
+from service.workspace import PACKAGE_ROOT
+
 
 def run_process(command, log, progress, *, cwd, redact):
     log.parent.mkdir(parents=True, exist_ok=True)
+    env = None
+    # Module workers keep the run workspace as cwd, including in a source checkout.
+    if "-m" in command[:3]:
+        module = command[command.index("-m") + 1:][:1]
+        if module and module[0].startswith("service.interfaces.commands."):
+            env = os.environ.copy()
+            search_path = env.get("PYTHONPATH")
+            env["PYTHONPATH"] = str(PACKAGE_ROOT) + (os.pathsep + search_path if search_path else "")
+            env["STC_MIGRATION_WORKSPACE"] = str(cwd)
     child = subprocess.Popen(
         command,
         cwd=cwd,
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

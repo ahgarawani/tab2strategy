@@ -223,8 +223,7 @@ mkdir -p secrets
 printf '%s' 'YOUR_ADMIN_PASSWORD' > secrets/tableau_admin_password.txt
 chmod 600 secrets/tableau_admin_password.txt
 # Set TABLEAU_SERVER_IMAGE and TABLEAU_SERVER_LICENSE_KEY in .env.
-docker compose -f docker-compose.yml -f docker-compose.tableau-server.yml \
-  --profile tableau-server up -d warehouse tableau-server
+docker compose --profile tableau-server up -d warehouse tableau-server
 ```
 
 This is an untested integration example, not a turnkey installation; follow the vendor's host-preparation and licensing instructions. Strategy is **not** supplied as an unlicensed stand-in container.

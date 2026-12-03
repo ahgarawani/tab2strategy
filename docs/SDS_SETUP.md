@@ -13,12 +13,12 @@ The warehouse Compose stack and its warehouse_private network must already exist
 ```bash
 bash tools/operations/start_sds.sh
 .venv/bin/python tools/operations/verify_sds.py
-docker compose -f docker-compose.sds.yml ps
+docker compose -p stc-sds --profile sds ps dgs-sds
 ```
 
 The start script loads the pinned vendor image when missing and applies the same
-volume ownership preparation as the supplied launcher. Named volumes retain state.
-Stop with `docker compose -f docker-compose.sds.yml stop`; do not remove volumes
+volume ownership preparation as the supplied launcher. The launcher selects the existing `stc-sds` project so Compose reuses the registered agent and its named volumes.
+Stop with `docker compose -p stc-sds --profile sds stop dgs-sds`; do not remove volumes
 unless intentionally deleting the agent registration and stored logins.
 
 Open http://localhost:8080/ on the PC. HTTPS is also exposed on port 8443 using

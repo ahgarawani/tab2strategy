@@ -25,6 +25,8 @@ docker compose --profile provision run --rm provision
 docker compose run --rm migration
 ```
 
+The same Compose file defines the optional integrations. Start the registered SDS agent through the [SDS launcher](docs/SDS_SETUP.md). For a licensed local Tableau Server, set `TABLEAU_SERVER_IMAGE` and `TABLEAU_SERVER_LICENSE_KEY`, supply `secrets/tableau_admin_password.txt`, and run `docker compose --profile tableau-server up -d tableau-server`.
+
 Use `./migrate` on the host for the full workflow. Configure Strategy credentials and warehouse bindings in `.env` as described in the operating guide. Install the dependencies for the integrations you use.
 
 ```bash

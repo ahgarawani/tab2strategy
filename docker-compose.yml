@@ -66,10 +66,63 @@ services:
     command: ["python", "-m", "service.cli", "run-local"]
     networks: [warehouse_private, integration_outbound]
 
+  dgs-sds:
+    profiles: [sds]
+    image: dgs-sds:m2610-.-11.6.1000.00564
+    pull_policy: never
+    container_name: stc-sds-agent
+    hostname: stc-sds-agent
+    restart: unless-stopped
+    cpus: 8
+    mem_limit: 8g
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:55555:55555"
+    environment:
+      MSTR_REMOTE_FETCH_PIPELINE_ENABLED: "1"
+      OS: linux
+    volumes:
+      - dgs_data:/opt/mstr/dgsagent/data
+      - dgs_logs:/opt/mstr/dgsagent/logs
+      - sds_logs:/opt/mstr/MicroStrategy/log
+      - container_state:/opt/mstr/ContainerState
+    networks:
+      - outbound
+      - warehouse
+
+  tableau-server:
+    profiles: [tableau-server]
+    # An active Tableau service needs both settings to resolve a usable image.
+    image: ${TABLEAU_SERVER_LICENSE_KEY:+${TABLEAU_SERVER_IMAGE:-}}
+    environment:
+      LICENSE_KEY: ${TABLEAU_SERVER_LICENSE_KEY:-}
+      TABLEAU_USERNAME: ${TABLEAU_ADMIN_USER:-poc_admin}
+      TABLEAU_PASSWORD_FILE: /run/secrets/tableau_admin_password
+    secrets: [tableau_admin_password]
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      warehouse: {condition: service_healthy}
+    networks: [warehouse_private, integration_outbound]
+
 networks:
+  # SDS runs under its historical project and joins the warehouse project here.
+  warehouse:
+    external: true
+    name: stc-real-platform-poc_warehouse_private
+  outbound: {}
   warehouse_private:
     internal: true
   warehouse_host: {}
   integration_outbound: {}
 volumes:
   pgdata: {}
+  dgs_data: {}
+  dgs_logs: {}
+  sds_logs: {}
+  container_state: {}
+
+secrets:
+  tableau_admin_password:
+    file: ./secrets/tableau_admin_password.txt

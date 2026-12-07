@@ -57,7 +57,7 @@ STRATEGY_SDS_AGENT_ID and STRATEGY_SDS_AGENT_NAME, plus the existing SDK credent
 
 ```bash
 .venv/bin/python tools/provision_strategy_sds.py
-.venv/bin/python tools/strategy_warehouse_check.py --path inputs/nyc311_resolution.twb --preview
+.venv/bin/python tools/strategy_warehouse_check.py --path examples/requests/requests.twb --preview
 ```
 
 Provisioning is serial and name-based; concurrent multi-process provisioning is

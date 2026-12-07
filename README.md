@@ -1,84 +1,63 @@
-# STC Tableau-to-Strategy migration framework
+# STC Tableau-to-Strategy migration
 
-A Python proof of concept for migrating genuine Tableau workbook definitions to Strategy semantic objects and dashboards, backed by an independent PostgreSQL warehouse. Unsupported conversions are recorded for review. There is no AI agent in the migration runtime.
+This tool moves Tableau dashboards to Strategy and proves the numbers still match.
 
-The default route verifies an existing published Mosaic model and authors a single horizontal bar. Other qualified routes have their own source, binding and validation requirements. See [routes and qualification boundaries](docs/LOW_LEVEL_DESIGN.md#route-and-stage-selection).
+It reads a Tableau workbook file (`.twb` or `.twbx`). From the workbook it works out which fields, calculations and charts can be rebuilt in Strategy. It then rebuilds them as a Strategy Mosaic model and dashboard. Last, it compares what the saved Strategy objects return with the PostgreSQL warehouse and with an export taken from Tableau. Anything it cannot convert with certainty goes on a review list. It never guesses. There is no AI in the migration itself: the same inputs always give the same result.
 
-Planning runs offline. **`./migrate run` writes to the configured Strategy environment.** Review the plan and supply genuine Tableau references before deployment.
+The project is a proof of concept. It supports a deliberately small set of patterns well, and reports everything else clearly. See [what is supported today](docs/concepts.md#what-is-supported-today).
 
-## Local setup
+## Safe and live commands
 
-Use Linux or WSL. Python 3.12 is the tested version. The local warehouse uses Docker Compose v2. Offline extraction and tests do not require vendor credentials.
+| Kind | Commands | Effect |
+| --- | --- | --- |
+| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `artifacts`, `glossary`, `./dev test` | Read local files only. Safe to run any time. |
+| Live, read-only | `doctor --live`, `validate` | Contact Strategy to read and query. Nothing is created. |
+| Live, writes | `run`, `resume`, `run-workbook`, `run-zoned` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r service/requirements.txt
-# Create only if .env does not already exist; never overwrite existing credentials.
-test -f .env || (umask 077; cp .env.example .env)
-```
+## Quick start
 
-Set distinct development passwords in `.env`. The warehouse listens on localhost at the port set by `PGHOST_PORT` (default `54329`).
-
-```bash
-docker compose up -d warehouse
-docker compose --profile provision run --rm provision
-docker compose run --rm migration
-```
-
-The base Compose file runs the warehouse, provisioning job and migration service. SDS runs as a separate project and joins the warehouse network. Start it using the [SDS setup guide](docs/SDS_SETUP.md).
-
-For a licensed local Tableau Server, set `TABLEAU_SERVER_IMAGE` and `TABLEAU_SERVER_LICENSE_KEY`, supply `secrets/tableau_admin_password.txt`, and enable the Tableau overlay:
+On Windows, follow [Set up on Windows](docs/setup-windows.md) first. Then, in the project folder:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.tableau-server.yml --profile tableau-server up -d tableau-server
+./dev setup                 # create the Python environment (once)
+./dev test                  # run the offline test suite
+./migrate assess --source examples/requests/requests.twb
+./migrate plan --source examples/requests/requests.twb --name requests-tutorial \
+  --validation examples/requests/validation.json
+./migrate inspect requests-tutorial ir
 ```
 
-Use `./migrate` on the host for the full workflow. Configure Strategy credentials and warehouse bindings in `.env` as described in the operating guide. Install the dependencies for the integrations you use.
+Run `./migrate` with no arguments for an interactive terminal screen, or `./migrate --help` for all commands. The [tutorial](docs/tutorial.md) explains each step.
 
-```bash
-.venv/bin/python -m pip install -r service/requirements-strategy.txt
-.venv/bin/python -m pip install -r service/requirements-ui.txt
-.venv/bin/python -m playwright install chromium
-# Optional screenshot comparisons:
-.venv/bin/python -m pip install -r service/requirements-visual.txt
-```
+## Documentation
 
-## Installed CLI
-
-Install with `python -m pip install .` in a virtual environment, then run `stc-migrate --help`. The wheel includes the migration code and pinned Ossie schema. In an installed environment the current directory is the default workspace. Set `STC_MIGRATION_WORKSPACE` to select another directory. Supply the catalogs, source workbooks, validation exports and credentials required by your commands in that workspace. Live integrations use the optional `strategy`, `ui` and `visual` extras.
-
-## Use the framework
-
-```bash
-./migrate                       # Interactive terminal (TUI)
-./migrate --help                # CLI commands
-./migrate doctor                # Local environment inspection
-./migrate sync                  # Refresh inventory from configured source locations
-./migrate status                # View migration estate status
-./migrate glossary grain        # View glossary definitions
-```
-
-## Architecture and workspace
-
-The application uses ports and adapters. A CLI command enters through `stc_migration/interfaces/`. A use case in `stc_migration/application/` coordinates the work and applies rules from `stc_migration/domain/`. Ports describe the external operations the use case needs. For a named migration run, `stc_migration/bootstrap.py` supplies adapters for reading Tableau, calling Strategy and recording results. [Where to put a change](CONTRIBUTING.md#choose-the-owner-of-a-change) · [Architecture diagram](docs/LOW_LEVEL_DESIGN.md#entry-points-and-dependencies)
-
-`outputs/` is the workspace’s local record of migration activity. Start with `outputs/runs/<name>/run.json` for one run or use `./migrate status <name>`. Keep this directory when you need to resume a run, retain a review decision or show how a result was verified. Git tracks only its empty-directory placeholder. [Output layout and recovery](docs/LOW_LEVEL_DESIGN.md#persistence-and-recovery)
-
-## Project guides
-
-| Task | Guide |
+| I want to… | Read |
 | --- | --- |
-| Plan, execute, inspect or recover a migration | [Operator guide](docs/OPERATIONS.md) |
-| Trace a command through the application and its stored evidence | [Low-level design and migration journey](docs/LOW_LEVEL_DESIGN.md) |
-| Connect Strategy Cloud to the warehouse | [Secure Data Service setup](docs/SDS_SETUP.md) |
-| Develop, test and submit a change | [Development guide](CONTRIBUTING.md) |
+| Understand what the tool does and its vocabulary | [Concepts](docs/concepts.md) |
+| Set up my Windows laptop | [Set up on Windows](docs/setup-windows.md) |
+| Try a first migration with the example workbook | [Tutorial](docs/tutorial.md) |
+| Plan, run, check or recover a real migration | [Operator guide](docs/operations.md) |
+| Connect Strategy Cloud to the warehouse | [Secure Data Service setup](docs/sds-setup.md) |
+| Fix an error message | [Troubleshooting](docs/troubleshooting.md) |
+| Change the code, run tests and submit work | [Development guide](docs/development.md) |
+| Add a validation profile | [How-to](docs/how-to/add-a-validation-profile.md) |
+| Support a new Tableau calculation | [How-to](docs/how-to/support-a-new-calculation.md) |
+| Write or fix a test | [How-to](docs/how-to/write-a-test.md) |
+| See how the code is organized and why | [Architecture](docs/architecture.md) |
 
-## Verification
+## What is in this repository
 
-```bash
-.venv/bin/python -m unittest discover -s tests -v
-# Additional read-only PostgreSQL contracts, after warehouse provisioning:
-RUN_POSTGRES_CONTRACT=1 .venv/bin/python -m unittest discover -s tests -v
-```
+| Path | Contents |
+| --- | --- |
+| `stc_migration/` | The application. [Architecture](docs/architecture.md) explains its four layers. |
+| `tests/` | Offline automated tests, plus `fixtures/` with sanitized Strategy responses. |
+| `examples/` | Synthetic workbooks, a genuine Tableau export and a validation profile for the tutorial. |
+| `config/` | Inventory settings and the synthetic pilot catalog. [config/README](config/README.md) |
+| `warehouse/` | PostgreSQL schema and demo data, loaded when the warehouse first starts. |
+| `tools/` | Operator scripts for SDS and Strategy checks. [tools/README](tools/README.md) |
+| `docs/` | The guides listed above. |
+| `migrate`, `dev` | Launchers: `./migrate` runs migrations, `./dev` runs developer tasks. |
+| `docker-compose*.yml`, `Dockerfile` | The local warehouse and optional SDS and Tableau Server containers. |
+| `inputs/`, `outputs/`, `secrets/` | Your local workbooks, run records and vendor files. Git ignores their contents. |
 
-Offline tests verify deterministic source extraction, conversion guards, real-response fixtures, pipeline recovery, and CLI/TUI parity.
+Credentials live in `.env`, which you create from `.env.example`. Git never stores `.env`.

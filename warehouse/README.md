@@ -5,7 +5,6 @@ The local PostgreSQL warehouse is independent of Tableau and Strategy. Both read
 | File | Contents |
 | --- | --- |
 | `01_schema.sql` | Synthetic pilot schemas (`crm`, `billing`, `planning`, `itops`, `networkops`) and `mart` views. |
-| `02_learning_demo.sql` | A small synthetic teaching scenario: invoices and payments with comparison views. |
 | `03_example_requests.sql` | The table `migration_contract.nyc311_100` used by `examples/`. It holds 100 public NYC 311 service requests and five diagnostic rows. |
 
 The container runs these files in name order, **only the first time** it starts with an empty data volume. To load a new or changed file into an existing warehouse, run it by hand:

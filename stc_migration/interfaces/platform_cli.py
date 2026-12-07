@@ -325,7 +325,6 @@ def main():
         "reference",
         "ossie",
         "run-local",
-        "learning-prepare",
         "strategy-sdk-probe",
     ]:
         s.add_parser(c)
@@ -360,12 +359,6 @@ def main():
         inventory()
     elif args.cmd == "reference":
         reference()
-    elif args.cmd == "learning-prepare":
-        from stc_migration.adapters.warehouse.learning_demo import prepare
-
-        with pg_connection() as conn:
-            prepare(conn, OUT / "learning_demo", ROOT / "config/learning_metrics.json")
-        print("Prepared outputs/learning_demo; native Tableau workbook still required.")
     elif args.cmd == "run-local":
         inventory()
         reference()

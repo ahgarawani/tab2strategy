@@ -14,9 +14,27 @@ outputs/*
 !outputs/.gitkeep
 secrets/*
 !secrets/.gitkeep
-project_init/
-# Private course-derived study packs and generated document renders
-docs/study/
+
+# Course material and project initialization files: local only, never shared.
+# Courseware, study packs, exercises and the original project brief.
+/project_init/
+/local-material/
+/docs/study/
+/tools/training/
+/config/focused_course_*.json
+/config/study_exercises.json
+/config/meeting_*
+/config/rehearsal_status_references.sql
+
+# Research and qualification utilities kept locally, outside the shared tool
+/tools/qualification/
+/config/generalization_estate.json
+/config/stress_estate.json
+/config/nyc311_*
+/config/contract_count_validation.*
+/config/training_finance_validation.*
+/config/mixed_requests.json
+/config/mixed_requests_references.sql
 
 # Python environments, build products and caches
 .venv/
@@ -46,27 +64,3 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
-
-# Personal course materials, meeting scenarios and retired project records
-/local-material/
-/config/focused_course_resources.json
-/config/focused_course_scope.json
-/config/meeting_backlog_references.sql
-/config/meeting_workbooks.json
-/config/rehearsal_status_references.sql
-/config/study_exercises.json
-/tools/training/build_focused_course.py
-/tools/training/build_study_pack.py
-/tools/training/prepare_course_exercises.py
-/tools/training/prepare_focused_course_resources.py
-
-# Research and qualification utilities kept locally, outside the shared tool
-/tools/qualification/
-/tools/training/
-/config/generalization_estate.json
-/config/stress_estate.json
-/config/nyc311_*
-/config/contract_count_validation.*
-/config/training_finance_validation.*
-/config/mixed_requests.json
-/config/mixed_requests_references.sql

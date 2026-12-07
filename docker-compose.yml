@@ -12,7 +12,6 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./warehouse/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./warehouse/02_learning_demo.sql:/docker-entrypoint-initdb.d/02_learning_demo.sql:ro
       - ./warehouse/03_example_requests.sql:/docker-entrypoint-initdb.d/03_example_requests.sql:ro
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-stc_poc} && psql -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-stc_poc} -tAc "SELECT 1 FROM mart.finance_vs_target LIMIT 1" | grep -q 1']

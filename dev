@@ -1,0 +1,81 @@
+#!/bin/sh
+# Developer commands. Run ./dev help for the list.
+set -eu
+PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$PROJECT_DIR"
+PY=.venv/bin/python
+
+need_venv() {
+  if [ ! -x "$PY" ]; then
+    echo "No Python environment yet. Run ./dev setup first." >&2
+    exit 2
+  fi
+}
+
+usage() {
+  cat <<TEXT
+Usage: ./dev COMMAND
+
+  setup [--live]   Create .venv, install the project and test tools, create .env if missing.
+                   --live also installs the Strategy SDK and browser automation.
+  test [ARGS]      Run the offline test suite. Extra ARGS go to pytest,
+                   e.g. ./dev test tests/test_migration.py -k count
+  lint             Check code style and common mistakes without changing files.
+  format           Reformat the code and apply safe automatic fixes.
+  check            lint + test. Run this before every commit.
+  warehouse        Start the local PostgreSQL warehouse and create its read-only users.
+TEXT
+}
+
+case "${1:-help}" in
+  setup)
+    if [ ! -x "$PY" ]; then
+      python3 -m venv .venv || {
+        echo "Could not create .venv. On Ubuntu run: sudo apt install python3-venv" >&2
+        exit 1
+      }
+    fi
+    "$PY" -m pip install --quiet --upgrade pip
+    if [ "${2:-}" = "--live" ]; then
+      "$PY" -m pip install --quiet -e ".[dev,strategy,ui]"
+      "$PY" -m playwright install chromium
+    else
+      "$PY" -m pip install --quiet -e ".[dev]"
+    fi
+    if [ ! -f .env ]; then
+      (umask 077 && cp .env.example .env)
+      echo "Created .env from .env.example. Replace every REPLACE_WITH_... value before starting the warehouse."
+    fi
+    echo "Ready. Try: ./dev test   then   ./migrate --help"
+    ;;
+  test)
+    need_venv
+    shift
+    "$PY" -m pytest "$@"
+    ;;
+  lint)
+    need_venv
+    "$PY" -m ruff check stc_migration tests tools
+    "$PY" -m ruff format --check stc_migration tests tools
+    ;;
+  format)
+    need_venv
+    "$PY" -m ruff format stc_migration tests tools
+    "$PY" -m ruff check --fix stc_migration tests tools
+    ;;
+  check)
+    "$0" lint
+    "$0" test -q
+    ;;
+  warehouse)
+    docker compose up -d warehouse
+    docker compose --profile provision run --rm provision
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

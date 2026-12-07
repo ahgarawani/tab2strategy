@@ -1,0 +1,3 @@
+# Bulk formatting commits; git blame skips them (see docs/development.md).
+# ruff format
+77ff2ef59d0462eb117771dd4bbf59dbbceb3466

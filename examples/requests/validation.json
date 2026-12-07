@@ -1,12 +1,12 @@
 {
   "source_table": "migration_contract.nyc311_100",
   "group_column": "agency",
-  "filter_context": "All 105 diagnostic rows; count non-NULL unique_key occurrences, preserving duplicates, grouped by agency",
-  "reference_sql_file": "config/training_mosaic_validation.sql",
+  "filter_context": "All 105 example rows; count non-NULL unique_key values, keeping duplicates, grouped by agency; no filters",
+  "reference_sql_file": "examples/requests/reference.sql",
   "reference_sql_statement_index": 0,
   "metric_columns": {"Requests": "requests"},
   "absolute_tolerances": {"requests": "0"},
   "tableau_exports": {
-    "requests": {"path": "outputs/training/tableau_exports/requests.tsv", "header": ["Agency", ""]}
+    "requests": {"path": "examples/requests/requests_by_agency.tsv", "header": ["Agency", ""]}
   }
 }

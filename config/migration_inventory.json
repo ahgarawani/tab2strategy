@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Clean baseline: one Tableau Desktop workbook and current Strategy presence snapshot; no historical run artifacts.",
-  "input_glob": "inputs/demo/*.twb*",
-  "manifests": [],
-  "strategy_snapshot": "outputs/control/strategy-live-inventory.json"
+  "description": "Estate inventory settings for ./migrate sync. Workbooks matching input_glob are listed. A live Strategy refresh adds strategy_snapshot here.",
+  "input_glob": "inputs/**/*.twb*",
+  "manifests": []
 }

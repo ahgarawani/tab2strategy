@@ -142,7 +142,15 @@ def provision():
                         sql.Identifier(os.getenv("PGDATABASE", "stc_poc")), sql.Identifier(role)
                     )
                 )
-                for schema in ["crm", "billing", "planning", "itops", "networkops", "mart"]:
+                for schema in [
+                    "crm",
+                    "billing",
+                    "planning",
+                    "itops",
+                    "networkops",
+                    "mart",
+                    "migration_contract",
+                ]:
                     cur.execute(
                         sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(
                             sql.Identifier(schema), sql.Identifier(role)

@@ -1,0 +1,419 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20263.26.1022.1645                               -->
+<workbook _.fcp.WorkbookFingerprinting.true...author-id='204831e13f4bc1f010227d80f38e62775b1e71c48d224abeb11a01cc1e292684' _.fcp.WorkbookFingerprinting.true...creator-author-id='204831e13f4bc1f010227d80f38e62775b1e71c48d224abeb11a01cc1e292684' _.fcp.WorkbookFingerprinting.true...creator-license-type='paid' _.fcp.WorkbookFingerprinting.true...creator-machine-id='3698b3a6d92f0b2cfcf6947d0ad7b031718043d80815618a6b8ec2462c77e168' _.fcp.WorkbookFingerprinting.true...license-type='paid' _.fcp.WorkbookFingerprinting.true...machine-id='3698b3a6d92f0b2cfcf6947d0ad7b031718043d80815618a6b8ec2462c77e168' original-version='18.1' source-build='2026.3.0 (20263.26.1022.1645)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <AccessibleZoneTabOrder />
+    <AnimationOnByDefault />
+    <AutoCreateAndUpdateDSDPhoneLayouts />
+    <MarkAnimation />
+    <ObjectModelEncapsulateLegacy />
+    <ObjectModelTableType />
+    <SchemaViewerObjectModel />
+    <SetMembershipControl />
+    <SheetIdentifierTracking />
+    <WindowsPersistSimpleIdentifiers />
+    <_.fcp.WorkbookFingerprinting.true...WorkbookFingerprinting />
+  </document-format-change-manifest>
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <datasources>
+    <datasource caption='Mosaic Requests / migration_contract.nyc311_100' inline='true' name='federated.1jf12pf07g58uk13h0pgb06plfcf' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='127.0.0.1' name='postgres.197r6t11jxmwfs14dfep80vsnka3'>
+            <connection authentication='username-password' class='postgres' dbname='stc_poc' one-time-sql='' port='54329' server='127.0.0.1' username='poc_tableau_ro' />
+          </named-connection>
+        </named-connections>
+        <relation connection='postgres.197r6t11jxmwfs14dfep80vsnka3' name='nyc311' table='[migration_contract].[nyc311_100]' type='table' />
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>unique_key</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[unique_key]</local-name>
+            <parent-name>[nyc311]</parent-name>
+            <remote-alias>unique_key</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>2147483647</width>
+            <contains-null>true</contains-null>
+            <cast-to-local-type>true</cast-to-local-type>
+            <collation flag='0' name='LEN_RUS' />
+            <attributes>
+              <attribute datatype='string' name='TypeIsVarchar'>&quot;true&quot;</attribute>
+            </attributes>
+            <object-id>[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>created_date</remote-name>
+            <remote-type>135</remote-type>
+            <local-name>[created_date]</local-name>
+            <parent-name>[nyc311]</parent-name>
+            <remote-alias>created_date</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>datetime</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>closed_date</remote-name>
+            <remote-type>135</remote-type>
+            <local-name>[closed_date]</local-name>
+            <parent-name>[nyc311]</parent-name>
+            <remote-alias>closed_date</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>datetime</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>agency</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[agency]</local-name>
+            <parent-name>[nyc311]</parent-name>
+            <remote-alias>agency</remote-alias>
+            <ordinal>4</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>2147483647</width>
+            <contains-null>true</contains-null>
+            <cast-to-local-type>true</cast-to-local-type>
+            <collation flag='0' name='LEN_RUS' />
+            <attributes>
+              <attribute datatype='string' name='TypeIsVarchar'>&quot;true&quot;</attribute>
+            </attributes>
+            <object-id>[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>complaint_type</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[complaint_type]</local-name>
+            <parent-name>[nyc311]</parent-name>
+            <remote-alias>complaint_type</remote-alias>
+            <ordinal>5</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>2147483647</width>
+            <contains-null>true</contains-null>
+            <cast-to-local-type>true</cast-to-local-type>
+            <collation flag='0' name='LEN_RUS' />
+            <attributes>
+              <attribute datatype='string' name='TypeIsVarchar'>&quot;true&quot;</attribute>
+            </attributes>
+            <object-id>[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>borough</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[borough]</local-name>
+            <parent-name>[nyc311]</parent-name>
+            <remote-alias>borough</remote-alias>
+            <ordinal>6</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>2147483647</width>
+            <contains-null>true</contains-null>
+            <cast-to-local-type>true</cast-to-local-type>
+            <collation flag='0' name='LEN_RUS' />
+            <attributes>
+              <attribute datatype='string' name='TypeIsVarchar'>&quot;true&quot;</attribute>
+            </attributes>
+            <object-id>[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>status</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[status]</local-name>
+            <parent-name>[nyc311]</parent-name>
+            <remote-alias>status</remote-alias>
+            <ordinal>7</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>2147483647</width>
+            <contains-null>true</contains-null>
+            <cast-to-local-type>true</cast-to-local-type>
+            <collation flag='0' name='LEN_RUS' />
+            <attributes>
+              <attribute datatype='string' name='TypeIsVarchar'>&quot;true&quot;</attribute>
+            </attributes>
+            <object-id>[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]</object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Requests' datatype='integer' name='[Calculation_2177373578584064]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='COUNT([unique_key])' />
+      </column>
+      <column caption='Double Requests' datatype='integer' name='[Calculation_3800529484480512]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='COUNT([unique_key]) * 2' />
+      </column>
+      <column caption='nyc311' datatype='table' name='[__tableau_internal_object_id__].[nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3]' role='measure' type='quantitative' />
+      <column caption='Agency' datatype='string' name='[agency]' role='dimension' type='nominal' />
+      <column caption='Borough' datatype='string' name='[borough]' role='dimension' type='nominal' />
+      <column caption='Closed Date' datatype='datetime' name='[closed_date]' role='dimension' type='ordinal' />
+      <column caption='Complaint Type' datatype='string' name='[complaint_type]' role='dimension' type='nominal' />
+      <column caption='Created Date' datatype='datetime' name='[created_date]' role='dimension' type='ordinal' />
+      <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
+      <column caption='Unique Key' datatype='string' name='[unique_key]' role='dimension' type='nominal' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;Egypt&quot;' />
+      </semantic-values>
+      <date-options start-of-week='monday' />
+      <object-graph>
+        <objects>
+          <object caption='nyc311' id='nyc311 (public_data.nyc311)_AF5EEF36E8DB4D659AFCE0975CF3E2C3'>
+            <properties context=''>
+              <relation connection='postgres.197r6t11jxmwfs14dfep80vsnka3' name='nyc311' table='[migration_contract].[nyc311_100]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Double Requests by Agency'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Double Requests By Agency</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Mosaic Requests / migration_contract.nyc311_100' name='federated.1jf12pf07g58uk13h0pgb06plfcf' />
+          </datasources>
+          <datasource-dependencies datasource='federated.1jf12pf07g58uk13h0pgb06plfcf'>
+            <column caption='Double Requests' datatype='integer' name='[Calculation_3800529484480512]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='COUNT([unique_key]) * 2' />
+            </column>
+            <column caption='Agency' datatype='string' name='[agency]' role='dimension' type='nominal' />
+            <column-instance column='[agency]' derivation='None' name='[none:agency:nk]' pivot='key' type='nominal' />
+            <column caption='Unique Key' datatype='string' name='[unique_key]' role='dimension' type='nominal' />
+            <column-instance column='[Calculation_3800529484480512]' derivation='User' name='[usr:Calculation_3800529484480512:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.1jf12pf07g58uk13h0pgb06plfcf].[usr:Calculation_3800529484480512:qk]</rows>
+        <cols>[federated.1jf12pf07g58uk13h0pgb06plfcf].[none:agency:nk]</cols>
+      </table>
+      <simple-id uuid='{A7B4C427-1108-4C8F-9A65-924CEA062C1A}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard enable-sort-zone-taborder='true' name='Manual Double Requests'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='4' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='3' name='Double Requests by Agency' w='98400' x='800' y='1000'>
+            <zone-style>
+              <format attr='border-color' value='#444444' />
+              <format attr='border-style' value='none' />
+              <format attr='border-width' value='0' />
+              <format attr='margin' value='4' />
+            </zone-style>
+          </zone>
+          <zone-style>
+            <format attr='border-color' value='#444444' />
+            <format attr='border-style' value='none' />
+            <format attr='border-width' value='0' />
+            <format attr='margin' value='8' />
+          </zone-style>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone'>
+          <size maxheight='700' minheight='700' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='6' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='98000' id='5' param='vert' type-v2='layout-flow' w='98400' x='800' y='1000'>
+                <zone fixed-size='280' h='98000' id='3' is-fixed='true' name='Double Requests by Agency' w='98400' x='800' y='1000'>
+                  <zone-style>
+                    <format attr='border-color' value='#444444' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#444444' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='8' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{9AA56BB1-00B6-4EB2-8248-4440B32488F7}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' maximized='true' name='Double Requests by Agency'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <highlight>
+          <color-one-way>
+            <field>[federated.1jf12pf07g58uk13h0pgb06plfcf].[none:agency:nk]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{81F89515-26F1-4A9C-9752-932AE89B409E}' />
+    </window>
+    <window class='dashboard' name='Manual Double Requests'>
+      <viewpoints>
+        <viewpoint name='Double Requests by Agency'>
+          <zoom type='entire-view' />
+        </viewpoint>
+      </viewpoints>
+      <active id='-1' />
+      <simple-id uuid='{0D3E0559-DBCC-498D-B725-1CD933E2BC2F}' />
+    </window>
+  </windows>
+  <thumbnails>
+    <thumbnail height='192' name='Double Requests by Agency' width='192'>
+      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
+    </thumbnail>
+    <thumbnail height='192' name='Manual Double Requests' width='192'>
+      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
+    </thumbnail>
+  </thumbnails>
+</workbook>

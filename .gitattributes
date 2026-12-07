@@ -5,3 +5,7 @@
 *.pdf binary
 *.zip binary
 *.docx binary
+# Tableau exports are compared byte for byte; keep their encoding and line endings.
+*.tsv -text
+*.twb -text
+*.twbx binary

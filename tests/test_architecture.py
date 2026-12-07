@@ -28,9 +28,7 @@ class ArchitectureTests(unittest.TestCase):
             package = ".".join(path.parent.relative_to(root).parts)
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.ImportFrom):
-                    module = resolve_name(
-                        "." * node.level + (node.module or ""), package
-                    )
+                    module = resolve_name("." * node.level + (node.module or ""), package)
                     names = [module + "." + alias.name for alias in node.names]
                 elif isinstance(node, ast.Import):
                     names = [alias.name for alias in node.names]
@@ -52,8 +50,9 @@ class ArchitectureTests(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             workspace = Path(directory)
-            log = workspace / 'worker.log'
-            command = worker_command('deploy_mosaic', '--help')
-            self.assertEqual(run_process(command, log, lambda _: None,
-                                         cwd=workspace, redact=str), 0)
-            self.assertIn('--require-existing-model', log.read_text())
+            log = workspace / "worker.log"
+            command = worker_command("deploy_mosaic", "--help")
+            self.assertEqual(
+                run_process(command, log, lambda _: None, cwd=workspace, redact=str), 0
+            )
+            self.assertIn("--require-existing-model", log.read_text())

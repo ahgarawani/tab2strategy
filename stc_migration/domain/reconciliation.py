@@ -23,9 +23,7 @@ def compare_rows(source_columns, source, target_columns, target, keys, tolerance
             errors.append(
                 {
                     "key": k,
-                    "issue": (
-                        "missing_in_source" if k not in source else "missing_in_target"
-                    ),
+                    "issue": ("missing_in_source" if k not in source else "missing_in_target"),
                 }
             )
             continue
@@ -62,9 +60,7 @@ def compare_rows(source_columns, source, target_columns, target, keys, tolerance
         "mismatch_count": len(errors),
         "first_mismatches": errors[:200],
         "tolerance_absolute": str(tolerance),
-        "maximum_absolute_difference": (
-            str(maximum_difference) if numeric_pairs else None
-        ),
+        "maximum_absolute_difference": (str(maximum_difference) if numeric_pairs else None),
     }
 
 
@@ -77,9 +73,7 @@ def normalize_null_key(frame, references, key, null_label):
     if not null_label or not isinstance(null_label, str):
         raise ValueError("Explicit nonempty NULL label required")
     if any(r[key] == "" for r in references):
-        raise ValueError(
-            "SQL contains an empty-string key; NULL/empty labels are ambiguous"
-        )
+        raise ValueError("SQL contains an empty-string key; NULL/empty labels are ambiguous")
     if any(r[key] == null_label for r in references) or frame[key].eq(null_label).any():
         raise ValueError("NULL label collides with a real business key")
     blank = frame[key].isna() | frame[key].eq("")
@@ -87,7 +81,5 @@ def normalize_null_key(frame, references, key, null_label):
         raise ValueError("Target blank key has no NULL group in SQL reference")
     frame = frame.copy()
     frame.loc[blank, key] = null_label
-    references = [
-        {**r, key: null_label if r[key] is None else r[key]} for r in references
-    ]
+    references = [{**r, key: null_label if r[key] is None else r[key]} for r in references]
     return frame, references

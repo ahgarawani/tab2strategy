@@ -12,15 +12,7 @@ from stc_migration.adapters.strategy.sdk import connect as connection
 
 
 def deploy_mosaic_visual(
-    *,
-    deployment,
-    source,
-    worksheet_only,
-    target_name,
-    worksheet,
-    source_dashboard,
-    output,
-    commit
+    *, deployment, source, worksheet_only, target_name, worksheet, source_dashboard, output, commit
 ):
     model = json.loads((deployment / "deployment.json").read_text())
     semantic = json.loads((deployment / "plan.json").read_text())
@@ -32,16 +24,13 @@ def deploy_mosaic_visual(
         else json.loads((deployment / "source/workbook_ir.json").read_text())
     )
     if not all(
-        model.get(k)
-        for k in ("committed", "published", "query_verified", "reconciliation_passed")
+        model.get(k) for k in ("committed", "published", "query_verified", "reconciliation_passed")
     ):
         raise ValueError("Qualify the required cached Mosaic model first")
     settings = load_settings()
     c = connection(settings)
     try:
-        folders = require(
-            c.get(endpoint="/api/folders/myPersonalObjects"), {200}
-        ).json()
+        folders = require(c.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         ids = {f["name"]: f["id"] for f in folders}
         if worksheet_only and not target_name:
             target_name = worksheet + " (worksheet qualification)"
@@ -61,11 +50,7 @@ def deploy_mosaic_visual(
             return
         worker.build(ids["My Objects"], settings.get("STRATEGY_DASHBOARD_TEMPLATE_ID"))
         definition = require(
-            c.get(
-                endpoint="/api/v2/dossiers/"
-                + worker.state["dashboard_id"]
-                + "/definition"
-            ),
+            c.get(endpoint="/api/v2/dossiers/" + worker.state["dashboard_id"] + "/definition"),
             {200},
         ).json()
         if {d["id"] for d in definition["datasets"]} != {worker.state["report_id"]}:

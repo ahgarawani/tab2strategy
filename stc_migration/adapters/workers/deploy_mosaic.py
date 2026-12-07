@@ -23,16 +23,14 @@ def deploy_mosaic(
     require_existing_model,
     pipeline_cache,
     publish,
-    publish_timeout
+    publish_timeout,
 ):
     from stc_migration.adapters.translation.semantic_compiler import run
 
     settings = load_settings()
     conn = connection(settings)
     try:
-        folders = require(
-            conn.get(endpoint="/api/folders/myPersonalObjects"), {200}
-        ).json()
+        folders = require(conn.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         folder = next(x["id"] for x in folders if x["name"] == "My Objects")
         overlay = json.loads(review_overlay.read_text()) if review_overlay else None
         plan = plan_model(
@@ -78,9 +76,7 @@ def deploy_mosaic(
         if publish and not require_existing_model:
             worker.publish(timeout=publish_timeout)
         if require_existing_model and not worker.state.get("published"):
-            raise ValueError(
-                "Existing Mosaic model has no verified publication in its journal"
-            )
+            raise ValueError("Existing Mosaic model has no verified publication in its journal")
         print(
             json.dumps(
                 {

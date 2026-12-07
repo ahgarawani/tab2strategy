@@ -17,9 +17,7 @@ def deploy_dashboard(*, deployment, worksheet, report_mode, output, commit):
     settings = load_settings()
     conn = connection(settings)
     try:
-        folders = require(
-            conn.get(endpoint="/api/folders/myPersonalObjects"), {200}
-        ).json()
+        folders = require(conn.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         folder = next(f["id"] for f in folders if f["name"] == "My Dashboards")
         report_folder = next(f["id"] for f in folders if f["name"] == "My Objects")
         plan = plan_grid(ir, model, worksheet, folder)
@@ -52,9 +50,7 @@ def deploy_dashboard(*, deployment, worksheet, report_mode, output, commit):
                     "patch",
                     path,
                     {200},
-                    json={
-                        "operationList": [{"op": "add", "path": "/id", "value": did}]
-                    },
+                    json={"operationList": [{"op": "add", "path": "/id", "value": did}]},
                 )
             worker.state["project_datasource_association_verified"] = True
             worker.checkpoint()

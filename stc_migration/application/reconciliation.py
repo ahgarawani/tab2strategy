@@ -48,9 +48,7 @@ def compare(source: Path, target: Path, keys: list[str], tolerance=Decimal("0.00
     validate_comparison(keys, tolerance)
     source_columns, source_rows = _csv_rows(source, keys)
     target_columns, target_rows = _csv_rows(target, keys)
-    return compare_rows(
-        source_columns, source_rows, target_columns, target_rows, keys, tolerance
-    )
+    return compare_rows(source_columns, source_rows, target_columns, target_rows, keys, tolerance)
 
 
 def reconcile_metric_evidence(
@@ -97,12 +95,8 @@ def reconcile_metric_evidence(
                     values.append((row[0], row[1].replace(",", "")))
             normalized = out / f"{column}_tableau.csv"
             write_rows(normalized, [key, column], values)
-            tableau_reports[column] = compare(
-                actual, normalized, [key], Decimal(tolerance)
-            )
-            tableau_reports[column]["export_sha256"] = sha256(
-                source_path.read_bytes()
-            ).hexdigest()
+            tableau_reports[column] = compare(actual, normalized, [key], Decimal(tolerance))
+            tableau_reports[column]["export_sha256"] = sha256(source_path.read_bytes()).hexdigest()
 
     checks = list(sql_reports.values()) + list(tableau_reports.values())
     passed = bool(checks) and all(c["passed"] for c in checks)

@@ -1,4 +1,5 @@
 """Filesystem operations shared by migration runs."""
+
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
@@ -25,20 +26,20 @@ def read(path):
 def write(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + '.tmp')
-    temp.write_text(json.dumps(value, indent=2) + '\n')
+    temp = path.with_suffix(path.suffix + ".tmp")
+    temp.write_text(json.dumps(value, indent=2) + "\n")
     temp.replace(path)
 
 
 @contextmanager
 def locked(folder):
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / '.lock').open('a') as stream:
+    with (folder / ".lock").open("a") as stream:
         try:
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise PipelineError(
-                'Another process is using this run. Inspect its status; do not start a second writer.'
+                "Another process is using this run. Inspect its status; do not start a second writer."
             ) from None
         try:
             yield

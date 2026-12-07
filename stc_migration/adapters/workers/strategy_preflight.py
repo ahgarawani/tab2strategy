@@ -23,9 +23,7 @@ def relevant_flags(data, path=""):
                     {
                         "key": here,
                         "value": (
-                            value
-                            if isinstance(value, bool)
-                            else "<" + type(value).__name__ + ">"
+                            value if isinstance(value, bool) else "<" + type(value).__name__ + ">"
                         ),
                     }
                 )

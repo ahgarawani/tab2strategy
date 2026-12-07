@@ -12,9 +12,7 @@ def main():
     p.add_argument("--worksheet", required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--commit", action="store_true")
-    p.add_argument(
-        "--report-mode", choices=["mosaic", "sql-projection"], default="mosaic"
-    )
+    p.add_argument("--report-mode", choices=["mosaic", "sql-projection"], default="mosaic")
     args = p.parse_args()
     return deploy_dashboard(
         deployment=args.deployment,

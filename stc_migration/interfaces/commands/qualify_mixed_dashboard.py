@@ -23,9 +23,7 @@ def main():
         action="store_true",
         help="Publish the qualified dashboard to the current user’s Library",
     )
-    parser.add_argument(
-        "--grain", action="append", help="Reference grains in SQL statement order"
-    )
+    parser.add_argument("--grain", action="append", help="Reference grains in SQL statement order")
     parser.add_argument("--target-name")
     parser.add_argument("--name", default="Requests Service Quality")
     args = parser.parse_args()

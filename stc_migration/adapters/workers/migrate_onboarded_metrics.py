@@ -21,9 +21,7 @@ def migrate_onboarded_metrics(*, selected_source, base_model, group, output):
             password=settings["TABLEAU_READER_PASSWORD"],
         ) as source:
             source.execute("SET TRANSACTION READ ONLY, ISOLATION LEVEL REPEATABLE READ")
-            result = migrate_metrics(
-                conn, source, selected_source, base_model, group, output
-            )
+            result = migrate_metrics(conn, source, selected_source, base_model, group, output)
             print(json.dumps(result, indent=2))
             return 0 if result["passed"] else 1
     finally:

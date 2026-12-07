@@ -14,9 +14,7 @@ def deploy_zoned_dashboard(*, selected_model, source, dashboard, output):
     conn = connection(settings)
     try:
         model = read(selected_model / "deployment.json")
-        folders = require(
-            conn.get(endpoint="/api/folders/myPersonalObjects"), {200}
-        ).json()
+        folders = require(conn.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         folder = next(item["id"] for item in folders if item["name"] == "My Dashboards")
         plan = compile_zones(source, model, dashboard, folder)
         with locked(output):

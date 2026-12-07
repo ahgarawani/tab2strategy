@@ -47,15 +47,15 @@ def check_frame(frame, query, key, output, settings, rates):
         )
     write(output / "checks.json", checks)
     if not all(result["passed"] for result in checks.values()):
-        raise ValueError(f'{key} does not reconcile. Inspect {output / "checks.json"}')
+        raise ValueError(f"{key} does not reconcile. Inspect {output / 'checks.json'}")
     return checks
 
 
 def check_tableau(manifest_path, plan, output, sql_order):
     manifest = json.loads(manifest_path.read_text())
-    if manifest["source_sha256"] != plan["source_sha256"] or set(
-        manifest["exports"]
-    ) != {metric["name"] for metric in plan["metrics"]}:
+    if manifest["source_sha256"] != plan["source_sha256"] or set(manifest["exports"]) != {
+        metric["name"] for metric in plan["metrics"]
+    }:
         raise ValueError(
             "Tableau crosstabs must cover the exact source revision and every chart metric"
         )
@@ -89,9 +89,7 @@ def check_tableau(manifest_path, plan, output, sql_order):
         results[name]["export_sha256"] = spec["sha256"]
     write(output / "tableau_checks.json", results)
     if not all(result["passed"] for result in results.values()):
-        raise ValueError(
-            "A Tableau sheet does not agree with its saved Strategy visualization"
-        )
+        raise ValueError("A Tableau sheet does not agree with its saved Strategy visualization")
     return results
 
 
@@ -109,9 +107,7 @@ def qualify_mixed_dashboard(
     publish,
 ):
     journal = model / "deployment.json"
-    queries = [
-        query.strip() for query in references.read_text().split(";") if query.strip()
-    ]
+    queries = [query.strip() for query in references.read_text().split(";") if query.strip()]
     settings = load_settings()
     lock_dir = model if operation == "model-check" else dashboard
     with locked(lock_dir):
@@ -129,9 +125,7 @@ def qualify_mixed_dashboard(
             if operation == "model-check":
                 state["reconciliation_passed"] = False
                 write(journal, state)
-                for key, query in zip(
-                    grain or ("agency", "status"), queries, strict=True
-                ):
+                for key, query in zip(grain or ("agency", "status"), queries, strict=True):
                     dest = model / "validation" / key
                     check_frame(
                         query_model(conn, state, key, dest),
@@ -144,20 +138,12 @@ def qualify_mixed_dashboard(
                 state.update(
                     reconciliation_passed=True,
                     query_verified=True,
-                    reconciliation_profile_sha256=sha256(
-                        references.read_bytes()
-                    ).hexdigest(),
+                    reconciliation_profile_sha256=sha256(references.read_bytes()).hexdigest(),
                 )
                 write(journal, state)
             elif operation == "build":
-                if (
-                    not source
-                    or sha256(_xml_content(source)).hexdigest()
-                    != state["source_sha256"]
-                ):
-                    raise ValueError(
-                        "Use the qualified model revision’s exact source workbook"
-                    )
+                if not source or sha256(_xml_content(source)).hexdigest() != state["source_sha256"]:
+                    raise ValueError("Use the qualified model revision’s exact source workbook")
                 ir = json.loads((model / "source_ir.json").read_text())
                 folders = {
                     f["name"]: f["id"]
@@ -177,21 +163,13 @@ def qualify_mixed_dashboard(
                 print(worker.state["dashboard_id"])
             else:
                 plan = json.loads((dashboard / "dashboard_plan.json").read_text())
-                if (
-                    not state.get("reconciliation_passed")
-                    or plan["model_id"] != state["model_id"]
-                ):
+                if not state.get("reconciliation_passed") or plan["model_id"] != state["model_id"]:
                     raise ValueError(
                         "Published qualified model does not match saved dashboard plan"
                     )
                 ui = json.loads((dashboard / "ui_authoring.json").read_text())
-                if (
-                    not ui.get("consumption_reopened")
-                    or ui["plan_sha256"] != plan["plan_sha256"]
-                ):
-                    raise ValueError(
-                        "Require fresh Playwright save and reopen evidence"
-                    )
+                if not ui.get("consumption_reopened") or ui["plan_sha256"] != plan["plan_sha256"]:
+                    raise ValueError("Require fresh Playwright save and reopen evidence")
                 worker = GridDeployment(conn, plan, dashboard)
                 dest = dashboard / "validation"
                 dest.mkdir(exist_ok=True)
@@ -205,21 +183,13 @@ def qualify_mixed_dashboard(
                     rates,
                 )
                 tableau = (
-                    check_tableau(tableau_manifest, plan, dest, checks)
-                    if tableau_manifest
-                    else {}
+                    check_tableau(tableau_manifest, plan, dest, checks) if tableau_manifest else {}
                 )
                 layout = ui.get("geometry") or {}
                 worksheet_only = plan.get("qualification_scope") == "worksheet_only"
                 report = {
-                    "passed": (
-                        bool(tableau)
-                        if worksheet_only
-                        else layout.get("passed") is True
-                    ),
-                    "qualification_scope": (
-                        "worksheet_only" if worksheet_only else "dashboard"
-                    ),
+                    "passed": (bool(tableau) if worksheet_only else layout.get("passed") is True),
+                    "qualification_scope": ("worksheet_only" if worksheet_only else "dashboard"),
                     "source_sha256": plan["source_sha256"],
                     "plan_sha256": plan["plan_sha256"],
                     "model_id": plan["model_id"],
@@ -230,9 +200,7 @@ def qualify_mixed_dashboard(
                 }
                 write(dest / "reconciliation.json", report)
                 if not report["passed"]:
-                    raise ValueError(
-                        "The reopened visual layout did not pass its geometry check"
-                    )
+                    raise ValueError("The reopened visual layout did not pass its geometry check")
                 if publish:
                     from mstrio.project_objects.dashboard import Dashboard
 

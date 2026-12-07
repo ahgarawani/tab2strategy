@@ -32,9 +32,7 @@ class RunStore(Protocol):
 
 
 class ModelPlanner(Protocol):
-    def __call__(
-        self, source_path, datasource_id, folder_id, *, serve_mode: str
-    ) -> dict: ...
+    def __call__(self, source_path, datasource_id, folder_id, *, serve_mode: str) -> dict: ...
 
 
 class WorkspacePaths(Protocol):

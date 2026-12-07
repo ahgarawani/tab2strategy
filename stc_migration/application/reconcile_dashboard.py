@@ -37,9 +37,7 @@ def reconcile_dashboard(
     if source is None and plan.get("target_mode") == "mosaic":
         from stc_migration.domain.source_binding import reference_source
 
-        source = reference_source(
-            json.loads((dashboard / "source_ir.json").read_text()), plan
-        )
+        source = reference_source(json.loads((dashboard / "source_ir.json").read_text()), plan)
 
     if (
         not source
@@ -67,9 +65,7 @@ def reconcile_dashboard(
     references = query_warehouse(query)
 
     if config.get("null_key_label"):
-        frame, references = normalize_null_key(
-            frame, references, key, config["null_key_label"]
-        )
+        frame, references = normalize_null_key(frame, references, key, config["null_key_label"])
 
     out = dashboard / "validation"
     out.mkdir(parents=True, exist_ok=True)

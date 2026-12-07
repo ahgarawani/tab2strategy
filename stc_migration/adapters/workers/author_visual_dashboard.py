@@ -20,8 +20,7 @@ def author(page, plan, output):
     def step(name):
         operations.append({"operation": name})
         (output / "ui_progress.json").write_text(
-            json.dumps({"step": name, "at": datetime.now(timezone.utc).isoformat()})
-            + "\n"
+            json.dumps({"step": name, "at": datetime.now(timezone.utc).isoformat()}) + "\n"
         )
         print("UI step: " + name, flush=True)
 
@@ -32,9 +31,7 @@ def author(page, plan, output):
 
     def chip(value):
         return page.locator(".mergedZone .item:visible").filter(
-            has_text=re.compile(
-                "^" + r"\s+".join(re.escape(w) for w in value.split()) + "$"
-            )
+            has_text=re.compile("^" + r"\s+".join(re.escape(w) for w in value.split()) + "$")
         )
 
     def select(root):
@@ -56,9 +53,7 @@ def author(page, plan, output):
         for i, chart in enumerate(plan["charts"]):
             root = roots.nth(i)
             expect(root).to_have_attribute("aria-label", chart["title"])
-            expect(root).to_have_attribute(
-                "aria-roledescription", "Horizontal Bar Chart"
-            )
+            expect(root).to_have_attribute("aria-roledescription", "Horizontal Bar Chart")
             # Check rendered axes here; the public API verifier checks semantic IDs.
             # Selecting a chart can replace the legacy editor with its modern widget.
             expect(root).to_contain_text(chart["metric_name"])
@@ -164,9 +159,7 @@ def author_visual_dashboard(*, dashboard, preserve_mark_colors, inspect_format):
         prior = json.loads((root / "ui_authoring.json").read_text())
         history = root / "ui_attempts"
         history.mkdir(exist_ok=True)
-        attempt = history / (
-            datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + ".json"
-        )
+        attempt = history / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + ".json")
         attempt.write_text(json.dumps(prior, indent=2) + "\n")
     (root / "ui_authoring.json").write_text(json.dumps(evidence, indent=2) + "\n")
     with sync_playwright() as p:
@@ -178,9 +171,7 @@ def author_visual_dashboard(*, dashboard, preserve_mark_colors, inspect_format):
 
             def phase(value):
                 evidence["phase"] = value
-                (root / "ui_authoring.json").write_text(
-                    json.dumps(evidence, indent=2) + "\n"
-                )
+                (root / "ui_authoring.json").write_text(json.dumps(evidence, indent=2) + "\n")
                 print("Browser phase: " + value, flush=True)
 
             print("Opening native dashboard", flush=True)
@@ -226,17 +217,13 @@ def author_visual_dashboard(*, dashboard, preserve_mark_colors, inspect_format):
                 (root / "presentation_requirements.json").write_text(
                     json.dumps(presentation, indent=2) + "\n"
                 )
-                evidence["presentation"] = apply_mark_colors(
-                    page, plan, presentation, root
-                )
+                evidence["presentation"] = apply_mark_colors(page, plan, presentation, root)
             if inspect_format:
                 page.locator(".mstrmojo-UnitContainer-root:visible").first.locator(
                     ".title-text .mstrmojo-EditableLabel"
                 ).first.click()
                 page.get_by_text("Format", exact=True).filter(visible=True).last.click()
-                controls = page.locator(
-                    "button:visible,[role=button]:visible"
-                ).evaluate_all(
+                controls = page.locator("button:visible,[role=button]:visible").evaluate_all(
                     '(items)=>items.map(e=>({text:e.innerText,title:e.title,label:e.getAttribute("aria-label"),class:e.className}))'
                 )
                 (root / "format_controls.json").write_text(
@@ -252,9 +239,7 @@ def author_visual_dashboard(*, dashboard, preserve_mark_colors, inspect_format):
             if evidence["reused_existing_charts"]:
                 page.locator(".save-button").click()
                 expect(
-                    page.get_by_text("Saved Successfully", exact=True).filter(
-                        visible=True
-                    )
+                    page.get_by_text("Saved Successfully", exact=True).filter(visible=True)
                 ).to_be_visible(timeout=90000)
                 page.screenshot(path=str(root / "authoring.png"), full_page=True)
             evidence["status"] = "saved_and_dom_verified"
@@ -320,9 +305,7 @@ def author_visual_dashboard(*, dashboard, preserve_mark_colors, inspect_format):
                 temporary = recipe_path.with_suffix(".tmp")
                 temporary.write_text(json.dumps(recipe, indent=2) + "\n")
                 temporary.replace(recipe_path)
-            (root / "ui_authoring.json").write_text(
-                json.dumps(evidence, indent=2) + "\n"
-            )
+            (root / "ui_authoring.json").write_text(json.dumps(evidence, indent=2) + "\n")
             print(json.dumps(evidence, indent=2), flush=True)
         except Exception as error:
             evidence.update(status="failed", error_type=type(error).__name__)
@@ -347,9 +330,7 @@ def author_visual_dashboard(*, dashboard, preserve_mark_colors, inspect_format):
                         indent=2,
                     )
                 )
-            (root / "ui_authoring.json").write_text(
-                json.dumps(evidence, indent=2) + "\n"
-            )
+            (root / "ui_authoring.json").write_text(json.dumps(evidence, indent=2) + "\n")
             if not page.locator("input[type=password]:visible").count():
                 page.screenshot(path=str(root / "ui_failure.png"))
             raise RuntimeError(

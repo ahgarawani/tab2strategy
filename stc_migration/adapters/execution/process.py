@@ -15,11 +15,13 @@ def run_process(command, log, progress, *, cwd, redact):
     env = None
     # Module workers keep the run workspace as cwd, including in a source checkout.
     if "-m" in command[:3]:
-        module = command[command.index("-m") + 1:][:1]
+        module = command[command.index("-m") + 1 :][:1]
         if module and module[0].startswith("stc_migration.interfaces.commands."):
             env = os.environ.copy()
             search_path = env.get("PYTHONPATH")
-            env["PYTHONPATH"] = str(PACKAGE_ROOT) + (os.pathsep + search_path if search_path else "")
+            env["PYTHONPATH"] = str(PACKAGE_ROOT) + (
+                os.pathsep + search_path if search_path else ""
+            )
             env["STC_MIGRATION_WORKSPACE"] = str(cwd)
     child = subprocess.Popen(
         command,

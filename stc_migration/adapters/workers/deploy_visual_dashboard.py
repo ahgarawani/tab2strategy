@@ -13,9 +13,7 @@ def deploy_visual_dashboard(*, path, dashboard, target_name, output, commit):
     settings = load_settings()
     conn = connection(settings)
     try:
-        folders = require(
-            conn.get(endpoint="/api/folders/myPersonalObjects"), {200}
-        ).json()
+        folders = require(conn.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         folder = next(f["id"] for f in folders if f["name"] == "My Dashboards")
         reports = next(f["id"] for f in folders if f["name"] == "My Objects")
         plan, ir = plan_dashboard(
@@ -51,9 +49,7 @@ def deploy_visual_dashboard(*, path, dashboard, target_name, output, commit):
                         "Duration conversion requires verified timestamp without time zone inputs"
                     )
         worker.state["physical_timestamp_types_verified"] = True
-        association = (
-            "/api/projects/" + settings["STRATEGY_PROJECT_ID"] + "/datasources"
-        )
+        association = "/api/projects/" + settings["STRATEGY_PROJECT_ID"] + "/datasources"
         current = require(conn.get(endpoint=association), {200}).json()["datasources"]
         if source["datasource_id"] not in {d["id"] for d in current}:
             worker.request(
@@ -75,11 +71,7 @@ def deploy_visual_dashboard(*, path, dashboard, target_name, output, commit):
     try:
         worker.conn = conn
         definition = require(
-            conn.get(
-                endpoint="/api/v2/dossiers/"
-                + worker.state["dashboard_id"]
-                + "/definition"
-            ),
+            conn.get(endpoint="/api/v2/dossiers/" + worker.state["dashboard_id"] + "/definition"),
             {200},
         ).json()
         visuals = [

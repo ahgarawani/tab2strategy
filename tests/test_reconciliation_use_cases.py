@@ -66,16 +66,12 @@ class ReconciliationTests(unittest.TestCase):
         )
         self.assertTrue(report["sql"]["total"]["passed"])
         self.assertTrue(report["tableau"]["total"]["passed"])
-        self.assertEqual(
-            report, read(self.folder / "validation/region/reconciliation.json")
-        )
+        self.assertEqual(report, read(self.folder / "validation/region/reconciliation.json"))
         self.assertEqual(
             read(self.folder / "deployment.json")["metrics"][0]["status"],
             "executed_and_reconciled",
         )
-        self.query_warehouse.assert_called_once_with(
-            "SELECT region, total FROM reference"
-        )
+        self.query_warehouse.assert_called_once_with("SELECT region, total FROM reference")
 
     def test_dashboard_checkpoints_before_conditional_publication(self):
         for count, passed in ((2, True), (3, False)):
@@ -89,9 +85,7 @@ class ReconciliationTests(unittest.TestCase):
                 }
                 strategy = Mock()
                 strategy.query_dashboard.return_value = self.frame(count), worker
-                strategy.publish.side_effect = (
-                    lambda w: w.checkpoint.assert_called_once_with()
-                )
+                strategy.publish.side_effect = lambda w: w.checkpoint.assert_called_once_with()
                 report = reconcile_dashboard(
                     self.folder,
                     self.profile,
@@ -101,13 +95,9 @@ class ReconciliationTests(unittest.TestCase):
                     open_ports=lambda: (strategy, self.query_warehouse),
                 )
                 self.assertEqual(report["passed"], passed)
-                worker.save.assert_called_once_with(
-                    "validation/reconciliation.json", report
-                )
+                worker.save.assert_called_once_with("validation/reconciliation.json", report)
                 worker.checkpoint.assert_called_once_with()
-                self.assertEqual(
-                    worker.state["visualization_reconciliation_passed"], passed
-                )
+                self.assertEqual(worker.state["visualization_reconciliation_passed"], passed)
                 self.assertEqual(strategy.publish.call_count, int(passed))
 
     def test_source_mismatch_is_rejected_before_opening_ports(self):

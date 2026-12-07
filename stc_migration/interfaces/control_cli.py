@@ -1,4 +1,5 @@
 """Human-facing CLI for inventory, planned execution, evidence inspection and review."""
+
 from stc_migration.workspace import DEFAULT_WORKSPACE
 import argparse
 from stc_migration.adapters.execution.stage_plans import worker_command
@@ -15,347 +16,778 @@ from stc_migration.bootstrap import Pipeline
 from stc_migration.domain.errors import PipelineError
 from stc_migration.adapters.evidence.run_store import read
 
-ROOT=DEFAULT_WORKSPACE
-STATES={
- 'observed_on_platform':'Present in platform snapshot; not migration-validated',
- 'not_migrated':'Not started', 'target_created_unverified':'Target created; checks incomplete',
- 'target_verified_source_or_parity_pending':'Numbers checked; full parity pending',
- 'migrated':'All recorded acceptance gates passed', 'query_verified':'Model query checked',
- 'committed_not_fully_verified':'Model saved; qualification pending',
- 'pending_human_review':'Needs human review', 'deferred':'Review deferred',
- 'resolved_keep_separate':'Separate definitions approved', 'ready':'Ready to deploy',
- 'needs_reference':'Needs Tableau reference', 'needs_review':'Plan needs review',
- 'running':'Running', 'succeeded':'Configured stages passed', 'failed':'Stopped on a failure',
- 'interrupted':'Interrupted; inspect before resuming', 'pending':'Not started'}
-STATES['partially_validated']='Checks passed; other stages incomplete'
-STATES['awaiting_next_stage']='Stopped at requested stage; ready to resume'
-STATES['debug_paused']='Paused before a stage; inspect or step to continue'
-STATES.update({'inventoried':'Discovered; not yet qualified','candidate':'Rule recognized; target unverified',
-               'manual_review':'Needs semantic review','blocked_dependency':'Blocked by a calculation dependency',
-               'target_manual_review':'Target rule needs qualification','created':'Created; reconciliation pending',
-               'executed_and_reconciled':'Executed and reconciled','executed_not_reconciled':'Queried; reconciliation pending'})
+ROOT = DEFAULT_WORKSPACE
+STATES = {
+    "observed_on_platform": "Present in platform snapshot; not migration-validated",
+    "not_migrated": "Not started",
+    "target_created_unverified": "Target created; checks incomplete",
+    "target_verified_source_or_parity_pending": "Numbers checked; full parity pending",
+    "migrated": "All recorded acceptance gates passed",
+    "query_verified": "Model query checked",
+    "committed_not_fully_verified": "Model saved; qualification pending",
+    "pending_human_review": "Needs human review",
+    "deferred": "Review deferred",
+    "resolved_keep_separate": "Separate definitions approved",
+    "ready": "Ready to deploy",
+    "needs_reference": "Needs Tableau reference",
+    "needs_review": "Plan needs review",
+    "running": "Running",
+    "succeeded": "Configured stages passed",
+    "failed": "Stopped on a failure",
+    "interrupted": "Interrupted; inspect before resuming",
+    "pending": "Not started",
+}
+STATES["partially_validated"] = "Checks passed; other stages incomplete"
+STATES["awaiting_next_stage"] = "Stopped at requested stage; ready to resume"
+STATES["debug_paused"] = "Paused before a stage; inspect or step to continue"
+STATES.update(
+    {
+        "inventoried": "Discovered; not yet qualified",
+        "candidate": "Rule recognized; target unverified",
+        "manual_review": "Needs semantic review",
+        "blocked_dependency": "Blocked by a calculation dependency",
+        "target_manual_review": "Target rule needs qualification",
+        "created": "Created; reconciliation pending",
+        "executed_and_reconciled": "Executed and reconciled",
+        "executed_not_reconciled": "Queried; reconciliation pending",
+    }
+)
 
 
 class Parser(argparse.ArgumentParser):
-    def error(self,message):raise PipelineError(message)
+    def error(self, message):
+        raise PipelineError(message)
 
-ARTIFACTS={
- 'ir':['extraction/workbook_ir.json','source_ir.json','source/workbook_ir.json'],
- 'model-plan':['model/plan.json','planning/model-plan.json','plan.json'],
- 'visual-plan':['dashboard/dashboard_plan.json','planning/visual-plan.json','dashboard_plan.json'],
- 'visual-recipe':['dashboard/visual-recipe.json','visual-recipe.json'],
- 'exceptions':['extraction/exceptions.json','source/exceptions.json','exceptions.json'],
- 'model':['model/deployment.json','deployment.json'],
- 'dashboard':['dashboard/dashboard.json','dashboard.json'],
- 'validation':['dashboard/validation/reconciliation.json','validation/reconciliation.json','model/validation/agency/reconciliation.json'],
- 'spec':['spec.json'], 'state':['run.json'],
- 'source':['source/workbook.twb','source/workbook.twbx'],
- 'screenshot':['dashboard/dashboard.png','dashboard.png']}
+
+ARTIFACTS = {
+    "ir": ["extraction/workbook_ir.json", "source_ir.json", "source/workbook_ir.json"],
+    "model-plan": ["model/plan.json", "planning/model-plan.json", "plan.json"],
+    "visual-plan": [
+        "dashboard/dashboard_plan.json",
+        "planning/visual-plan.json",
+        "dashboard_plan.json",
+    ],
+    "visual-recipe": ["dashboard/visual-recipe.json", "visual-recipe.json"],
+    "exceptions": ["extraction/exceptions.json", "source/exceptions.json", "exceptions.json"],
+    "model": ["model/deployment.json", "deployment.json"],
+    "dashboard": ["dashboard/dashboard.json", "dashboard.json"],
+    "validation": [
+        "dashboard/validation/reconciliation.json",
+        "validation/reconciliation.json",
+        "model/validation/agency/reconciliation.json",
+    ],
+    "spec": ["spec.json"],
+    "state": ["run.json"],
+    "source": ["source/workbook.twb", "source/workbook.twbx"],
+    "screenshot": ["dashboard/dashboard.png", "dashboard.png"],
+}
 
 
 def build_parser():
-    p=Parser(prog='./migrate',description='Tableau → Strategy migration control. Plan offline, inspect artifacts, then explicitly run real deployment.',
-        epilog='Start: ./migrate plan --source FILE.twb --name my-run --tableau-export FILE.tsv\nThen:  ./migrate inspect my-run ir   |   ./migrate run my-run',formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--json',action='store_true',help='Machine-readable output; progress goes to stderr, no ANSI colors')
-    p.add_argument('--color',choices=['auto','always','never'],default='auto',help='Color policy; may appear before or after a mode')
-    p.add_argument('--no-color',action='store_true',help='Disable ANSI colors (also respects NO_COLOR)')
-    sub=p.add_subparsers(dest='command',metavar='MODE')
-    sub.add_parser('modes',help='Explain operating modes and whether they contact/write vendor platforms')
-    sub.add_parser('sync',help='Refresh the local inventory from sources and retained evidence; no vendor calls')
-    s=sub.add_parser('status',help='View estate status or a named pipeline run');s.add_argument('run',nargs='?',help='Run name; leave blank for retained estate-wide inventory')
-    sub.add_parser('runs',help='List planned/running/completed pipeline runs')
-    assessment=sub.add_parser('assess',help='Check a workbook’s dashboard routes offline before planning a run')
-    assessment.add_argument('--source',required=True,help='Native .twb or .twbx file')
-    assessment.add_argument('--dashboard',help='Limit the assessment to one exact dashboard name')
-    workbook_run=sub.add_parser('run-workbook', help='Check existing Mosaic table bindings and run each qualified dashboard')
-    workbook_run.add_argument('--source', required=True, help='Native .twb or .twbx file')
-    workbook_run.add_argument('--name', required=True, help='Name for the retained workbook run')
-    workbook_run.add_argument('--profiles', help='Optional JSON object mapping dashboard names to mixed validation profile paths')
-    workbook_run.add_argument('--semantic-evidence', help='Optional directory containing per-table semantic reconciliation evidence')
-    zoned_plan = sub.add_parser('plan-zoned', help='Preview a native dashboard migration offline')
-    zoned_plan.add_argument('--source', required=True)
-    zoned_plan.add_argument('--dashboard', required=True)
-    zoned_plan.add_argument('--name', required=True)
-    zoned_run = sub.add_parser('run-zoned', help='Execute a saved native dashboard migration plan')
-    zoned_run.add_argument('run', help='Saved zoned run name')
-    plan=sub.add_parser('plan',help='Extract and check a workbook offline; create a durable named run')
-    plan.add_argument('--source',required=True,help='Native .twb or .twbx file')
-    plan.add_argument('--name',required=True,help='Your run name, e.g. requests-lab')
-    plan.add_argument('--dashboard',help='Source dashboard; inferred when only one exists')
-    plan.add_argument('--worksheet',help='Source worksheet; inferred for the single-chart Mosaic route')
-    plan.add_argument('--route',choices=['mosaic','sql','mixed'],default='mosaic',help='Mixed extends an existing Mosaic model and builds a multi-visual dashboard from a mixed profile')
-    refs=plan.add_mutually_exclusive_group();refs.add_argument('--validation',help='Existing reconciliation profile JSON');refs.add_argument('--tableau-export',help='Actual two-column Tableau crosstab; automatic profile for the single-COUNT Mosaic lab')
-    plan.add_argument('--target-name',help='Display name in Strategy; defaults to dashboard plus run name')
-    plan.add_argument('--preserve-colors',action='store_true',help='Require explicit source mark colors; missing color rules stop authoring')
-    plan.add_argument('--no-publish',action='store_true',help='Do not add the numerically verified dashboard to your own Library')
-    c=sub.add_parser('configure',help='Attach Tableau references before deployment begins');c.add_argument('run',help='Existing run name from ./migrate runs')
-    r=c.add_mutually_exclusive_group(required=True);r.add_argument('--validation',help='Reviewed validation-profile JSON file');r.add_argument('--tableau-export',help='Actual two-column Tableau crosstab TSV for the COUNT exercise')
-    for name,help_text in [('run','Run pending stages; creates real Strategy objects'),('resume','Resume an interrupted/failed run with existing journals'),('validate','Re-query existing model/charts and reconcile; does not create persistent models/dashboards or publish')]:
-        q=sub.add_parser(name,help=help_text);q.add_argument('run',help='Existing run name from ./migrate runs; not a vendor dashboard ID')
-        if name!='validate':q.add_argument('--until',choices=['model','model-check','dashboard','visual','dashboard-check'],help='Stop after this stage, e.g. model-check for semantic-only execution')
-    debug=sub.add_parser('debug',help='Stage debugger: inspect, step, breakpoints, immutable replay and isolated forks')
-    debug.add_argument('run',help='Existing pipeline run name')
-    debug.add_argument('action',nargs='?',default='status',choices=['status','checkpoint','step','continue','pause','breakpoints','replay','rerun','fork'])
-    debug.add_argument('--stage',choices=['extract','model','model-check','dashboard','visual','dashboard-check'],help='Select a stage for replay or explicit rerun')
-    debug.add_argument('--breakpoints',help='Comma-separated stages; empty string clears breakpoints')
-    debug.add_argument('--snapshot',type=int,help='Saved boundary ID for immutable replay')
-    debug.add_argument('--object',dest='object_id',help='Inventory ID or exact source name to inspect; forks accept dashboard/worksheet IDs')
-    debug.add_argument('--artifact',help='Relative artifact path to read from the saved boundary, not its current file')
-    debug.add_argument('--name',help='New isolated run name for fork; never resets existing journals')
-    debug.add_argument('--dashboard',help='Select a source dashboard when forking')
-    debug.add_argument('--worksheet',help='Select a source worksheet when forking')
-    debug.add_argument('--allow-writes',action='store_true',help='Explicitly permit rerunning a target-writing stage using retained adapter journals')
-    debug.add_argument('--pager',action='store_true',help='Page long debugger contexts/replays')
-    d=sub.add_parser('doctor',help='Check local configuration/dependencies; --live adds real read-only Strategy discovery')
-    d.add_argument('--live',action='store_true')
-    listing=sub.add_parser('list',help='Browse objects with readable state descriptions')
-    listing.add_argument('--kind',choices=['workbook','datasource','field','calculation','worksheet','dashboard','strategy_dashboard','mosaic_model','semantic_attribute','semantic_metric'])
-    listing.add_argument('--state',help='Exact stored state; use show to see raw values');listing.add_argument('--search',help='Search names/IDs');listing.add_argument('--limit',type=int,default=30,help='Maximum displayed rows; 0 means all')
-    inventory=sub.add_parser('inventory',help='Alias for listing all inventory objects');inventory.add_argument('--kind');inventory.add_argument('--limit',type=int,default=30);inventory.add_argument('--search');inventory.add_argument('--state')
-    show=sub.add_parser('show',help='Read full inventory object details');show.add_argument('id',help='Framework object ID printed by ./migrate list --json')
-    sub.add_parser('reviews',help='Show pending review reasons and decision history')
-    t=sub.add_parser('review-template',help='Generate a revision-bound decision template');t.add_argument('id',help='Review ID printed by ./migrate reviews');t.add_argument('--output',required=True,help='Destination JSON file for the human to complete')
-    a=sub.add_parser('review-apply',help='Record a supplied human decision; does not deploy');a.add_argument('--file',required=True,help='Completed decision JSON supplied by an actual reviewer')
-    o=sub.add_parser('review-overlay',help='Export approved names for explicit semantic deployment');o.add_argument('--output',required=True,help='Destination JSON file for approved naming')
-    for name,help_text in [('artifacts','List retained artifacts for a run or outputs directory'),('inspect','View IR, plans, evidence, logs or another retained artifact')]:
-        a=sub.add_parser(name,help=help_text);a.add_argument('subject',help='Run name, inventory object ID, or directory under outputs')
-        if name=='inspect':
-            a.add_argument('artifact',nargs='?',default='ir',help='ir, model-plan, visual-plan, visual-recipe, exceptions, validation, model, dashboard, state, spec, screenshot, logs, or a relative artifact path')
-            a.add_argument('--path',dest='json_path',help='Select a JSON property, e.g. fields.0.formula')
-            a.add_argument('--stage',help='Log stage, e.g. model or visual');a.add_argument('--tail',type=int,default=60)
-            a.add_argument('--pager',action='store_true',help='Read a long artifact in terminal-sized pages')
-    parity=sub.add_parser('parity',help='Compare genuine equal-size source/target screenshots; no inferred numerical/function/security acceptance')
-    for name in ['source','target','source-sha256','plan-sha256','output']:parity.add_argument('--'+name,required=True)
-    parity.add_argument('--max-changed-fraction',type=float,default=0.0);parity.add_argument('--pixel-tolerance',type=int,default=0)
-    glossary=sub.add_parser('glossary',help='Explain terminology, states and acceptance gates')
-    glossary.add_argument('term',nargs='?',help='Exact term/state or search text; omit to browse all')
-    glossary.add_argument('--section',choices=['all','terms','states'],default='all')
-    glossary.add_argument('--pager',action='store_true')
-    help_mode=sub.add_parser('help',help='Read CLI command help (also available from the TUI)')
-    help_mode.add_argument('topic',nargs='?',choices=list(sub.choices),help='Command to explain; omit for overall help')
+    p = Parser(
+        prog="./migrate",
+        description="Tableau → Strategy migration control. Plan offline, inspect artifacts, then explicitly run real deployment.",
+        epilog="Start: ./migrate plan --source FILE.twb --name my-run --tableau-export FILE.tsv\nThen:  ./migrate inspect my-run ir   |   ./migrate run my-run",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="Machine-readable output; progress goes to stderr, no ANSI colors",
+    )
+    p.add_argument(
+        "--color",
+        choices=["auto", "always", "never"],
+        default="auto",
+        help="Color policy; may appear before or after a mode",
+    )
+    p.add_argument(
+        "--no-color", action="store_true", help="Disable ANSI colors (also respects NO_COLOR)"
+    )
+    sub = p.add_subparsers(dest="command", metavar="MODE")
+    sub.add_parser(
+        "modes", help="Explain operating modes and whether they contact/write vendor platforms"
+    )
+    sub.add_parser(
+        "sync",
+        help="Refresh the local inventory from sources and retained evidence; no vendor calls",
+    )
+    s = sub.add_parser("status", help="View estate status or a named pipeline run")
+    s.add_argument(
+        "run", nargs="?", help="Run name; leave blank for retained estate-wide inventory"
+    )
+    sub.add_parser("runs", help="List planned/running/completed pipeline runs")
+    assessment = sub.add_parser(
+        "assess", help="Check a workbook’s dashboard routes offline before planning a run"
+    )
+    assessment.add_argument("--source", required=True, help="Native .twb or .twbx file")
+    assessment.add_argument("--dashboard", help="Limit the assessment to one exact dashboard name")
+    workbook_run = sub.add_parser(
+        "run-workbook", help="Check existing Mosaic table bindings and run each qualified dashboard"
+    )
+    workbook_run.add_argument("--source", required=True, help="Native .twb or .twbx file")
+    workbook_run.add_argument("--name", required=True, help="Name for the retained workbook run")
+    workbook_run.add_argument(
+        "--profiles",
+        help="Optional JSON object mapping dashboard names to mixed validation profile paths",
+    )
+    workbook_run.add_argument(
+        "--semantic-evidence",
+        help="Optional directory containing per-table semantic reconciliation evidence",
+    )
+    zoned_plan = sub.add_parser("plan-zoned", help="Preview a native dashboard migration offline")
+    zoned_plan.add_argument("--source", required=True)
+    zoned_plan.add_argument("--dashboard", required=True)
+    zoned_plan.add_argument("--name", required=True)
+    zoned_run = sub.add_parser("run-zoned", help="Execute a saved native dashboard migration plan")
+    zoned_run.add_argument("run", help="Saved zoned run name")
+    plan = sub.add_parser(
+        "plan", help="Extract and check a workbook offline; create a durable named run"
+    )
+    plan.add_argument("--source", required=True, help="Native .twb or .twbx file")
+    plan.add_argument("--name", required=True, help="Your run name, e.g. requests-lab")
+    plan.add_argument("--dashboard", help="Source dashboard; inferred when only one exists")
+    plan.add_argument(
+        "--worksheet", help="Source worksheet; inferred for the single-chart Mosaic route"
+    )
+    plan.add_argument(
+        "--route",
+        choices=["mosaic", "sql", "mixed"],
+        default="mosaic",
+        help="Mixed extends an existing Mosaic model and builds a multi-visual dashboard from a mixed profile",
+    )
+    refs = plan.add_mutually_exclusive_group()
+    refs.add_argument("--validation", help="Existing reconciliation profile JSON")
+    refs.add_argument(
+        "--tableau-export",
+        help="Actual two-column Tableau crosstab; automatic profile for the single-COUNT Mosaic lab",
+    )
+    plan.add_argument(
+        "--target-name", help="Display name in Strategy; defaults to dashboard plus run name"
+    )
+    plan.add_argument(
+        "--preserve-colors",
+        action="store_true",
+        help="Require explicit source mark colors; missing color rules stop authoring",
+    )
+    plan.add_argument(
+        "--no-publish",
+        action="store_true",
+        help="Do not add the numerically verified dashboard to your own Library",
+    )
+    c = sub.add_parser("configure", help="Attach Tableau references before deployment begins")
+    c.add_argument("run", help="Existing run name from ./migrate runs")
+    r = c.add_mutually_exclusive_group(required=True)
+    r.add_argument("--validation", help="Reviewed validation-profile JSON file")
+    r.add_argument(
+        "--tableau-export", help="Actual two-column Tableau crosstab TSV for the COUNT exercise"
+    )
+    for name, help_text in [
+        ("run", "Run pending stages; creates real Strategy objects"),
+        ("resume", "Resume an interrupted/failed run with existing journals"),
+        (
+            "validate",
+            "Re-query existing model/charts and reconcile; does not create persistent models/dashboards or publish",
+        ),
+    ]:
+        q = sub.add_parser(name, help=help_text)
+        q.add_argument(
+            "run", help="Existing run name from ./migrate runs; not a vendor dashboard ID"
+        )
+        if name != "validate":
+            q.add_argument(
+                "--until",
+                choices=["model", "model-check", "dashboard", "visual", "dashboard-check"],
+                help="Stop after this stage, e.g. model-check for semantic-only execution",
+            )
+    debug = sub.add_parser(
+        "debug",
+        help="Stage debugger: inspect, step, breakpoints, immutable replay and isolated forks",
+    )
+    debug.add_argument("run", help="Existing pipeline run name")
+    debug.add_argument(
+        "action",
+        nargs="?",
+        default="status",
+        choices=[
+            "status",
+            "checkpoint",
+            "step",
+            "continue",
+            "pause",
+            "breakpoints",
+            "replay",
+            "rerun",
+            "fork",
+        ],
+    )
+    debug.add_argument(
+        "--stage",
+        choices=["extract", "model", "model-check", "dashboard", "visual", "dashboard-check"],
+        help="Select a stage for replay or explicit rerun",
+    )
+    debug.add_argument(
+        "--breakpoints", help="Comma-separated stages; empty string clears breakpoints"
+    )
+    debug.add_argument("--snapshot", type=int, help="Saved boundary ID for immutable replay")
+    debug.add_argument(
+        "--object",
+        dest="object_id",
+        help="Inventory ID or exact source name to inspect; forks accept dashboard/worksheet IDs",
+    )
+    debug.add_argument(
+        "--artifact",
+        help="Relative artifact path to read from the saved boundary, not its current file",
+    )
+    debug.add_argument(
+        "--name", help="New isolated run name for fork; never resets existing journals"
+    )
+    debug.add_argument("--dashboard", help="Select a source dashboard when forking")
+    debug.add_argument("--worksheet", help="Select a source worksheet when forking")
+    debug.add_argument(
+        "--allow-writes",
+        action="store_true",
+        help="Explicitly permit rerunning a target-writing stage using retained adapter journals",
+    )
+    debug.add_argument("--pager", action="store_true", help="Page long debugger contexts/replays")
+    d = sub.add_parser(
+        "doctor",
+        help="Check local configuration/dependencies; --live adds real read-only Strategy discovery",
+    )
+    d.add_argument("--live", action="store_true")
+    listing = sub.add_parser("list", help="Browse objects with readable state descriptions")
+    listing.add_argument(
+        "--kind",
+        choices=[
+            "workbook",
+            "datasource",
+            "field",
+            "calculation",
+            "worksheet",
+            "dashboard",
+            "strategy_dashboard",
+            "mosaic_model",
+            "semantic_attribute",
+            "semantic_metric",
+        ],
+    )
+    listing.add_argument("--state", help="Exact stored state; use show to see raw values")
+    listing.add_argument("--search", help="Search names/IDs")
+    listing.add_argument(
+        "--limit", type=int, default=30, help="Maximum displayed rows; 0 means all"
+    )
+    inventory = sub.add_parser("inventory", help="Alias for listing all inventory objects")
+    inventory.add_argument("--kind")
+    inventory.add_argument("--limit", type=int, default=30)
+    inventory.add_argument("--search")
+    inventory.add_argument("--state")
+    show = sub.add_parser("show", help="Read full inventory object details")
+    show.add_argument("id", help="Framework object ID printed by ./migrate list --json")
+    sub.add_parser("reviews", help="Show pending review reasons and decision history")
+    t = sub.add_parser("review-template", help="Generate a revision-bound decision template")
+    t.add_argument("id", help="Review ID printed by ./migrate reviews")
+    t.add_argument(
+        "--output", required=True, help="Destination JSON file for the human to complete"
+    )
+    a = sub.add_parser("review-apply", help="Record a supplied human decision; does not deploy")
+    a.add_argument(
+        "--file", required=True, help="Completed decision JSON supplied by an actual reviewer"
+    )
+    o = sub.add_parser(
+        "review-overlay", help="Export approved names for explicit semantic deployment"
+    )
+    o.add_argument("--output", required=True, help="Destination JSON file for approved naming")
+    for name, help_text in [
+        ("artifacts", "List retained artifacts for a run or outputs directory"),
+        ("inspect", "View IR, plans, evidence, logs or another retained artifact"),
+    ]:
+        a = sub.add_parser(name, help=help_text)
+        a.add_argument("subject", help="Run name, inventory object ID, or directory under outputs")
+        if name == "inspect":
+            a.add_argument(
+                "artifact",
+                nargs="?",
+                default="ir",
+                help="ir, model-plan, visual-plan, visual-recipe, exceptions, validation, model, dashboard, state, spec, screenshot, logs, or a relative artifact path",
+            )
+            a.add_argument(
+                "--path", dest="json_path", help="Select a JSON property, e.g. fields.0.formula"
+            )
+            a.add_argument("--stage", help="Log stage, e.g. model or visual")
+            a.add_argument("--tail", type=int, default=60)
+            a.add_argument(
+                "--pager", action="store_true", help="Read a long artifact in terminal-sized pages"
+            )
+    parity = sub.add_parser(
+        "parity",
+        help="Compare genuine equal-size source/target screenshots; no inferred numerical/function/security acceptance",
+    )
+    for name in ["source", "target", "source-sha256", "plan-sha256", "output"]:
+        parity.add_argument("--" + name, required=True)
+    parity.add_argument("--max-changed-fraction", type=float, default=0.0)
+    parity.add_argument("--pixel-tolerance", type=int, default=0)
+    glossary = sub.add_parser("glossary", help="Explain terminology, states and acceptance gates")
+    glossary.add_argument(
+        "term", nargs="?", help="Exact term/state or search text; omit to browse all"
+    )
+    glossary.add_argument("--section", choices=["all", "terms", "states"], default="all")
+    glossary.add_argument("--pager", action="store_true")
+    help_mode = sub.add_parser("help", help="Read CLI command help (also available from the TUI)")
+    help_mode.add_argument(
+        "topic",
+        nargs="?",
+        choices=list(sub.choices),
+        help="Command to explain; omit for overall help",
+    )
     return p
 
 
 def resolve_subject(root, pipeline, engine, subject):
     # Run names take precedence over relative output paths.
-    if (pipeline.runs/subject/'run.json').is_file():folder=(pipeline.runs/subject).resolve()
-    elif ':' in subject and not Path(subject).exists():
-        obj=next((o for o in engine.objects() if o['id']==subject),None)
-        if obj is None:raise PipelineError('Unknown object ID. Use ./migrate list.')
-        evidence=(obj.get('evidence') or next((t.get('evidence') for t in obj.get('targets',[]) if t.get('evidence')),None)
-                  or obj.get('last_attempt', {}).get('evidence'))
-        if not evidence:raise PipelineError('This object has no target artifacts yet. Plan its workbook to inspect generated IR.')
-        folder=(root/evidence).resolve()
-        if folder.is_file():folder=folder.parent
-    else:folder=pipeline.path(subject)
-    if not folder.is_relative_to((root/'outputs').resolve()) or not folder.is_dir():
-        raise PipelineError('Artifact browsing is limited to existing run/output directories. It cannot display .env or arbitrary system files.')
+    if (pipeline.runs / subject / "run.json").is_file():
+        folder = (pipeline.runs / subject).resolve()
+    elif ":" in subject and not Path(subject).exists():
+        obj = next((o for o in engine.objects() if o["id"] == subject), None)
+        if obj is None:
+            raise PipelineError("Unknown object ID. Use ./migrate list.")
+        evidence = (
+            obj.get("evidence")
+            or next((t.get("evidence") for t in obj.get("targets", []) if t.get("evidence")), None)
+            or obj.get("last_attempt", {}).get("evidence")
+        )
+        if not evidence:
+            raise PipelineError(
+                "This object has no target artifacts yet. Plan its workbook to inspect generated IR."
+            )
+        folder = (root / evidence).resolve()
+        if folder.is_file():
+            folder = folder.parent
+    else:
+        folder = pipeline.path(subject)
+    if not folder.is_relative_to((root / "outputs").resolve()) or not folder.is_dir():
+        raise PipelineError(
+            "Artifact browsing is limited to existing run/output directories. It cannot display .env or arbitrary system files."
+        )
     return folder
 
 
 def artifact_path(folder, name):
-    candidates=ARTIFACTS.get(name,[name])
+    candidates = ARTIFACTS.get(name, [name])
     for candidate in candidates:
-        p=(folder/candidate).resolve()
-        if not p.is_relative_to(folder.resolve()):raise PipelineError('Artifact path must remain inside the selected directory.')
-        if p.is_file():return p
-    if name=='validation':
-        candidates=list(folder.glob('**/reconciliation.json'))
-        if len(candidates)==1:return candidates[0]
-    raise PipelineError(f'Artifact {name!r} is not available yet. Use ./migrate artifacts with this run/directory to see what exists.')
+        p = (folder / candidate).resolve()
+        if not p.is_relative_to(folder.resolve()):
+            raise PipelineError("Artifact path must remain inside the selected directory.")
+        if p.is_file():
+            return p
+    if name == "validation":
+        candidates = list(folder.glob("**/reconciliation.json"))
+        if len(candidates) == 1:
+            return candidates[0]
+    raise PipelineError(
+        f"Artifact {name!r} is not available yet. Use ./migrate artifacts with this run/directory to see what exists."
+    )
 
 
-def inspect(args,root,pipeline,engine,console):
-    folder=resolve_subject(root,pipeline,engine,args.subject)
-    if args.command=='artifacts':
-        paths=[p for p in sorted(folder.rglob('*')) if p.is_file() and not p.name.startswith('.')]
-        rows=[{'path':str(p.relative_to(folder)),'bytes':p.stat().st_size} for p in paths]
-        if console.json_mode:console.emit({'directory':str(folder),'artifacts':rows})
+def inspect(args, root, pipeline, engine, console):
+    folder = resolve_subject(root, pipeline, engine, args.subject)
+    if args.command == "artifacts":
+        paths = [p for p in sorted(folder.rglob("*")) if p.is_file() and not p.name.startswith(".")]
+        rows = [{"path": str(p.relative_to(folder)), "bytes": p.stat().st_size} for p in paths]
+        if console.json_mode:
+            console.emit({"directory": str(folder), "artifacts": rows})
         else:
-            console.say('Artifacts — '+str(folder),'title');console.table(['FILE','BYTES'],[(r['path'],r['bytes']) for r in rows])
-            console.say('Inspect: ./migrate inspect '+args.subject+' ir   (or use a listed relative filename)','muted')
+            console.say("Artifacts — " + str(folder), "title")
+            console.table(["FILE", "BYTES"], [(r["path"], r["bytes"]) for r in rows])
+            console.say(
+                "Inspect: ./migrate inspect "
+                + args.subject
+                + " ir   (or use a listed relative filename)",
+                "muted",
+            )
         return
-    if args.artifact=='logs':
-        stage=args.stage or (read(folder/'run.json').get('current_stage') if (folder/'run.json').exists() else None)
+    if args.artifact == "logs":
+        stage = args.stage or (
+            read(folder / "run.json").get("current_stage")
+            if (folder / "run.json").exists()
+            else None
+        )
         if not stage:
-            logs=sorted((folder/'logs').glob('*.log'),key=lambda p:p.stat().st_mtime)
-            if not logs:raise PipelineError('No stage logs yet. Run the pipeline first.')
-            path=logs[-1]
+            logs = sorted((folder / "logs").glob("*.log"), key=lambda p: p.stat().st_mtime)
+            if not logs:
+                raise PipelineError("No stage logs yet. Run the pipeline first.")
+            path = logs[-1]
         else:
-            if not stage.replace('-','').isalnum():raise PipelineError('Invalid stage name.')
-            path=artifact_path(folder,'logs/'+stage+'.log')
-        content='\n'.join(path.read_text(errors='replace').splitlines()[-max(1,args.tail):])
+            if not stage.replace("-", "").isalnum():
+                raise PipelineError("Invalid stage name.")
+            path = artifact_path(folder, "logs/" + stage + ".log")
+        content = "\n".join(path.read_text(errors="replace").splitlines()[-max(1, args.tail) :])
     else:
-        path=artifact_path(folder,args.artifact)
-        if path.suffix.lower() in ('.png','.pdf','.zip','.twbx'):
-            console.emit({'artifact':str(path),'bytes':path.stat().st_size,'note':'Open this file with its native viewer; binary data is not printed.'}) if console.json_mode else console.say('Open artifact: '+str(path),'info')
+        path = artifact_path(folder, args.artifact)
+        if path.suffix.lower() in (".png", ".pdf", ".zip", ".twbx"):
+            console.emit(
+                {
+                    "artifact": str(path),
+                    "bytes": path.stat().st_size,
+                    "note": "Open this file with its native viewer; binary data is not printed.",
+                }
+            ) if console.json_mode else console.say("Open artifact: " + str(path), "info")
             return
-        if path.suffix.lower()=='.json':content=read(path)
-        else:content=path.read_text(errors='replace')
+        if path.suffix.lower() == ".json":
+            content = read(path)
+        else:
+            content = path.read_text(errors="replace")
     if args.json_path:
-        for part in args.json_path.split('.'):
-            try:content=content[int(part)] if isinstance(content,list) else content[part]
-            except (KeyError,IndexError,ValueError,TypeError):raise PipelineError('JSON path not found: '+args.json_path) from None
-    if console.json_mode:console.emit(content)
+        for part in args.json_path.split("."):
+            try:
+                content = content[int(part)] if isinstance(content, list) else content[part]
+            except (KeyError, IndexError, ValueError, TypeError):
+                raise PipelineError("JSON path not found: " + args.json_path) from None
+    if console.json_mode:
+        console.emit(content)
     else:
-        console.say(str(path),'title')
-        if args.artifact=='exceptions':console.say('These findings belong to the offline semantic compiler. Check visual-plan for the separate visual adapter\'s supported operations.','warning')
-        console.document(content,args.pager)
+        console.say(str(path), "title")
+        if args.artifact == "exceptions":
+            console.say(
+                "These findings belong to the offline semantic compiler. Check visual-plan for the separate visual adapter's supported operations.",
+                "warning",
+            )
+        console.document(content, args.pager)
 
 
-def run_view(state,console):
-    if console.json_mode:console.emit(state);return
-    status=state['status'];console.say(state['name']+' — '+STATES.get(status,status),'good' if status=='succeeded' else 'bad' if status in ('failed','needs_review') else 'warning')
-    console.say('Route: '+state.get('route','unknown')+' | Source: '+state.get('source',''),'muted')
-    if state.get('target_lifecycle')=='retired':console.say('Target retired. This is historical execution evidence; create a new plan for a new target.','warning')
-    elif state.get('target',{}).get('library_url'):console.say('Open in Strategy: '+state['target']['library_url'],'info')
-    if state.get('error'):console.say(state['error'],'bad')
-    for index,stage in enumerate(state.get('stages',[]),1):
-        status_text='Passed' if stage['status']=='succeeded' else STATES.get(stage['status'],stage['status'])
-        style='good' if stage['status']=='succeeded' else 'bad' if stage['status'] in ('failed','interrupted') else 'warning' if stage['status']=='running' else 'muted'
-        console.say(f'{index}. {stage["title"]} — {status_text}',style)
-        console.say(textwrap.fill(stage['description'],width=min(100,shutil.get_terminal_size((120,30)).columns),initial_indent='   ',subsequent_indent='   '))
-        if stage.get('diagnostic'):console.say('   '+stage['diagnostic'],'bad')
-    if status=='succeeded':console.say('Configured checks passed. Full visual, functional and security acceptance is still separate.','warning')
-    if status=='needs_reference':console.say(f'Next: ./migrate configure {state["name"]} --tableau-export YOUR_EXPORT.tsv','info')
-    elif status in ('ready','failed','interrupted','awaiting_next_stage','partially_validated'):console.say(f'Next: ./migrate {"run" if status=="ready" else "resume"} {state["name"]}','info')
-    console.say(f'Inspect: ./migrate inspect {state["name"]} ir --pager','muted')
+def run_view(state, console):
+    if console.json_mode:
+        console.emit(state)
+        return
+    status = state["status"]
+    console.say(
+        state["name"] + " — " + STATES.get(status, status),
+        "good"
+        if status == "succeeded"
+        else "bad"
+        if status in ("failed", "needs_review")
+        else "warning",
+    )
+    console.say(
+        "Route: " + state.get("route", "unknown") + " | Source: " + state.get("source", ""), "muted"
+    )
+    if state.get("target_lifecycle") == "retired":
+        console.say(
+            "Target retired. This is historical execution evidence; create a new plan for a new target.",
+            "warning",
+        )
+    elif state.get("target", {}).get("library_url"):
+        console.say("Open in Strategy: " + state["target"]["library_url"], "info")
+    if state.get("error"):
+        console.say(state["error"], "bad")
+    for index, stage in enumerate(state.get("stages", []), 1):
+        status_text = (
+            "Passed"
+            if stage["status"] == "succeeded"
+            else STATES.get(stage["status"], stage["status"])
+        )
+        style = (
+            "good"
+            if stage["status"] == "succeeded"
+            else "bad"
+            if stage["status"] in ("failed", "interrupted")
+            else "warning"
+            if stage["status"] == "running"
+            else "muted"
+        )
+        console.say(f"{index}. {stage['title']} — {status_text}", style)
+        console.say(
+            textwrap.fill(
+                stage["description"],
+                width=min(100, shutil.get_terminal_size((120, 30)).columns),
+                initial_indent="   ",
+                subsequent_indent="   ",
+            )
+        )
+        if stage.get("diagnostic"):
+            console.say("   " + stage["diagnostic"], "bad")
+    if status == "succeeded":
+        console.say(
+            "Configured checks passed. Full visual, functional and security acceptance is still separate.",
+            "warning",
+        )
+    if status == "needs_reference":
+        console.say(
+            f"Next: ./migrate configure {state['name']} --tableau-export YOUR_EXPORT.tsv", "info"
+        )
+    elif status in ("ready", "failed", "interrupted", "awaiting_next_stage", "partially_validated"):
+        console.say(
+            f"Next: ./migrate {'run' if status == 'ready' else 'resume'} {state['name']}", "info"
+        )
+    console.say(f"Inspect: ./migrate inspect {state['name']} ir --pager", "muted")
 
 
-def doctor(root,console,pipeline,live):
-    values=credentials(root);checks=[]
-    for module in ['psycopg','yaml','jsonschema','mstrio','playwright']:
-        checks.append({'check':module,'available':importlib.util.find_spec(module) is not None,'detail':'Installed Python dependency' })
-    checks.append({'check':'.env','available':(root/'.env').exists(),'detail':'Local configuration file; values are never displayed'})
-    for key in ['STRATEGY_LIBRARY_URL','STRATEGY_PROJECT_ID','STRATEGY_WAREHOUSE_DATASOURCE_ID','POC_READER_PASSWORD']:
-        checks.append({'check':key,'available':bool(values.get(key)),'detail':'Configured' if values.get(key) else 'Missing configuration'})
-    auth=bool(values.get('STRATEGY_API_TOKEN') or values.get('STRATEGY_USERNAME') and values.get('STRATEGY_PASSWORD'))
-    checks.append({'check':'Strategy authentication','available':auth,'detail':'Credentials configured; not a successful live login'})
-    checks.append({'check':'Docker executable','available':bool(shutil.which('docker')),'detail':'Executable only; warehouse/SDS availability must be checked separately'})
+def doctor(root, console, pipeline, live):
+    values = credentials(root)
+    checks = []
+    for module in ["psycopg", "yaml", "jsonschema", "mstrio", "playwright"]:
+        checks.append(
+            {
+                "check": module,
+                "available": importlib.util.find_spec(module) is not None,
+                "detail": "Installed Python dependency",
+            }
+        )
+    checks.append(
+        {
+            "check": ".env",
+            "available": (root / ".env").exists(),
+            "detail": "Local configuration file; values are never displayed",
+        }
+    )
+    for key in [
+        "STRATEGY_LIBRARY_URL",
+        "STRATEGY_PROJECT_ID",
+        "STRATEGY_WAREHOUSE_DATASOURCE_ID",
+        "POC_READER_PASSWORD",
+    ]:
+        checks.append(
+            {
+                "check": key,
+                "available": bool(values.get(key)),
+                "detail": "Configured" if values.get(key) else "Missing configuration",
+            }
+        )
+    auth = bool(
+        values.get("STRATEGY_API_TOKEN")
+        or values.get("STRATEGY_USERNAME")
+        and values.get("STRATEGY_PASSWORD")
+    )
+    checks.append(
+        {
+            "check": "Strategy authentication",
+            "available": auth,
+            "detail": "Credentials configured; not a successful live login",
+        }
+    )
+    checks.append(
+        {
+            "check": "Docker executable",
+            "available": bool(shutil.which("docker")),
+            "detail": "Executable only; warehouse/SDS availability must be checked separately",
+        }
+    )
     if live:
-        log=root/'outputs/control/doctor-live.log'
-        code=pipeline.runner(worker_command('strategy_preflight'),log,lambda m:console.say(m,progress=True))
-        checks.append({'check':'Live Strategy discovery','available':code==0,'detail':'Read-only discovery; see '+str(log)})
-    if console.json_mode:console.emit({'checks':checks,'scope':'Local checks'+(' plus live Strategy discovery' if live else '; no vendor contact')})
+        log = root / "outputs/control/doctor-live.log"
+        code = pipeline.runner(
+            worker_command("strategy_preflight"), log, lambda m: console.say(m, progress=True)
+        )
+        checks.append(
+            {
+                "check": "Live Strategy discovery",
+                "available": code == 0,
+                "detail": "Read-only discovery; see " + str(log),
+            }
+        )
+    if console.json_mode:
+        console.emit(
+            {
+                "checks": checks,
+                "scope": "Local checks"
+                + (" plus live Strategy discovery" if live else "; no vendor contact"),
+            }
+        )
     else:
-        console.say('Environment checks','title')
-        for c in checks:console.say(('OK   ' if c['available'] else 'MISS ')+c['check']+' — '+c['detail'],'good' if c['available'] else 'warning')
-        console.say('No dependency is installed and no container is started automatically.','muted')
-    return 0 if all(c['available'] for c in checks if c['check']!='Docker executable') else 2
+        console.say("Environment checks", "title")
+        for c in checks:
+            console.say(
+                ("OK   " if c["available"] else "MISS ") + c["check"] + " — " + c["detail"],
+                "good" if c["available"] else "warning",
+            )
+        console.say(
+            "No dependency is installed and no container is started automatically.", "muted"
+        )
+    return 0 if all(c["available"] for c in checks if c["check"] != "Docker executable") else 2
 
 
-def tui(root,console):
+def tui(root, console):
     from stc_migration.interfaces.terminal_menu import launch
-    return launch(build_parser(),STATES,lambda argv:main(argv,root),console)
+
+    return launch(build_parser(), STATES, lambda argv: main(argv, root), console)
 
 
 def assessment_view(result, console):
     if console.json_mode:
         console.emit(result)
         return
-    source = result['source']
-    console.say(Path(source['path']).name + ' — offline migration assessment', 'title')
-    console.say(f"Dashboards assessed {len(result['dashboards'])}/{source['dashboard_count']} · "
-                f"Worksheets {source['worksheet_count']} · Calculations {source['calculation_count']}")
-    sources = ', '.join(ds['connection'].get('class', 'unknown') for ds in source['datasources'])
-    console.say('Source connections · ' + (sources or 'none'), 'muted')
-    for item in result['dashboards']:
-        console.say('\n' + item['name'], 'title')
-        for sheet in item['worksheets']:
-            marks = ', '.join(mark or 'unspecified' for mark in sheet['marks']) or 'unspecified'
+    source = result["source"]
+    console.say(Path(source["path"]).name + " — offline migration assessment", "title")
+    console.say(
+        f"Dashboards assessed {len(result['dashboards'])}/{source['dashboard_count']} · "
+        f"Worksheets {source['worksheet_count']} · Calculations {source['calculation_count']}"
+    )
+    sources = ", ".join(ds["connection"].get("class", "unknown") for ds in source["datasources"])
+    console.say("Source connections · " + (sources or "none"), "muted")
+    for item in result["dashboards"]:
+        console.say("\n" + item["name"], "title")
+        for sheet in item["worksheets"]:
+            marks = ", ".join(mark or "unspecified" for mark in sheet["marks"]) or "unspecified"
             console.say(f"  {sheet['name']} · {marks}")
-        for route, outcome in item['routes'].items():
-            if route != 'mixed':
-                label = STATES[outcome['status']]
+        for route, outcome in item["routes"].items():
+            if route != "mixed":
+                label = STATES[outcome["status"]]
                 line = f"  {route} · {label}. {outcome['reason']}"
-                console.say(textwrap.fill(line, width=min(110, shutil.get_terminal_size((120, 30)).columns),
-                                          subsequent_indent='    '))
-    if result['planning_blockers']:
-        console.say('\nPlanning blockers by dashboard count', 'title')
-        for blocker in result['planning_blockers']:
+                console.say(
+                    textwrap.fill(
+                        line,
+                        width=min(110, shutil.get_terminal_size((120, 30)).columns),
+                        subsequent_indent="    ",
+                    )
+                )
+    if result["planning_blockers"]:
+        console.say("\nPlanning blockers by dashboard count", "title")
+        for blocker in result["planning_blockers"]:
             console.say(f"  {blocker['dashboard_count']} · {blocker['reason']}")
-    if result['dashboards']:
-        console.say('\nMixed route evaluation requires a mixed validation profile.', 'muted')
+    if result["dashboards"]:
+        console.say("\nMixed route evaluation requires a mixed validation profile.", "muted")
 
 
-def main(argv=None,root=None):
-    root=Path(root or ROOT).resolve();argv=list(sys.argv[1:] if argv is None else argv)
+def main(argv=None, root=None):
+    root = Path(root or ROOT).resolve()
+    argv = list(sys.argv[1:] if argv is None else argv)
     # Output flags work before or after the subcommand; JSON is always ANSI-free.
-    color='auto';json_mode=False;clean=[];i=0
-    while i<len(argv):
-        arg=argv[i]
-        if arg=='--json':json_mode=True
-        elif arg=='--no-color':color='never'
-        elif arg=='--color':
-            i+=1
-            if i>=len(argv) or argv[i] not in ('auto','always','never'):print('--color requires auto, always or never',file=sys.stderr);return 2
-            color=argv[i]
-        elif arg.startswith('--color='):
-            color=arg.split('=',1)[1]
-            if color not in ('auto','always','never'):print('Invalid color mode',file=sys.stderr);return 2
-        else:clean.append(arg)
-        i+=1
-    console=Console(root,color,json_mode);parser=build_parser()
-    try:args=parser.parse_args(clean)
+    color = "auto"
+    json_mode = False
+    clean = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--json":
+            json_mode = True
+        elif arg == "--no-color":
+            color = "never"
+        elif arg == "--color":
+            i += 1
+            if i >= len(argv) or argv[i] not in ("auto", "always", "never"):
+                print("--color requires auto, always or never", file=sys.stderr)
+                return 2
+            color = argv[i]
+        elif arg.startswith("--color="):
+            color = arg.split("=", 1)[1]
+            if color not in ("auto", "always", "never"):
+                print("Invalid color mode", file=sys.stderr)
+                return 2
+        else:
+            clean.append(arg)
+        i += 1
+    console = Console(root, color, json_mode)
+    parser = build_parser()
+    try:
+        args = parser.parse_args(clean)
     except PipelineError as error:
-        console.emit({'error':'Invalid arguments','message':str(error),'next':'./migrate --help'}) if json_mode else console.say('Check command: '+str(error)+'\nUse ./migrate --help.','bad')
+        console.emit(
+            {"error": "Invalid arguments", "message": str(error), "next": "./migrate --help"}
+        ) if json_mode else console.say(
+            "Check command: " + str(error) + "\nUse ./migrate --help.", "bad"
+        )
         return 2
-    pipeline=Pipeline(root,console)
+    pipeline = Pipeline(root, console)
     if args.command is None:
         from stc_migration.interfaces.interface_catalog import catalog
+
         if json_mode:
-            console.emit({'actions':[a.command for a in catalog(parser)],'tui':'./migrate','help':'./migrate --help'})
+            console.emit(
+                {
+                    "actions": [a.command for a in catalog(parser)],
+                    "tui": "./migrate",
+                    "help": "./migrate --help",
+                }
+            )
         elif sys.stdin.isatty() and console.out.isatty():
-            try:return tui(root,console)
-            except (KeyboardInterrupt,EOFError):return 130
+            try:
+                return tui(root, console)
+            except (KeyboardInterrupt, EOFError):
+                return 130
         else:
-            console.say('Launch the tabbed interface in an interactive terminal: ./migrate','title')
+            console.say(
+                "Launch the tabbed interface in an interactive terminal: ./migrate", "title"
+            )
             parser.print_help()
         return 0
-    engine=None
+    engine = None
     try:
-        if args.command=='help':
+        if args.command == "help":
             from stc_migration.interfaces.interface_catalog import catalog
-            selected=next((a.parser for a in catalog(parser) if a.command==args.topic),parser)
-            text=selected.format_help()
-            console.emit({'command':args.topic,'help':text}) if json_mode else console.say(text)
+
+            selected = next((a.parser for a in catalog(parser) if a.command == args.topic), parser)
+            text = selected.format_help()
+            console.emit({"command": args.topic, "help": text}) if json_mode else console.say(text)
             return 0
-        if args.command=='glossary':
+        if args.command == "glossary":
             from stc_migration.interfaces.glossary import lookup
-            rows=lookup(STATES,args.term,args.section)
-            if not rows:raise PipelineError('No glossary match. Use ./migrate glossary without a search to browse all terms and states.')
-            if json_mode:console.emit(rows)
+
+            rows = lookup(STATES, args.term, args.section)
+            if not rows:
+                raise PipelineError(
+                    "No glossary match. Use ./migrate glossary without a search to browse all terms and states."
+                )
+            if json_mode:
+                console.emit(rows)
             else:
-                text='\n\n'.join(r['title']+' ['+r['section']+']\n'+textwrap.fill(r['description'],width=100) for r in rows)
-                console.document(text,args.pager)
+                text = "\n\n".join(
+                    r["title"]
+                    + " ["
+                    + r["section"]
+                    + "]\n"
+                    + textwrap.fill(r["description"], width=100)
+                    for r in rows
+                )
+                console.document(text, args.pager)
             return 0
-        if args.command=='modes':
+        if args.command == "modes":
             from stc_migration.interfaces.interface_catalog import catalog
-            rows=[{'mode':a.command,'page':a.page,'effects':a.effect,'description':a.description} for a in catalog(parser)]
-            console.emit(rows) if json_mode else console.table(['MODE','PAGE','EFFECTS'],[(r['mode'],r['page'],r['effects']) for r in rows])
+
+            rows = [
+                {
+                    "mode": a.command,
+                    "page": a.page,
+                    "effects": a.effect,
+                    "description": a.description,
+                }
+                for a in catalog(parser)
+            ]
+            console.emit(rows) if json_mode else console.table(
+                ["MODE", "PAGE", "EFFECTS"], [(r["mode"], r["page"], r["effects"]) for r in rows]
+            )
             return 0
-        if args.command=='doctor':return doctor(root,console,pipeline,args.live)
-        if args.command=='assess':
+        if args.command == "doctor":
+            return doctor(root, console, pipeline, args.live)
+        if args.command == "assess":
             from stc_migration.interfaces.workbook_assessment import assess_workbook
+
             assessment_view(assess_workbook(pipeline.path(args.source), args.dashboard), console)
             return 0
-        if args.command in ('plan-zoned', 'run-zoned'):
+        if args.command in ("plan-zoned", "run-zoned"):
             from stc_migration.interfaces.zoned_workflow import STAGE_SECONDS, plan_zoned, run_zoned
-            if args.command == 'plan-zoned':
+
+            if args.command == "plan-zoned":
                 result = plan_zoned(pipeline, args.source, args.dashboard, args.name)
             else:
                 result = run_zoned(pipeline, args.run)
-                if result['status'] == 'succeeded':
-                    console.migration_progress(STAGE_SECONDS, result['steps'], 'inventory', 'Refresh inventory')
-                    console.say('Refreshing the Strategy inventory after acceptance.', progress=True)
+                if result["status"] == "succeeded":
+                    console.migration_progress(
+                        STAGE_SECONDS, result["steps"], "inventory", "Refresh inventory"
+                    )
+                    console.say(
+                        "Refreshing the Strategy inventory after acceptance.", progress=True
+                    )
                     code = pipeline.execute(
-                        worker_command('refresh_platform_inventory'),
-                        root/'outputs/zoned_runs'/args.run/'logs/inventory.log',
-                        lambda message: console.say(message, progress=True))
+                        worker_command("refresh_platform_inventory"),
+                        root / "outputs/zoned_runs" / args.run / "logs/inventory.log",
+                        lambda message: console.say(message, progress=True),
+                    )
                     if code:
-                        result['inventory_warning'] = 'Live inventory refresh failed. See logs/inventory.log for this run.'
+                        result["inventory_warning"] = (
+                            "Live inventory refresh failed. See logs/inventory.log for this run."
+                        )
                     else:
-                        console.migration_progress(STAGE_SECONDS, {**result['steps'], 'inventory': 'succeeded'})
+                        console.migration_progress(
+                            STAGE_SECONDS, {**result["steps"], "inventory": "succeeded"}
+                        )
                 engine = Control(root)
                 engine.sync()
                 engine.close()
@@ -363,129 +795,338 @@ def main(argv=None,root=None):
                 console.emit(result)
             else:
                 console.say(f"{result['dashboard']} · {result['status']}")
-                for item in result['steps']:
-                    console.say(item['description'] if isinstance(item, dict) else item)
-                if result.get('reason'):
-                    console.say(result['reason'])
-            return 0 if result['status'] in ('planned', 'succeeded') else 2
-        if args.command=='run-workbook':
+                for item in result["steps"]:
+                    console.say(item["description"] if isinstance(item, dict) else item)
+                if result.get("reason"):
+                    console.say(result["reason"])
+            return 0 if result["status"] in ("planned", "succeeded") else 2
+        if args.command == "run-workbook":
             from stc_migration.interfaces.workbook_run import run_workbook
-            report = run_workbook(pipeline, args.source, args.name,
-                                  read(pipeline.path(args.profiles)) if args.profiles else None,
-                                  args.semantic_evidence)
+
+            report = run_workbook(
+                pipeline,
+                args.source,
+                args.name,
+                read(pipeline.path(args.profiles)) if args.profiles else None,
+                args.semantic_evidence,
+            )
             engine = Control(root)
             engine.sync()
             if json_mode:
                 console.emit(report)
             else:
-                console.table(['DASHBOARD', 'STATE', 'REASON'], [
-                    (item['dashboard'], STATES.get(item['status'], item['status']), item['reason'])
-                    for item in report['dashboards']])
-                for item in report['dashboards']:
-                    console.say(item['dashboard'] + ' — ' + item['reason'])
-            return 0 if report['status'] == 'succeeded' else 2
-        if args.command=='plan':
-            state=pipeline.plan(args.source,args.name,args.dashboard,args.worksheet,args.route,args.validation,args.tableau_export,args.target_name,args.preserve_colors,not args.no_publish)
-            engine=Control(root);engine.sync()
-            run_view(state,console);return 0
-        if args.command=='configure':run_view(pipeline.configure(args.run,args.validation,args.tableau_export),console);return 0
-        if args.command=='debug':
-            from stc_migration.bootstrap import Debugger
-            debugger=Debugger(pipeline)
-            allowed={
-                'status':set(),'checkpoint':set(),'step':set(),'continue':set(),'pause':set(),
-                'breakpoints':{'breakpoints'},'replay':{'stage','snapshot','object_id','artifact'},
-                'rerun':{'stage','allow_writes'},'fork':{'name','dashboard','worksheet','object_id'}}
-            for option in ('stage','snapshot','object_id','artifact','breakpoints','name','dashboard','worksheet','allow_writes'):
-                if getattr(args,option) not in (None,False) and option not in allowed[args.action]:
-                    raise PipelineError('--'+option.replace('_','-')+' does not apply to debug '+args.action+'. No operation was started.')
-            if args.snapshot is not None and args.snapshot<1:raise PipelineError('Snapshot IDs start at 1.')
-            if args.action=='status':data=debugger.status(args.run)
-            elif args.action=='checkpoint':data=debugger.checkpoint(args.run)
-            elif args.action=='breakpoints':
-                if args.breakpoints is None:raise PipelineError('Supply --breakpoints STAGE,STAGE (or an empty string to clear).')
-                data=debugger.breakpoints(args.run,[] if args.breakpoints=='none' else [s.strip() for s in args.breakpoints.split(',') if s.strip()])
-            elif args.action=='pause':data=debugger.pause(args.run)
-            elif args.action=='replay':data=debugger.replay(args.run,args.stage,args.snapshot,args.object_id,args.artifact)
-            elif args.action=='fork':
-                data=debugger.fork(args.run,args.name,args.dashboard,args.worksheet,args.object_id)
-                engine=Control(root);engine.sync()
-            else:data=debugger.execute(args.run,args.action,args.stage,args.allow_writes)
-            if json_mode:console.emit(data)
-            elif args.action=='fork':run_view(data,console)
-            elif args.action=='replay':console.document(data,args.pager)
-            else:
-                console.say('Debugger — '+args.run+' | '+STATES.get(data['status'],data['status']),'title')
-                console.say('Next stage: '+str(data['next_stage'] or 'None')+' | Breakpoints: '+(', '.join(data['breakpoints']) or 'None'),'info')
-                console.table(['STAGE','STATE','DESCRIPTION'],[(s['key'],STATES.get(s['status'],s['status']),s['description']) for s in data['stages']])
-                console.table(['SNAPSHOT','STAGE','BOUNDARY','ARTIFACTS'],[(s['id'],s['stage'],s['phase'],s['artifact_count']) for s in data['snapshots']])
-                console.say('Step executes one stage. Replay reads saved evidence only. Rerun preserves target journals and invalidates downstream checks.','muted')
+                console.table(
+                    ["DASHBOARD", "STATE", "REASON"],
+                    [
+                        (
+                            item["dashboard"],
+                            STATES.get(item["status"], item["status"]),
+                            item["reason"],
+                        )
+                        for item in report["dashboards"]
+                    ],
+                )
+                for item in report["dashboards"]:
+                    console.say(item["dashboard"] + " — " + item["reason"])
+            return 0 if report["status"] == "succeeded" else 2
+        if args.command == "plan":
+            state = pipeline.plan(
+                args.source,
+                args.name,
+                args.dashboard,
+                args.worksheet,
+                args.route,
+                args.validation,
+                args.tableau_export,
+                args.target_name,
+                args.preserve_colors,
+                not args.no_publish,
+            )
+            engine = Control(root)
+            engine.sync()
+            run_view(state, console)
             return 0
-        if args.command in ('run','resume','validate'):
+        if args.command == "configure":
+            run_view(pipeline.configure(args.run, args.validation, args.tableau_export), console)
+            return 0
+        if args.command == "debug":
             from stc_migration.bootstrap import Debugger
-            result=pipeline.run(args.run,args.command=='validate',getattr(args,'until',None),
-                                observer=Debugger(pipeline).capture)
-            run_view(result,console)
-            engine=Control(root);engine.sync();return 0
-        if args.command=='runs':
-            rows=pipeline.summaries()
-            console.emit(rows) if json_mode else console.table(['RUN','STATE','ROUTE','TARGET'],[(r['name'],STATES.get(r['status'],r['status']),r.get('route'),'Retired' if r.get('target_lifecycle')=='retired' else 'Retained evidence') for r in rows]);return 0
-        if args.command=='status' and args.run:run_view(pipeline.state(args.run),console);return 0
-        engine=Control(root)
-        if args.command in ('sync','status'):
-            data=engine.sync() if args.command=='sync' else engine.summary()
-            if json_mode:console.emit(data)
+
+            debugger = Debugger(pipeline)
+            allowed = {
+                "status": set(),
+                "checkpoint": set(),
+                "step": set(),
+                "continue": set(),
+                "pause": set(),
+                "breakpoints": {"breakpoints"},
+                "replay": {"stage", "snapshot", "object_id", "artifact"},
+                "rerun": {"stage", "allow_writes"},
+                "fork": {"name", "dashboard", "worksheet", "object_id"},
+            }
+            for option in (
+                "stage",
+                "snapshot",
+                "object_id",
+                "artifact",
+                "breakpoints",
+                "name",
+                "dashboard",
+                "worksheet",
+                "allow_writes",
+            ):
+                if (
+                    getattr(args, option) not in (None, False)
+                    and option not in allowed[args.action]
+                ):
+                    raise PipelineError(
+                        "--"
+                        + option.replace("_", "-")
+                        + " does not apply to debug "
+                        + args.action
+                        + ". No operation was started."
+                    )
+            if args.snapshot is not None and args.snapshot < 1:
+                raise PipelineError("Snapshot IDs start at 1.")
+            if args.action == "status":
+                data = debugger.status(args.run)
+            elif args.action == "checkpoint":
+                data = debugger.checkpoint(args.run)
+            elif args.action == "breakpoints":
+                if args.breakpoints is None:
+                    raise PipelineError(
+                        "Supply --breakpoints STAGE,STAGE (or an empty string to clear)."
+                    )
+                data = debugger.breakpoints(
+                    args.run,
+                    []
+                    if args.breakpoints == "none"
+                    else [s.strip() for s in args.breakpoints.split(",") if s.strip()],
+                )
+            elif args.action == "pause":
+                data = debugger.pause(args.run)
+            elif args.action == "replay":
+                data = debugger.replay(
+                    args.run, args.stage, args.snapshot, args.object_id, args.artifact
+                )
+            elif args.action == "fork":
+                data = debugger.fork(
+                    args.run, args.name, args.dashboard, args.worksheet, args.object_id
+                )
+                engine = Control(root)
+                engine.sync()
             else:
-                console.say('Migration inventory — retained evidence','title')
-                console.say('This view does not make a fresh vendor probe. Refresh local files with ./migrate sync.','muted')
-                console.table(['OBJECT TYPE','COUNT'],list(data['objects_by_kind'].items()))
-                console.table(['DASHBOARD STATE','COUNT'],[(STATES.get(k,k),v) for k,v in data['dashboards_by_state'].items()])
-                console.say('Review items: '+str(sum(data['reviews_by_status'].values())),'warning')
-                console.say('Next: ./migrate list --kind dashboard | ./migrate reviews | ./migrate runs','info')
-        elif args.command in ('list','inventory'):
-            if args.limit<0:raise PipelineError('--limit must be zero or greater.')
-            rows=engine.objects(args.kind,args.state)
-            if args.search:rows=[r for r in rows if args.search.casefold() in (r['name']+' '+r['id']).casefold()]
-            if json_mode:console.emit(rows)
+                data = debugger.execute(args.run, args.action, args.stage, args.allow_writes)
+            if json_mode:
+                console.emit(data)
+            elif args.action == "fork":
+                run_view(data, console)
+            elif args.action == "replay":
+                console.document(data, args.pager)
             else:
-                shown=rows[:args.limit] if args.limit else rows
-                console.table(['NAME','KIND','STATE','ID'],[(r['name'],r['kind'],STATES.get(r['state'],r['state']),r['id']) for r in shown])
-                console.say(f'{len(shown)} of {len(rows)} items. Use --limit 0 for all; --json for exact IDs.','muted')
-                console.say('Details: ./migrate show OBJECT_ID | Artifacts: ./migrate artifacts OBJECT_ID','info')
-        elif args.command=='show':
-            data=next((o for o in engine.objects() if o['id']==args.id),None)
-            if data is None:raise PipelineError('Unknown object ID. Refresh with ./migrate sync and copy an ID from ./migrate list --json.')
+                console.say(
+                    "Debugger — " + args.run + " | " + STATES.get(data["status"], data["status"]),
+                    "title",
+                )
+                console.say(
+                    "Next stage: "
+                    + str(data["next_stage"] or "None")
+                    + " | Breakpoints: "
+                    + (", ".join(data["breakpoints"]) or "None"),
+                    "info",
+                )
+                console.table(
+                    ["STAGE", "STATE", "DESCRIPTION"],
+                    [
+                        (s["key"], STATES.get(s["status"], s["status"]), s["description"])
+                        for s in data["stages"]
+                    ],
+                )
+                console.table(
+                    ["SNAPSHOT", "STAGE", "BOUNDARY", "ARTIFACTS"],
+                    [
+                        (s["id"], s["stage"], s["phase"], s["artifact_count"])
+                        for s in data["snapshots"]
+                    ],
+                )
+                console.say(
+                    "Step executes one stage. Replay reads saved evidence only. Rerun preserves target journals and invalidates downstream checks.",
+                    "muted",
+                )
+            return 0
+        if args.command in ("run", "resume", "validate"):
+            from stc_migration.bootstrap import Debugger
+
+            result = pipeline.run(
+                args.run,
+                args.command == "validate",
+                getattr(args, "until", None),
+                observer=Debugger(pipeline).capture,
+            )
+            run_view(result, console)
+            engine = Control(root)
+            engine.sync()
+            return 0
+        if args.command == "runs":
+            rows = pipeline.summaries()
+            console.emit(rows) if json_mode else console.table(
+                ["RUN", "STATE", "ROUTE", "TARGET"],
+                [
+                    (
+                        r["name"],
+                        STATES.get(r["status"], r["status"]),
+                        r.get("route"),
+                        "Retired"
+                        if r.get("target_lifecycle") == "retired"
+                        else "Retained evidence",
+                    )
+                    for r in rows
+                ],
+            )
+            return 0
+        if args.command == "status" and args.run:
+            run_view(pipeline.state(args.run), console)
+            return 0
+        engine = Control(root)
+        if args.command in ("sync", "status"):
+            data = engine.sync() if args.command == "sync" else engine.summary()
+            if json_mode:
+                console.emit(data)
+            else:
+                console.say("Migration inventory — retained evidence", "title")
+                console.say(
+                    "This view does not make a fresh vendor probe. Refresh local files with ./migrate sync.",
+                    "muted",
+                )
+                console.table(["OBJECT TYPE", "COUNT"], list(data["objects_by_kind"].items()))
+                console.table(
+                    ["DASHBOARD STATE", "COUNT"],
+                    [(STATES.get(k, k), v) for k, v in data["dashboards_by_state"].items()],
+                )
+                console.say(
+                    "Review items: " + str(sum(data["reviews_by_status"].values())), "warning"
+                )
+                console.say(
+                    "Next: ./migrate list --kind dashboard | ./migrate reviews | ./migrate runs",
+                    "info",
+                )
+        elif args.command in ("list", "inventory"):
+            if args.limit < 0:
+                raise PipelineError("--limit must be zero or greater.")
+            rows = engine.objects(args.kind, args.state)
+            if args.search:
+                rows = [
+                    r
+                    for r in rows
+                    if args.search.casefold() in (r["name"] + " " + r["id"]).casefold()
+                ]
+            if json_mode:
+                console.emit(rows)
+            else:
+                shown = rows[: args.limit] if args.limit else rows
+                console.table(
+                    ["NAME", "KIND", "STATE", "ID"],
+                    [
+                        (r["name"], r["kind"], STATES.get(r["state"], r["state"]), r["id"])
+                        for r in shown
+                    ],
+                )
+                console.say(
+                    f"{len(shown)} of {len(rows)} items. Use --limit 0 for all; --json for exact IDs.",
+                    "muted",
+                )
+                console.say(
+                    "Details: ./migrate show OBJECT_ID | Artifacts: ./migrate artifacts OBJECT_ID",
+                    "info",
+                )
+        elif args.command == "show":
+            data = next((o for o in engine.objects() if o["id"] == args.id), None)
+            if data is None:
+                raise PipelineError(
+                    "Unknown object ID. Refresh with ./migrate sync and copy an ID from ./migrate list --json."
+                )
             console.emit(data) if json_mode else console.document(data)
-        elif args.command=='reviews':
-            rows=engine.reviews()
-            if json_mode:console.emit(rows)
+        elif args.command == "reviews":
+            rows = engine.reviews()
+            if json_mode:
+                console.emit(rows)
             else:
-                console.table(['CODE','STATE','WHY REVIEW IS NEEDED','ID'],[(r['code'],STATES.get(r['status'],r['status']),r['detail'],r['review_id']) for r in rows])
-                console.say('Generate a decision form: ./migrate review-template REVIEW_ID --output outputs/decision.json','info')
-                console.say('Only deferral and separately named metric definitions are supported decisions; a review does not waive parity.','muted')
-        elif args.command in ('artifacts','inspect'):inspect(args,root,pipeline,engine,console)
-        elif args.command=='review-template':
-            data=engine.template(args.id);path=pipeline.path(args.output);path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(data,indent=2)+'\n')
-            console.emit(data) if json_mode else console.say('Decision template saved: '+str(path),'good')
-        elif args.command=='review-apply':
-            data=engine.apply(read(pipeline.path(args.file)));console.emit(data) if json_mode else console.say('Human decision recorded. No target was changed.','good')
-        elif args.command=='review-overlay':
-            data=engine.overlay();path=pipeline.path(args.output);path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(data,indent=2)+'\n')
-            console.emit(data) if json_mode else console.say('Approved naming overlay saved: '+str(path),'good')
-        elif args.command=='parity':
-            sys.path.insert(0,str(root/'outputs/visual_deps'))
+                console.table(
+                    ["CODE", "STATE", "WHY REVIEW IS NEEDED", "ID"],
+                    [
+                        (
+                            r["code"],
+                            STATES.get(r["status"], r["status"]),
+                            r["detail"],
+                            r["review_id"],
+                        )
+                        for r in rows
+                    ],
+                )
+                console.say(
+                    "Generate a decision form: ./migrate review-template REVIEW_ID --output outputs/decision.json",
+                    "info",
+                )
+                console.say(
+                    "Only deferral and separately named metric definitions are supported decisions; a review does not waive parity.",
+                    "muted",
+                )
+        elif args.command in ("artifacts", "inspect"):
+            inspect(args, root, pipeline, engine, console)
+        elif args.command == "review-template":
+            data = engine.template(args.id)
+            path = pipeline.path(args.output)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data, indent=2) + "\n")
+            console.emit(data) if json_mode else console.say(
+                "Decision template saved: " + str(path), "good"
+            )
+        elif args.command == "review-apply":
+            data = engine.apply(read(pipeline.path(args.file)))
+            console.emit(data) if json_mode else console.say(
+                "Human decision recorded. No target was changed.", "good"
+            )
+        elif args.command == "review-overlay":
+            data = engine.overlay()
+            path = pipeline.path(args.output)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data, indent=2) + "\n")
+            console.emit(data) if json_mode else console.say(
+                "Approved naming overlay saved: " + str(path), "good"
+            )
+        elif args.command == "parity":
+            sys.path.insert(0, str(root / "outputs/visual_deps"))
             from stc_migration.adapters.evidence.visual_parity import compare_images
-            data=compare_images(args.source,args.target,args.source_sha256,args.plan_sha256,args.output,args.max_changed_fraction,args.pixel_tolerance)
+
+            data = compare_images(
+                args.source,
+                args.target,
+                args.source_sha256,
+                args.plan_sha256,
+                args.output,
+                args.max_changed_fraction,
+                args.pixel_tolerance,
+            )
             console.emit(data) if json_mode else console.document(data)
-            return 0 if data['passed'] else 2
+            return 0 if data["passed"] else 2
         return 0
     except Exception as error:
-        message=console.redact(str(error))
-        if json_mode:console.emit({'error':type(error).__name__,'message':message,'next':'Use ./migrate --help, or inspect the run logs.'})
-        else:console.say('Stopped: '+message,'bad')
+        message = console.redact(str(error))
+        if json_mode:
+            console.emit(
+                {
+                    "error": type(error).__name__,
+                    "message": message,
+                    "next": "Use ./migrate --help, or inspect the run logs.",
+                }
+            )
+        else:
+            console.say("Stopped: " + message, "bad")
         return 2
     finally:
-        if engine:engine.close()
+        if engine:
+            engine.close()
 
 
-if __name__=='__main__':raise SystemExit(main())
+if __name__ == "__main__":
+    raise SystemExit(main())

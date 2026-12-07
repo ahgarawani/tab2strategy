@@ -1,4 +1,5 @@
 """Locate package resources and the workspace selected for a worker process."""
+
 import os
 from pathlib import Path
 

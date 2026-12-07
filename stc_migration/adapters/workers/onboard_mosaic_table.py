@@ -111,9 +111,7 @@ def onboard_mosaic_table(*, source, selected_table, label, selected_output):
     settings = load_settings()
     conn = connection(settings)
     try:
-        folders = require(
-            conn.get(endpoint="/api/folders/myPersonalObjects"), {200}
-        ).json()
+        folders = require(conn.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         folder = next(item["id"] for item in folders if item["name"] == "My Objects")
         for table in selected_table:
             plan = make_plan(

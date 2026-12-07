@@ -51,16 +51,12 @@ def reconcile_mosaic(
     frame.to_csv(out / "strategy_raw.csv", index=False)
 
     sql_path = root / config["reference_sql_file"]
-    query = (
-        sql_path.read_text().split(";")[config["reference_sql_statement_index"]].strip()
-    )
+    query = sql_path.read_text().split(";")[config["reference_sql_statement_index"]].strip()
 
     references = query_warehouse(query)
 
     if config.get("null_key_label"):
-        frame, references = normalize_null_key(
-            frame, references, key, config["null_key_label"]
-        )
+        frame, references = normalize_null_key(frame, references, key, config["null_key_label"])
 
     frame.to_csv(out / "strategy.csv", index=False)
 
@@ -113,9 +109,7 @@ def reconcile_mosaic(
                 and report["tableau"].get(column, {"passed": True})["passed"]
             )
             metric["status"] = (
-                "executed_and_reconciled"
-                if metric_passed
-                else "executed_reconciliation_failed"
+                "executed_and_reconciled" if metric_passed else "executed_reconciliation_failed"
             )
 
     temporary = deployment / "deployment.json.tmp"

@@ -14,18 +14,13 @@ def author_zoned_dashboard(
     add_headers,
     wire_actions,
     format_numbers,
-    color_marks
+    color_marks,
 ):
     from playwright.sync_api import sync_playwright
 
     out = dashboard
-    plan, state = (
-        read(out / name) for name in ("dashboard_plan.json", "dashboard.json")
-    )
-    if (
-        plan["revision"] != "zoned-mosaic-v1"
-        or plan["plan_sha256"] != state["plan_sha256"]
-    ):
+    plan, state = (read(out / name) for name in ("dashboard_plan.json", "dashboard.json"))
+    if plan["revision"] != "zoned-mosaic-v1" or plan["plan_sha256"] != state["plan_sha256"]:
         raise ValueError("A matching native zoned dashboard deployment is required")
     settings = load_settings()
     url = (
@@ -41,9 +36,7 @@ def author_zoned_dashboard(
             page = browser.new_page(viewport={"width": 1920, "height": 1150})
             page.set_default_timeout(50000)
             page.goto(url, wait_until="domcontentloaded")
-            page.locator("#username:visible,.icon-info_edit:visible").first.wait_for(
-                timeout=120000
-            )
+            page.locator("#username:visible,.icon-info_edit:visible").first.wait_for(timeout=120000)
             if page.locator("#username:visible").count():
                 page.locator("#username").fill(settings["STRATEGY_USERNAME"])
                 page.locator("#password").fill(settings["STRATEGY_PASSWORD"])
@@ -57,15 +50,11 @@ def author_zoned_dashboard(
                 interaction = editor.verify_click_action(numbers)
                 write(out / "browser-actions.json", interaction)
                 layout = editor.measure_layout()
-                layout.update(
-                    source_sha256=plan["source_sha256"], plan_sha256=plan["plan_sha256"]
-                )
+                layout.update(source_sha256=plan["source_sha256"], plan_sha256=plan["plan_sha256"])
                 write(out / "layout-check.json", layout)
                 page.screenshot(path=str(out / "dashboard.png"), full_page=True)
                 accepted = (
-                    numbers["passed"]
-                    and numbers["action_checks_passed"]
-                    and layout["passed"]
+                    numbers["passed"] and numbers["action_checks_passed"] and layout["passed"]
                 )
                 write(
                     out / "native-acceptance.json",
@@ -87,9 +76,7 @@ def author_zoned_dashboard(
                 return 0 if accepted else 2
             if verify_only:
                 layout = ZonedEditor(page, plan, out).measure_layout()
-                layout.update(
-                    source_sha256=plan["source_sha256"], plan_sha256=plan["plan_sha256"]
-                )
+                layout.update(source_sha256=plan["source_sha256"], plan_sha256=plan["plan_sha256"])
                 page.screenshot(path=str(out / "dashboard.png"), full_page=True)
                 write(out / "layout-check.json", layout)
                 return 0 if layout["passed"] else 2
@@ -113,14 +100,10 @@ def author_zoned_dashboard(
                 if extension:
                     recipe = read(out / "visual-recipe.json")
                     if recipe["plan_sha256"] != plan["plan_sha256"]:
-                        raise ValueError(
-                            "Retained visual recipe belongs to a different plan"
-                        )
+                        raise ValueError("Retained visual recipe belongs to a different plan")
                     step, method = extension
                     if step in recipe.get("extensions", {}):
-                        raise ValueError(
-                            "This step was already applied to the saved dashboard"
-                        )
+                        raise ValueError("This step was already applied to the saved dashboard")
                     method()
                     editor.save()
                     recipe.setdefault("extensions", {})[step] = editor.operations
@@ -141,9 +124,7 @@ def author_zoned_dashboard(
             )
             page.goto(url, wait_until="domcontentloaded")
             layout = ZonedEditor(page, plan, out).measure_layout()
-            layout.update(
-                source_sha256=plan["source_sha256"], plan_sha256=plan["plan_sha256"]
-            )
+            layout.update(source_sha256=plan["source_sha256"], plan_sha256=plan["plan_sha256"])
             page.screenshot(path=str(out / "dashboard.png"), full_page=True)
             write(out / "layout-check.json", layout)
             return 0 if layout["passed"] else 2

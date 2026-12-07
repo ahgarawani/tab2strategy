@@ -23,9 +23,7 @@ def extend_mosaic(*, existing, previous_extension, source, replace, output, comm
         if commit:
             settings = load_settings()
             if plan["datasource_id"] != settings["STRATEGY_WAREHOUSE_DATASOURCE_ID"]:
-                raise ValueError(
-                    "Configured datasource differs from the approved model binding"
-                )
+                raise ValueError("Configured datasource differs from the approved model binding")
             with locked(ROOT / "outputs/model_locks" / plan["model_id"]):
                 conn = connection(settings)
                 try:
@@ -46,9 +44,7 @@ def extend_mosaic(*, existing, previous_extension, source, replace, output, comm
                 json.dumps(
                     {
                         "model_id": worker.state["model_id"],
-                        "metric_ids": {
-                            m["name"]: m["id"] for m in worker.state["metrics"]
-                        },
+                        "metric_ids": {m["name"]: m["id"] for m in worker.state["metrics"]},
                         "published": worker.state["published"],
                     },
                     indent=2,

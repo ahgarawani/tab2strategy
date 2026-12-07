@@ -10,9 +10,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--path", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument(
-        "--serve-mode", choices=["connect_live", "in_memory"], default="connect_live"
-    )
+    p.add_argument("--serve-mode", choices=["connect_live", "in_memory"], default="connect_live")
     p.add_argument("--pipeline-cache", type=Path)
     p.add_argument("--commit", action="store_true")
     p.add_argument("--publish", action="store_true")

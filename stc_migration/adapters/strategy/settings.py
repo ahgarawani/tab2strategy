@@ -1,4 +1,5 @@
 """Load Strategy worker settings with process environment values taking precedence."""
+
 from stc_migration.workspace import DEFAULT_WORKSPACE
 import os
 from pathlib import Path
@@ -14,12 +15,12 @@ def load_settings(root):
 
 def credentials(root):
     values = dict(os.environ)
-    env = Path(root) / '.env'
+    env = Path(root) / ".env"
     if env.exists():
         for line in env.read_text().splitlines():
-            if line and not line.startswith('#') and '=' in line:
-                k, v = line.split('=', 1)
-                values.setdefault(k, v.strip().strip('"\''))
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                values.setdefault(k, v.strip().strip("\"'"))
     return values
 
 

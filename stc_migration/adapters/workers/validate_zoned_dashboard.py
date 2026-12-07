@@ -28,18 +28,9 @@ def key_for_month(value):
 def chart_values(payload, chart):
     grid, data = payload["definition"]["grid"], payload["data"]
     axes = [unit for axis in ("rows", "columns") for unit in grid[axis]]
-    measures = [
-        m
-        for unit in axes
-        if unit["type"] == "templateMetrics"
-        for m in unit["elements"]
-    ]
-    if [(m["id"], m["name"]) for m in measures] != [
-        (chart["metric_id"], chart["metric_name"])
-    ]:
-        raise ValueError(
-            "Saved chart metric binding differs from the verified Mosaic definition"
-        )
+    measures = [m for unit in axes if unit["type"] == "templateMetrics" for m in unit["elements"]]
+    if [(m["id"], m["name"]) for m in measures] != [(chart["metric_id"], chart["metric_name"])]:
+        raise ValueError("Saved chart metric binding differs from the verified Mosaic definition")
     key_objects = [unit for unit in axes if unit["type"] == "attribute"]
     if chart["grain"] == "total":
         raw = data["metricValues"]["raw"]
@@ -51,17 +42,10 @@ def chart_values(payload, chart):
     attr = key_objects[0]
     if chart["grain"] == "member" and attr["id"] != chart["attribute"]["id"]:
         raise ValueError("Saved category binding differs from its Mosaic ID")
-    if (
-        chart["grain"] == "month"
-        and attr["name"] != chart["attribute"]["name"] + " (Month)"
-    ):
+    if chart["grain"] == "month" and attr["name"] != chart["attribute"]["name"] + " (Month)":
         raise ValueError("Expected the derived calendar Month axis")
     frame = canonical_frame(payload, attr, measures, "group")
-    groups = (
-        frame["group"].map(key_for_month)
-        if chart["grain"] == "month"
-        else frame["group"]
-    )
+    groups = frame["group"].map(key_for_month) if chart["grain"] == "month" else frame["group"]
     if groups.duplicated().any():
         raise ValueError("Repeated output groups")
     return dict(zip(groups, frame[chart["metric_name"]], strict=True))
@@ -79,11 +63,7 @@ def source_values(db, table, metric, chart, selection=None):
         statement = sql.SQL("SELECT {} FROM {}{}").format(expr, table, where)
         return {None: db.execute(statement, params).fetchone()[0]}
     key = sql.Identifier(chart["attribute"]["column"])
-    group = (
-        sql.SQL("DATE_TRUNC('month', {})").format(key)
-        if chart["grain"] == "month"
-        else key
-    )
+    group = sql.SQL("DATE_TRUNC('month', {})").format(key) if chart["grain"] == "month" else key
     rows = db.execute(
         sql.SQL("SELECT {}, {} FROM {}{} GROUP BY 1").format(group, expr, table, where),
         params,
@@ -96,9 +76,7 @@ def source_values(db, table, metric, chart, selection=None):
 
 def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
     root = dashboard
-    plan, state = (
-        read(root / name) for name in ("dashboard_plan.json", "dashboard.json")
-    )
+    plan, state = (read(root / name) for name in ("dashboard_plan.json", "dashboard.json"))
     recipe = read(root / "visual-recipe.json")
     model = read(selected_model / "plan.json")
     if (
@@ -106,9 +84,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
         or plan["model_id"] != model["model_id"]
         or plan["source_sha256"] != model["source_sha256"]
     ):
-        raise ValueError(
-            "Dashboard authoring, Mosaic plan and source fingerprints must agree"
-        )
+        raise ValueError("Dashboard authoring, Mosaic plan and source fingerprints must agree")
     refs = {m["source_id"]: m for m in model["metrics"]}
     s = load_settings()
     conn = connection(s)
@@ -120,9 +96,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
         ).json()
         write(root / "chart_definition.json", definition)
         if [dataset["id"] for dataset in definition["datasets"]] != [plan["model_id"]]:
-            raise ValueError(
-                "Saved dashboard must reference the verified Mosaic dataset directly"
-            )
+            raise ValueError("Saved dashboard must reference the verified Mosaic dataset directly")
         charts = {
             v["name"]: (ch["key"], v)
             for ch in definition["chapters"]
@@ -133,9 +107,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
         if set(charts) != {c["title"] for c in plan["charts"]}:
             raise ValueError("The saved dashboard must contain each source visual")
         endpoint = f"/api/dossiers/{did}/instances"
-        mid = require(conn.post(endpoint=endpoint, json={}, timeout=180), {201}).json()[
-            "mid"
-        ]
+        mid = require(conn.post(endpoint=endpoint, json={}, timeout=180), {201}).json()["mid"]
         filter_path = f"{endpoint}/{mid}/filters"
         types = {
             "kpi": "kpi",
@@ -158,7 +130,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
 
             def visual_data(title):
                 chapter, visual = charts[title]
-                path = f'/api/v2/dossiers/{did}/instances/{mid}/chapters/{chapter}/visualizations/{visual["key"]}'
+                path = f"/api/v2/dossiers/{did}/instances/{mid}/chapters/{chapter}/visualizations/{visual['key']}"
                 return require(
                     conn.get(endpoint=path, params={"limit": 1000}, timeout=120), {200}
                 ).json()
@@ -214,24 +186,19 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                 print(title, json.dumps(result), flush=True)
 
             if check_actions:
-                by_sheet = {
-                    chart["source_worksheet"]: chart for chart in plan["charts"]
-                }
+                by_sheet = {chart["source_worksheet"]: chart for chart in plan["charts"]}
                 for action in plan["filters"]:
                     controller = by_sheet[action["source_worksheet"]]
                     title = controller["title"]
                     selector = charts[title][1]["selector"]
                     targets = {
-                        charts[by_sheet[name]["title"]][1]["key"]
-                        for name in action["targets"]
+                        charts[by_sheet[name]["title"]][1]["key"] for name in action["targets"]
                     }
                     if (
                         selector["selectorType"] != "visualization_as_filter"
                         or {target["key"] for target in selector["targets"]} != targets
                     ):
-                        raise ValueError(
-                            "Persisted filter targets differ from the Tableau action"
-                        )
+                        raise ValueError("Persisted filter targets differ from the Tableau action")
                     attr = controller["attribute"]
                     axes = default_payloads[title]["definition"]["grid"]
                     category = next(
@@ -278,9 +245,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                                 timeout=120,
                                 json=[
                                     {
-                                        "visualizationKey": selector[
-                                            "visualizationKey"
-                                        ],
+                                        "visualizationKey": selector["visualizationKey"],
                                         "currentSelection": current,
                                     }
                                 ],
@@ -295,9 +260,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                                 if value is not None and name != title
                                 else None
                             )
-                            checks[name] = compare_chart(
-                                chart, visual_data(name), chosen
-                            )
+                            checks[name] = compare_chart(chart, visual_data(name), chosen)
                         case = value if element else "all_members"
                         selections[case] = {
                             "passed": all(check["passed"] for check in checks.values()),

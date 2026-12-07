@@ -44,3 +44,18 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+
+# Personal course materials, meeting scenarios and retired project records
+/local-material/
+/config/focused_course_resources.json
+/config/focused_course_scope.json
+/config/meeting_backlog_references.sql
+/config/meeting_workbooks.json
+/config/rehearsal_status_references.sql
+/config/study_exercises.json
+/service/requirements-docs.txt
+/service/requirements-study.txt
+/tools/training/build_focused_course.py
+/tools/training/build_study_pack.py
+/tools/training/prepare_course_exercises.py
+/tools/training/prepare_focused_course_resources.py

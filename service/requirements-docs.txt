@@ -1,4 +1,0 @@
-# Optional document tooling; install into an isolated --target directory.
-# PDF rendering also uses the existing requirements-ui.txt and Chromium browser.
-markdown2==2.5.4
-python-docx==1.2.0

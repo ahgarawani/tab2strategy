@@ -1,8 +1,6 @@
-# Local SDS POC deployment
+# Secure Data Service setup
 
-The 12 November 2026 trial used the vendor image `dgs-sds:m2610-.-11.6.1000.00564`.
-The agent reconnected after a restart, and Strategy successfully queried PostgreSQL through SDS.
-Use the checks below to determine the state of your installation.
+Use the local SDS agent when Strategy Cloud needs to query the project warehouse. The Compose service uses the pinned vendor image and persisted agent registration.
 
 ## Start and verify
 
@@ -13,33 +11,18 @@ The warehouse Compose stack and its warehouse_private network must already exist
 ```bash
 bash tools/operations/start_sds.sh
 .venv/bin/python tools/operations/verify_sds.py
-docker compose -p stc-sds --profile sds ps dgs-sds
+docker compose -f docker-compose.sds.yml ps dgs-sds
 ```
 
 The start script loads the pinned vendor image when missing and applies the same
-volume ownership preparation as the supplied launcher. The launcher selects the existing `stc-sds` project so Compose reuses the registered agent and its named volumes.
-Stop with `docker compose -p stc-sds --profile sds stop dgs-sds`; do not remove volumes
+volume ownership preparation as the supplied launcher. The SDS Compose file declares the existing `stc-sds` project so Compose reuses the registered agent and its named volumes.
+Stop with `docker compose -f docker-compose.sds.yml stop dgs-sds`; do not remove volumes
 unless intentionally deleting the agent registration and stored logins.
 
 Open http://localhost:8080/ on the PC. HTTPS is also exposed on port 8443 using
 the vendor's default certificate. All published ports bind to 127.0.0.1. SDS has
 outbound access and shares only the warehouse's private Docker network. PostgreSQL
 remains independently deployable and loopback-published for Tableau.
-
-## Real checks completed
-
-- Native SDS listener and Java configuration service started.
-- Local web interface returns HTTP 200.
-- Registered STC Migration POC against the supplied cloud Library.
-- Authentication and command channel connected; cloud lists stc-sds-agent.
-- Restart retained registration and automatically restored the command channel.
-- An ephemeral psql client in SDS's network namespace queried 1,000,000 NYC311
-  rows as poc_strategy_ro; INSERT/UPDATE/DELETE privileges are false.
-- Curl inside SDS reached the cloud status endpoint with certificate verification.
-- Warehouse stayed healthy; agent uses approximately 487 MiB at idle in this test.
-
-Evidence: outputs/sds/local_checks.json and registration.json. The psql test is
-network/permission evidence; it does not execute a query through SDS's own driver.
 
 ## Strategy warehouse binding
 
@@ -80,19 +63,6 @@ STRATEGY_SDS_AGENT_ID and STRATEGY_SDS_AGENT_NAME, plus the existing SDK credent
 Provisioning is serial and name-based; concurrent multi-process provisioning is
 not supported. These are connection checks and do not publish a Mosaic model.
 
-Verified on 2026-11-12: cloud datasource E1E38443D8494395C69E3FB01EE2711A
-(STC_POC_PostgreSQL_SDS) created, read back and reused without duplicates. Real
-Strategy catalog requests found public_data.nyc311 and all seven source columns.
-The preview endpoint with includeRowCount=true returned 1,000,000 total rows,
-matching an independent local read-only SQL count. Preview data was returned;
-its nested array count is recorded without assuming row/column orientation.
-The cloud routing and warehouse query prerequisite is now verified.
-
-Evidence: outputs/sds/connection_test.json, datasource_provision.json,
-connection_test_plan.json and outputs/strategy_discovery/warehouse_binding.json.
-No data-bearing model was published; calculation/filter/dashboard equivalence is
-not established by a table count. No AI or Desktop UI was used for this milestone.
-
 ## Verification and support boundaries
 
 The POC registration and local login setup used HTTP calls observed in the supplied
@@ -116,11 +86,3 @@ production use; vendor binaries were not modified.
 References:
 - https://www2.strategy.com/producthelp/Current/MCE/en-us/Content/secure_data_service.htm
 - https://www2.strategy.com/producthelp/Current/MCE/en-us/Content/mosaic_model_sds.htm
-
-## Subsequent semantic milestone — 2026-11-12
-
-The warehouse binding has now been used by a genuine source-derived live Mosaic
-model. Two metrics execute through SDS and reconcile at agency/borough grains.
-See MOSAIC_MIGRATION.md for exact coverage, commands and undeployed exceptions.
-This supersedes the earlier connection-only milestone without claiming full
-workbook/dashboard equivalence or YAML import verification.

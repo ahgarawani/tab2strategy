@@ -48,11 +48,21 @@ The checkout launcher, installed `stc-migrate` command and `python -m service` e
 | Workbook | Assess each dashboard and create named child runs for eligible profiles | One workbook journal links per-dashboard outcomes, including unresolved inputs and reviews. [Workbook workflow](../service/application/workbook_run.py) |
 | Zoned | Dedicated plan and run under `outputs/zoned_runs/` | Compile supported dashboard zones and template requirements, create the verified dashboard, then invoke the route-specific authoring and validation workers. [Zoned workflow](../service/application/zoned_workflow.py) |
 
-During visual authoring the worker records the adapter revision, input plan hash, target IDs, ordered operations and verification references in a versioned recipe. Reopening the saved object checks what persisted. Query reconciliation checks the values against the references. Acceptance of layout, interaction and security coverage requires its own evidence. AI-assisted qualification takes place outside migration execution. [Recipe writer](../service/adapters/workers/author_visual_dashboard.py) · [Qualification scope](IMPLEMENTATION_STATUS.md)
+During visual authoring the worker records the adapter revision, input plan hash, target IDs, ordered operations and verification references in a versioned recipe. Reopening the saved object checks what persisted. Query reconciliation checks the values against the references. Acceptance of layout, interaction and security coverage requires its own evidence. AI-assisted qualification takes place outside migration execution. [Recipe writer](../service/adapters/workers/author_visual_dashboard.py) · [Qualification scope](OPERATIONS.md#execute-and-reconcile)
 
 ## Persistence and recovery
 
-For a named run, start inspection at `outputs/runs/<name>/`.
+The application and its supporting tools write into `outputs/` under the operator workspace. Directories appear as their workflows run.
+
+| Workspace path | Contents and use |
+| --- | --- |
+| `outputs/runs/<name>/` | One named dashboard migration. Inspect its stage journal, pinned inputs and target evidence using the artifact table below. |
+| `outputs/workbook_runs/<name>/result.json` | Workbook-wide result linking dashboard outcomes and eligible child runs. |
+| `outputs/zoned_runs/<name>/` | Plans, execution state and logs for the zoned-dashboard workflow. |
+| `outputs/control/state.sqlite` | Estate inventory, findings, operator decisions and events. |
+| `outputs/cleanup/retirement_results.json` | Ledger used to detect previously retired target IDs when loading or resuming a run. |
+
+Qualification experiments and local exercises may add their own folders here. Preserve the workspace when transferring responsibility for an active migration. Deleting local records can remove the information needed for recovery while the saved Strategy objects continue to exist.
 
 | Artifact | Question it answers |
 | --- | --- |
@@ -62,7 +72,7 @@ For a named run, start inspection at `outputs/runs/<name>/`.
 | `model/deployment.json`, `dashboard/dashboard.json` | Which target IDs and adapter checkpoints belong to this run? |
 | `dashboard/visual-recipe.json`, `dashboard/validation/reconciliation.json` | How was the visual authored and what did the saved dashboard return? |
 
-Execution reacquires the run lock, reloads state, verifies the original workbook and pinned snapshots, and checks the retirement ledger before starting a worker. Stage transitions use temporary-file replacement for the JSON journal. A nonzero exit records the diagnostic and stops subsequent stages. A keyboard interrupt marks the active stage interrupted. An external save can succeed before a local checkpoint is written, so recovery uses target IDs, worker journals and saved-object evidence to decide where to resume. The debugger can stop at a stage boundary and inspect or replay it. [Run store](../service/adapters/run_store.py) · [Debugger](PIPELINE_DEBUGGER.md)
+Execution reacquires the run lock, reloads state, verifies the original workbook and pinned snapshots, and checks the retirement ledger before starting a worker. Stage transitions use temporary-file replacement for the JSON journal. A nonzero exit records the diagnostic and stops subsequent stages. A keyboard interrupt marks the active stage interrupted. An external save can succeed before a local checkpoint is written, so recovery uses target IDs, worker journals and saved-object evidence to decide where to resume. The debugger can stop at a stage boundary and inspect or replay it. [Run store](../service/adapters/run_store.py) · [Debugger](OPERATIONS.md#diagnose-resume-or-revise)
 
 Estate inventory lives in a separate SQLite database at `outputs/control/state.sqlite`. Its objects and findings support discovery, while decisions and events retain operator actions. For an individual execution, use the named run’s journal and reconciliation evidence. [Inventory adapter](../service/adapters/migration_control.py)
 
@@ -75,6 +85,6 @@ The wheel contains the `service` package, worker entry modules and pinned Ossie 
 | `scripts/` | Existing callers of the 16 historical worker filenames. Each launcher delegates to a package command. |
 | `tools/qualification/` | Engineers generating benchmark estates, exercising vendor behavior, checking source/target evidence and producing qualification reports. |
 | `tools/operations/` | Operators provisioning SDS, inspecting connectivity, exporting dashboards or cleaning up a demo estate. |
-| `tools/training/` | Trainers building demo material, study packs and exercises. |
+| `tools/training/` | Demo maintainers preparing native workbook samples from a local seed. |
 
-To add a visual pattern, start with the source semantics and a representative workbook, define the supported route and review conditions, then qualify the saved target with bindings and reference values. Keep vendor-specific operations in an adapter and preserve the versioned execution recipe. The architecture test checks import direction and guards the runtime boundary around checkout tools. [Architecture tests](../tests/test_architecture.py) · [Operating guide](FRAMEWORK_OPERATING_GUIDE.md)
+To add a visual pattern, start with the source semantics and a representative workbook, define the supported route and review conditions, then qualify the saved target with bindings and reference values. Keep vendor-specific operations in an adapter and preserve the versioned execution recipe. The architecture test checks import direction and guards the runtime boundary around checkout tools. [Architecture tests](../tests/test_architecture.py) · [Operating guide](OPERATIONS.md)

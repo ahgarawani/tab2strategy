@@ -1,7 +1,7 @@
 import copy,json,tempfile,unittest,importlib.util
 from pathlib import Path
 from unittest.mock import patch
-from service.adapters.strategy_query import canonical_frame,query_model,normalize_null_key
+from stc_migration.adapters.strategy.query import canonical_frame,query_model,normalize_null_key
 
 FIXTURE=Path(__file__).parent/'fixtures/strategy_mosaic_agency_response.json'
 
@@ -35,7 +35,7 @@ class QueryTests(unittest.TestCase):
             def post(self,**kwargs):return Response(202,{'instanceId':'D'*32})
             def get(self,**kwargs):return Response(200,response)
         state={'committed':True,'model_id':'E'*32,'attributes':[self.attr],'metrics':self.metrics}
-        with tempfile.TemporaryDirectory() as d,patch('service.adapters.strategy_query.time.sleep'):
+        with tempfile.TemporaryDirectory() as d,patch('stc_migration.adapters.strategy.query.time.sleep'):
             frame=query_model(Conn(),state,'agency',d)
             self.assertEqual(len(frame),17)
 

@@ -1,5 +1,5 @@
 import unittest
-from service.adapters.strategy_sdk import library_base,probe
+from stc_migration.adapters.strategy.sdk import library_base,probe
 
 
 class SDKTests(unittest.TestCase):

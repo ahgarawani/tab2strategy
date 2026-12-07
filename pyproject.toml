@@ -6,23 +6,45 @@ build-backend = "setuptools.build_meta"
 name = "stc-tableau-strategy-migration"
 version = "0.1.0"
 description = "Plan, execute and reconcile Tableau workbook migrations to Strategy"
+readme = "README.md"
 requires-python = ">=3.10"
-dynamic = ["dependencies", "optional-dependencies"]
+dependencies = [
+    "psycopg[binary]>=3.2,<4",
+    "PyYAML>=6,<7",
+    "requests>=2.32,<3",
+    "tableauserverclient>=0.33,<1",
+    "jsonschema>=4.23,<5",
+]
+
+[project.optional-dependencies]
+# Strategy SDK, needed by every stage that talks to Strategy.
+strategy = ["mstrio-py==11.6.10.101"]
+# Browser automation for chart authoring. Also run: python -m playwright install chromium
+ui = ["playwright==1.65.1"]
+# Screenshot comparison for `./migrate parity`.
+visual = ["Pillow==12.0.0"]
+# Tools for working on the code: test runner, formatter and linter.
+dev = ["pytest>=8,<10", "ruff>=0.6,<1"]
 
 [project.scripts]
-stc-migrate = "service.interfaces.control_cli:main"
+stc-migrate = "stc_migration.interfaces.control_cli:main"
 
 [tool.setuptools.packages.find]
-include = ["service", "service.*"]
+include = ["stc_migration", "stc_migration.*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-service = ["resources/ossie/*"]
+stc_migration = ["resources/ossie/*"]
 
-[tool.setuptools.dynamic]
-dependencies = {file = ["service/requirements.txt"]}
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
 
-[tool.setuptools.dynamic.optional-dependencies]
-strategy = {file = ["service/requirements-strategy.txt"]}
-ui = {file = ["service/requirements-ui.txt"]}
-visual = {file = ["service/requirements-visual.txt"]}
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["tools/qualification", "tools/training", "local-material", "project_init", "outputs", "inputs"]
+
+[tool.ruff.lint]
+# Pyflakes (undefined names, unused imports) and a few pycodestyle errors.
+select = ["F", "E9", "E711", "E712", "E721", "E741"]

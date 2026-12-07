@@ -1,7 +1,7 @@
 import copy
 import unittest
-from service.adapters.mosaic_visual import plan_mosaic_visual, reference_source
-from service.adapters.strategy_dashboard import report_body
+from stc_migration.adapters.strategy.mosaic_visual import plan_mosaic_visual, reference_source
+from stc_migration.adapters.strategy.dashboard import report_body
 
 
 def contract():

@@ -20,7 +20,7 @@ services:
     networks: [warehouse_private, warehouse_host]
 
   provision:
-    build: ./service
+    build: .
     profiles: [provision]
     depends_on:
       warehouse: {condition: service_healthy}
@@ -34,14 +34,14 @@ services:
       STRATEGY_READER_PASSWORD: ${STRATEGY_READER_PASSWORD:?Set STRATEGY_READER_PASSWORD}
       POC_READER_PASSWORD: ${POC_READER_PASSWORD:?Set POC_READER_PASSWORD}
     volumes:
-      - ./service:/app/service:ro
+      - ./stc_migration:/app/stc_migration:ro
       - ./config:/app/config:ro
       - ./outputs:/app/outputs
-    command: ["python", "-m", "service.cli", "provision"]
+    command: ["python", "-m", "stc_migration.interfaces.platform_cli", "provision"]
     networks: [warehouse_private]
 
   migration:
-    build: ./service
+    build: .
     depends_on:
       warehouse: {condition: service_healthy}
     environment:
@@ -59,11 +59,11 @@ services:
       STRATEGY_USERNAME: ${STRATEGY_USERNAME:-}
       STRATEGY_PASSWORD: ${STRATEGY_PASSWORD:-}
     volumes:
-      - ./service:/app/service:ro
+      - ./stc_migration:/app/stc_migration:ro
       - ./config:/app/config:ro
       - ./inputs:/app/inputs
       - ./outputs:/app/outputs
-    command: ["python", "-m", "service.cli", "run-local"]
+    command: ["python", "-m", "stc_migration.interfaces.platform_cli", "run-local"]
     networks: [warehouse_private, integration_outbound]
 
 networks:

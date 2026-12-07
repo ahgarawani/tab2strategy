@@ -7,12 +7,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from service.interfaces.console import Console
-from service.interfaces.control_cli import main
-from service.bootstrap import Pipeline
-from service.domain.errors import PipelineError
-from service.adapters.run_store import read, write
-from service.bootstrap import Debugger
+from stc_migration.interfaces.console import Console
+from stc_migration.interfaces.control_cli import main
+from stc_migration.bootstrap import Pipeline
+from stc_migration.domain.errors import PipelineError
+from stc_migration.adapters.evidence.run_store import read, write
+from stc_migration.bootstrap import Debugger
 from test_control_cli import fixture
 
 
@@ -55,7 +55,7 @@ class DebugTests(unittest.TestCase):
         self.assertEqual(state['status'],'succeeded');self.assertEqual(len(self.calls),5)
 
     def test_second_writer_cannot_consume_a_pause_request(self):
-        from service.adapters.run_store import locked
+        from stc_migration.adapters.evidence.run_store import locked
         self.debug.pause('lab')
         request=self.pipeline.folder('lab')/'debug/pause-request.json'
         with locked(self.pipeline.folder('lab')):

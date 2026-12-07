@@ -10,12 +10,12 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 import zipfile
 
-from service.interfaces.console import Console
-from service.interfaces.control_cli import main, artifact_path
-from service.bootstrap import Pipeline
-from service.domain.errors import PipelineError
-from service.adapters.run_store import locked, read
-from service.adapters.strategy_deploy import plan_model
+from stc_migration.interfaces.console import Console
+from stc_migration.interfaces.control_cli import main, artifact_path
+from stc_migration.bootstrap import Pipeline
+from stc_migration.domain.errors import PipelineError
+from stc_migration.adapters.evidence.run_store import locked, read
+from stc_migration.adapters.strategy.deploy import plan_model
 import sys
 
 
@@ -270,7 +270,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(code,0);self.assertEqual(data['status'],'needs_review');self.assertTrue(data['error'])
 
     def test_rejected_attempt_is_reviewable_before_sync(self):
-        from service.adapters.migration_control import Control
+        from stc_migration.adapters.evidence.inventory import Control
         fixture(self.source,'COUNTD([unique_key])')
         with self.assertRaises(ValueError):self.plan()
         control=Control(self.root)
@@ -287,9 +287,9 @@ class PipelineTests(unittest.TestCase):
         finally:control.close()
 
     def test_normal_cli_run_captures_replayable_stage_ir(self):
-        from service.bootstrap import Debugger
+        from stc_migration.bootstrap import Debugger
         self.plan()
-        with patch('service.interfaces.control_cli.Pipeline',return_value=self.pipeline), contextlib.redirect_stdout(io.StringIO()):
+        with patch('stc_migration.interfaces.control_cli.Pipeline',return_value=self.pipeline), contextlib.redirect_stdout(io.StringIO()):
             code=main(['run','lab','--until','model','--json'],self.root)
         self.assertEqual(code,0)
         debug=Debugger(self.pipeline)

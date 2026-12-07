@@ -60,7 +60,7 @@ Install with `python -m pip install .` in a virtual environment, then run `stc-m
 
 ## Architecture and workspace
 
-The application uses ports and adapters. A CLI command enters through `service/interfaces/`. A use case in `service/application/` coordinates the work and applies rules from `service/domain/`. Ports describe the external operations the use case needs. For a named migration run, `service/bootstrap.py` supplies adapters for reading Tableau, calling Strategy and recording results. [Where to put a change](CONTRIBUTING.md#choose-the-owner-of-a-change) · [Architecture diagram](docs/LOW_LEVEL_DESIGN.md#entry-points-and-dependencies)
+The application uses ports and adapters. A CLI command enters through `stc_migration/interfaces/`. A use case in `stc_migration/application/` coordinates the work and applies rules from `stc_migration/domain/`. Ports describe the external operations the use case needs. For a named migration run, `stc_migration/bootstrap.py` supplies adapters for reading Tableau, calling Strategy and recording results. [Where to put a change](CONTRIBUTING.md#choose-the-owner-of-a-change) · [Architecture diagram](docs/LOW_LEVEL_DESIGN.md#entry-points-and-dependencies)
 
 `outputs/` is the workspace’s local record of migration activity. Start with `outputs/runs/<name>/run.json` for one run or use `./migrate status <name>`. Keep this directory when you need to resume a run, retain a review decision or show how a result was verified. Git tracks only its empty-directory placeholder. [Output layout and recovery](docs/LOW_LEVEL_DESIGN.md#persistence-and-recovery)
 

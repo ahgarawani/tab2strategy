@@ -1,2 +1,0 @@
-# Optional target SDK; install only for Strategy integration workers.
-mstrio-py==11.6.10.101

@@ -1,5 +1,5 @@
 import copy,unittest
-from service.domain.visual_presentation import requirements
+from stc_migration.domain.visual_presentation import requirements
 
 class PresentationTests(unittest.TestCase):
     def fixture(self):

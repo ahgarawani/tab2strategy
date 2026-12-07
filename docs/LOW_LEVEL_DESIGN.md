@@ -84,7 +84,7 @@ The wheel contains the `service` package, worker entry modules and pinned Ossie 
 | --- | --- |
 | `scripts/` | Existing callers of the 16 historical worker filenames. Each launcher delegates to a package command. |
 | `tools/qualification/` | Engineers generating benchmark estates, exercising vendor behavior, checking source/target evidence and producing qualification reports. |
-| `tools/operations/` | Operators provisioning SDS, inspecting connectivity, exporting dashboards or cleaning up a demo estate. |
+| `tools/` | Operators provisioning SDS, inspecting connectivity, exporting dashboards or cleaning up a demo estate. |
 | `tools/training/` | Demo maintainers preparing native workbook samples from a local seed. |
 
 To add a visual pattern, start with the source semantics and a representative workbook, define the supported route and review conditions, then qualify the saved target with bindings and reference values. Keep vendor-specific operations in an adapter and preserve the versioned execution recipe. The architecture test checks import direction and guards the runtime boundary around checkout tools. [Architecture tests](../tests/test_architecture.py) · [Operating guide](OPERATIONS.md)

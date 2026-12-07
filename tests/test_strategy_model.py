@@ -1,5 +1,5 @@
 import unittest
-from service.adapters.strategy_model import contract_test
+from stc_migration.adapters.strategy.model import contract_test
 
 class Response:
     def __init__(self,status,body=None):self.status_code=status;self.body=body

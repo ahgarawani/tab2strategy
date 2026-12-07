@@ -53,8 +53,6 @@ Thumbs.db
 /config/meeting_workbooks.json
 /config/rehearsal_status_references.sql
 /config/study_exercises.json
-/service/requirements-docs.txt
-/service/requirements-study.txt
 /tools/training/build_focused_course.py
 /tools/training/build_study_pack.py
 /tools/training/prepare_course_exercises.py

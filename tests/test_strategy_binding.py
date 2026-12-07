@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from service.adapters.strategy_binding import check_binding
+from stc_migration.adapters.strategy.binding import check_binding
 
 class Response:
     status_code=200

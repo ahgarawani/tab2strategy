@@ -22,8 +22,8 @@ class ArchitectureTests(unittest.TestCase):
             "subprocess",
             "sqlite3",
         }
-        for path in (root / "service").rglob("*.py"):
-            layer = path.relative_to(root / "service").parts[0]
+        for path in (root / "stc_migration").rglob("*.py"):
+            layer = path.relative_to(root / "stc_migration").parts[0]
             dependencies = allowed.get(layer)
             package = ".".join(path.parent.relative_to(root).parts)
             for node in ast.walk(ast.parse(path.read_text())):
@@ -40,15 +40,15 @@ class ArchitectureTests(unittest.TestCase):
                     parts = name.split(".")
                     with self.subTest(file=path.relative_to(root), dependency=name):
                         self.assertNotIn(parts[0], {"tools", "scripts"})
-                        if dependencies and parts[0] == "service":
+                        if dependencies and parts[0] == "stc_migration":
                             self.assertIn(parts[1], dependencies)
                         if layer in {"application", "domain"}:
                             self.assertNotIn(parts[0], external)
 
     def test_worker_loads_from_an_operator_workspace(self):
         from tempfile import TemporaryDirectory
-        from service.adapters.process import run_process
-        from service.adapters.stage_plans import worker_command
+        from stc_migration.adapters.execution.process import run_process
+        from stc_migration.adapters.execution.stage_plans import worker_command
 
         with TemporaryDirectory() as directory:
             workspace = Path(directory)

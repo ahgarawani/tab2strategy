@@ -1,7 +1,7 @@
 import unittest
 
-from service.adapters.mosaic_extension import compile_metric
-from service.domain.visual_ir import instructions
+from stc_migration.adapters.strategy.mosaic_extension import compile_metric
+from stc_migration.domain.visual_ir import instructions
 
 
 class ExtensionRules(unittest.TestCase):

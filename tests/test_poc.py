@@ -6,8 +6,8 @@ import sys
 import tempfile
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from service.interfaces import cli
-from service.adapters import ossie
+from stc_migration.interfaces import platform_cli as cli
+from stc_migration.adapters.translation import ossie
 
 class TestRepresentativeCatalog(unittest.TestCase):
     def test_catalog_scope(self):

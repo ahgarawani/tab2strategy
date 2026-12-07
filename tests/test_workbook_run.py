@@ -4,10 +4,10 @@ import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from service.interfaces.console import Console
-from service.adapters.migration_control import Control
-from service.bootstrap import Pipeline
-from service.interfaces.workbook_run import run_workbook
+from stc_migration.interfaces.console import Console
+from stc_migration.adapters.evidence.inventory import Control
+from stc_migration.bootstrap import Pipeline
+from stc_migration.interfaces.workbook_run import run_workbook
 from test_control_cli import fixture
 
 
@@ -30,8 +30,8 @@ class WorkbookRunTests(unittest.TestCase):
             pipeline = Pipeline(root, Console(root))
             datasource_id = 'A' * 32
             model = {'model_id': 'B' * 32, 'datasource_id': datasource_id, 'physical_table': 'demo.events'}
-            with patch('service.interfaces.workbook_run.credentials', return_value={'STRATEGY_WAREHOUSE_DATASOURCE_ID': datasource_id}), \
-                 patch('service.interfaces.workbook_run.discover', side_effect=[(1, [{**model, 'datasource_id': 'C' * 32}]), (1, [model])]), \
+            with patch('stc_migration.interfaces.workbook_run.credentials', return_value={'STRATEGY_WAREHOUSE_DATASOURCE_ID': datasource_id}), \
+                 patch('stc_migration.interfaces.workbook_run.discover', side_effect=[(1, [{**model, 'datasource_id': 'C' * 32}]), (1, [model])]), \
                  patch.object(pipeline, 'plan') as planner:
                 missing = run_workbook(pipeline, source, 'missing')
                 found = run_workbook(pipeline, source, 'found')

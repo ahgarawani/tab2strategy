@@ -19,13 +19,13 @@ For an isolated operator workspace, set `STC_MIGRATION_WORKSPACE` to a temporary
 
 | If the change concerns… | Start here | Keep the contract clear |
 | --- | --- | --- |
-| Meaning of a field, formula, binding or comparison | `service/domain/` | Work with values and stable source identities. Test the accepted rule and its ambiguous or unsupported case. |
-| Stage order, validation, recovery or a review decision | `service/application/` | Put orchestration in the use case. Reuse an existing port for external work. Introduce a new capability only when the use case needs it. |
-| Tableau XML, Strategy, browser automation, subprocesses, PostgreSQL or run storage | `service/adapters/` | Translate external data at the boundary. Keep vendor-specific errors, IDs and response shapes visible in the appropriate evidence. Wire a changed dependency in `service/bootstrap.py`. |
-| Arguments, terminal interactions, output or exit codes | `service/interfaces/` | Call the shared use case. Exercise CLI and terminal paths when both expose the operation. Preserve JSON output and legacy launcher behavior. |
-| A qualification experiment or operator utility | `tools/qualification/` or `tools/operations/` | Give it a specific purpose. Runtime code must import from the installed package. Existing filenames under `scripts/` delegate to package commands. |
+| Meaning of a field, formula, binding or comparison | `stc_migration/domain/` | Work with values and stable source identities. Test the accepted rule and its ambiguous or unsupported case. |
+| Stage order, validation, recovery or a review decision | `stc_migration/application/` | Put orchestration in the use case. Reuse an existing port for external work. Introduce a new capability only when the use case needs it. |
+| Tableau XML, Strategy, browser automation, subprocesses, PostgreSQL or run storage | `stc_migration/adapters/` | Translate external data at the boundary. Keep vendor-specific errors, IDs and response shapes visible in the appropriate evidence. Wire a changed dependency in `stc_migration/bootstrap.py`. |
+| Arguments, terminal interactions, output or exit codes | `stc_migration/interfaces/` | Call the shared use case. Exercise CLI and terminal paths when both expose the operation. Preserve JSON output and legacy launcher behavior. |
+| A qualification experiment or operator utility | `tools/qualification/` or `tools/` | Give it a specific purpose. Runtime code must import from the installed package. Existing filenames under `scripts/` delegate to package commands. |
 
-For example, a change to Mosaic physical matching starts in `service/domain/model_bindings.py`. Exercise the rule directly, then cover its effect on dashboard eligibility in `tests/test_workbook_run.py`. A change to the shape returned by Strategy belongs in its adapter and a sanitized response fixture. [Architecture tests](tests/test_architecture.py) · [Fixture provenance](tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md)
+For example, a change to Mosaic physical matching starts in `stc_migration/domain/model_bindings.py`. Exercise the rule directly, then cover its effect on dashboard eligibility in `tests/test_workbook_run.py`. A change to the shape returned by Strategy belongs in its adapter and a sanitized response fixture. [Architecture tests](tests/test_architecture.py) · [Fixture provenance](tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md)
 
 ## Preserve migration behavior
 

@@ -7,9 +7,9 @@ import time
 import unittest
 from unittest.mock import patch
 
-from service.interfaces.control_cli import build_parser,STATES
-from service.interfaces.terminal_workspace import Workspace,CommandJob,JobProgress,run_workspace,lines_for,render
-from service.interfaces.terminal_menu import read_key
+from stc_migration.interfaces.control_cli import build_parser,STATES
+from stc_migration.interfaces.terminal_workspace import Workspace,CommandJob,JobProgress,run_workspace,lines_for,render
+from stc_migration.interfaces.terminal_menu import read_key
 from test_terminal_menu import Keys,Screen
 
 
@@ -65,7 +65,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn('100%  Stages complete', progress.label(91, 0))
     def test_layout_regions_and_content_at_supported_sizes(self):
         from types import SimpleNamespace
-        from service.interfaces.terminal_workspace import Row
+        from stc_migration.interfaces.terminal_workspace import Row
         class Canvas(Display):
             def erase(self):self.grid={};self.overlaps=[]
             def addnstr(self,y,x,text,n,style=0):
@@ -101,14 +101,14 @@ class WorkspaceTests(unittest.TestCase):
         self.app.search='';self.app.view.rows=[];self.app.view.empty='No recorded runs yet.'
         screen=Display([],height=18,width=72);render(screen,Terminal,self.app,0)
         self.assertTrue(any('No recorded runs' in str(line) for line in screen.lines))
-        with patch('service.interfaces.terminal_workspace.document') as inspector:
+        with patch('stc_migration.interfaces.terminal_workspace.document') as inspector:
             run_workspace(Display([ord('?'),ord('q')]),Terminal,self.app)
         self.assertEqual(self.app.page,'Overview')
         help_text=inspector.call_args.args[3]
         self.assertIn('Enter open workspace',help_text);self.assertIn('F3: operation output',help_text)
 
     def test_workflow_navigation_and_nested_run_return(self):
-        from service.interfaces.terminal_workspace import NAV_PAGES
+        from stc_migration.interfaces.terminal_workspace import NAV_PAGES
         self.assertEqual(NAV_PAGES,('Overview','Inventory','Pipeline','Reviews','Artifacts'))
         self.assertEqual([r.key for r in self.app.view.rows],['Inventory','Pipeline','Reviews','Artifacts'])
         # Open Migration runs from Overview, enter a run, then back to its list.
@@ -133,7 +133,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.app.page,'Debug');self.assertEqual(self.app.nav_page(),'Pipeline')
         self.assertIn('Status: Pending',self.app.readable_detail())
         self.assertNotIn('"status":',self.app.readable_detail())
-        with patch('service.interfaces.terminal_workspace.document') as viewer:
+        with patch('stc_migration.interfaces.terminal_workspace.document') as viewer:
             run_workspace(Display([ord('d'),ord('q')]),Terminal,self.app)
         self.assertEqual(viewer.call_args.args[3],self.app.detail)
         self.assertIn('Raw data',viewer.call_args.args[2])
@@ -198,7 +198,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_native_dashboard_preview_gates_execution(self):
         from types import SimpleNamespace
-        from service.interfaces.terminal_workspace import prepare_selected_dashboard
+        from stc_migration.interfaces.terminal_workspace import prepare_selected_dashboard
 
         screen = Display([])
         item = SimpleNamespace(data={'parent': 'workbook:1', 'name': 'Service Impact Explorer'})
@@ -207,8 +207,8 @@ class WorkspaceTests(unittest.TestCase):
                 'charts': [], 'actions': [], 'steps': [{'description': 'Verify the existing model'}]}
         with patch.object(self.app, 'query', side_effect=[{'path': 'demo.twb'}, plan] * 2) as query, \
              patch.object(self.app, 'start') as start, \
-             patch('service.interfaces.terminal_workspace.edit_text', return_value='demo'), \
-             patch('service.interfaces.terminal_workspace.document', side_effect=[False, True]) as preview:
+             patch('stc_migration.interfaces.terminal_workspace.edit_text', return_value='demo'), \
+             patch('stc_migration.interfaces.terminal_workspace.document', side_effect=[False, True]) as preview:
             prepare_selected_dashboard(screen, Terminal, self.app, item)
             start.assert_not_called()
             self.assertIn('Verify the existing model', preview.call_args.args[-1])
@@ -229,7 +229,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_keyboard_tab_and_enter_open_data_without_a_command_form(self):
         # Open inventory from Overview, then navigate to evidence and read a file.
         screen=Display([10,Terminal.KEY_RIGHT,Terminal.KEY_RIGHT,Terminal.KEY_RIGHT,10,27,ord('q')],height=32,width=130)
-        with patch('service.interfaces.terminal_workspace.form',side_effect=AssertionError('Unexpected form')):
+        with patch('stc_migration.interfaces.terminal_workspace.form',side_effect=AssertionError('Unexpected form')):
             self.assertEqual(run_workspace(screen,Terminal,self.app),0)
         self.assertEqual(self.app.page,'Artifacts');self.assertEqual(self.app.run,'demo')
         self.assertTrue(any(c[0]=='inspect' for c in self.backend.calls))
@@ -242,7 +242,7 @@ class WorkspaceTests(unittest.TestCase):
             screen=Display([27,ord('['),ord('C')])
             self.assertEqual(read_key(screen,Terminal),Terminal.KEY_RIGHT)
     def test_execution_is_an_explicit_job_and_does_not_block_navigation(self):
-        with patch('service.interfaces.terminal_workspace.CommandJob') as job:
+        with patch('stc_migration.interfaces.terminal_workspace.CommandJob') as job:
             job.return_value.code=None
             self.app.navigate('Debug');self.app.debug_action('step')
             job.assert_called_once_with(Path('.'),['debug','demo','step'])

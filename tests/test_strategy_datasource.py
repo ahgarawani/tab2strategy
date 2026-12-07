@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from service.adapters.strategy_datasource import SDSPostgres, provision
+from stc_migration.adapters.strategy.datasource import SDSPostgres, provision
 
 
 class Response:

@@ -1,2 +1,0 @@
-# Optional chart-authoring fallback. Install browser separately with Playwright.
-playwright==1.65.1

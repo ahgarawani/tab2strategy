@@ -1,6 +1,7 @@
 """Business-semantic and fail-closed contracts for the generalized visual path."""
 
 import copy
+import importlib.util
 from decimal import Decimal
 from pathlib import Path
 import tempfile
@@ -182,6 +183,9 @@ class StressContracts(unittest.TestCase):
                 instructions(broken)
 
 
+@unittest.skipUnless(
+    importlib.util.find_spec("mstrio"), "Optional Strategy SDK required for response fixture tests"
+)
 class VerticalResponseContracts(unittest.TestCase):
     def fixture(self):
         import json

@@ -216,7 +216,7 @@ def main():
         raise SystemExit(control_main(sys.argv[2:],ROOT))
     p=argparse.ArgumentParser(description='Real Tableau+Strategy integration harness; no product simulators')
     s=p.add_subparsers(dest='cmd',required=True)
-    control=s.add_parser('control',help='Migration inventory, stages, evidence and human review')
+    s.add_parser('control',help='Migration inventory, stages, evidence and human review')
     for c in ['provision','inventory','reference','ossie','run-local','learning-prepare','strategy-sdk-probe']:
         s.add_parser(c)
     a=s.add_parser('migrate-offline')

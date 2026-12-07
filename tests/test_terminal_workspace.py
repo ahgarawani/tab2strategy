@@ -1,5 +1,4 @@
 """Data-first UI and subprocess contracts; no real vendor execution."""
-import io
 from pathlib import Path
 import sys
 import tempfile

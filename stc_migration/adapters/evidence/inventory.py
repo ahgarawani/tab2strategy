@@ -80,7 +80,7 @@ class Control:
         # Assemble a new snapshot transactionally; historical decisions/events survive.
         with self.db:
             self.db.execute('DELETE FROM objects');self.db.execute('DELETE FROM findings')
-            sources={};metadata={}
+            sources={}
             retirement=read(self.root/'outputs/cleanup/retirement_results.json',{})
             retired_ids={e['id'] for e in retirement.get('events',[]) if e.get('deleted') is True}
             config=read(self.root/'config/migration_inventory.json',{})

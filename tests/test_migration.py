@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-import yaml
 from stc_migration.adapters.translation.semantic_compiler import normalize, compile_workbook, run
 from stc_migration.adapters.tableau.workbook_xml import parse_workbook
 

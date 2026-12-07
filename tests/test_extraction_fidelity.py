@@ -1,6 +1,5 @@
 from pathlib import Path
 import tempfile,unittest
-import xml.etree.ElementTree as E
 from stc_migration.adapters.tableau.workbook_xml import parse_workbook
 from stc_migration.adapters.translation.semantic_compiler import normalize
 

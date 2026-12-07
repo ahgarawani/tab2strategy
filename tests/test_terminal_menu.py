@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from stc_migration.interfaces.control_cli import build_parser,main,STATES
-from stc_migration.interfaces.interface_catalog import catalog,PAGES,COMMAND_PAGES
+from stc_migration.interfaces.interface_catalog import catalog,PAGES
 from stc_migration.interfaces.glossary import entries,lookup
 from stc_migration.interfaces.terminal_menu import form,rows_for_page
 

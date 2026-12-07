@@ -1,6 +1,5 @@
 """Business-semantic and fail-closed contracts for the generalized visual path."""
 import copy
-from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
 import tempfile
@@ -10,8 +9,6 @@ import xml.etree.ElementTree as ET
 from stc_migration.adapters.translation.dashboard_translation import plan_visual_dashboard
 from stc_migration.domain.visual_ir import instructions
 from stc_migration.adapters.warehouse.stress_validation import evaluate
-from stc_migration.adapters.translation.semantic_compiler import normalize
-from stc_migration.adapters.tableau.workbook_xml import parse_workbook
 
 
 def workbook():

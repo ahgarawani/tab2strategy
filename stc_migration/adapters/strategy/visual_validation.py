@@ -5,7 +5,6 @@ from stc_migration.adapters.strategy.dashboard import GridDeployment
 
 def query_charts(worker, key):
     plan, state = worker.plan, worker.state
-    conn = worker.conn
     did = state['dashboard_id']
     report = worker.request('get', f'/api/model/reports/{state["report_id"]}', {200},
                             params={'showExpressionAs':'tree'},timeout=120).json()

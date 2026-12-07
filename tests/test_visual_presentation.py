@@ -1,4 +1,4 @@
-import copy,unittest
+import unittest
 from stc_migration.domain.visual_presentation import requirements
 
 class PresentationTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-import copy,json,importlib.util
+import json,importlib.util
 from pathlib import Path
 import unittest
 from stc_migration.adapters.strategy.visual_validation import query_charts

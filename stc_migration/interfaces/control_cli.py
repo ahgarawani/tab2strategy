@@ -536,7 +536,7 @@ def doctor(root, console, pipeline, live):
         {
             "check": ".env",
             "available": (root / ".env").exists(),
-            "detail": "Local configuration file; values are never displayed",
+            "detail": "Local configuration file; values are never displayed. Create it with ./dev env",
         }
     )
     for key in [
@@ -552,11 +552,11 @@ def doctor(root, console, pipeline, live):
                 "check": key,
                 "available": bool(value) and not placeholder,
                 "detail": (
-                    "Still the .env.example placeholder"
+                    "Still the .env.example placeholder; run ./dev env"
                     if placeholder
                     else "Configured"
                     if value
-                    else "Missing configuration"
+                    else "Missing; set it with ./dev env"
                 ),
             }
         )
@@ -569,7 +569,11 @@ def doctor(root, console, pipeline, live):
         {
             "check": "Strategy authentication",
             "available": auth,
-            "detail": "Credentials configured; not a successful live login",
+            "detail": (
+                "Credentials configured; not a successful live login"
+                if auth
+                else "Missing; set it with ./dev env --only strategy"
+            ),
         }
     )
     checks.append(

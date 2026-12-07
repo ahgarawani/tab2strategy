@@ -6,6 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from stc_migration.adapters.environment import settings_file
 from stc_migration.adapters.strategy.datasource import SDSPostgres, provision
 from stc_migration.adapters.strategy.settings import worker_settings as load_settings
 from stc_migration.adapters.strategy.sdk import connect as connection
@@ -31,18 +32,7 @@ def main():
             raise ValueError("Unexpected datasource ID")
         (out / "datasource_provision.json").write_text(json.dumps(result, indent=2) + "\n")
         # Keep this generated binding in ignored local settings for subsequent steps.
-        env = ROOT / ".env"
-        lines = env.read_text().splitlines()
-        key = "STRATEGY_WAREHOUSE_DATASOURCE_ID"
-        matches = [i for i, line in enumerate(lines) if line.startswith(key + "=")]
-        if len(matches) > 1:
-            raise ValueError("Duplicate datasource binding keys in .env")
-        if matches:
-            lines[matches[0]] = key + "=" + require_id
-        else:
-            lines.append(key + "=" + require_id)
-        env.write_text("\n".join(lines) + "\n")
-        env.chmod(0o600)
+        settings_file.set_value(ROOT / ".env", "STRATEGY_WAREHOUSE_DATASOURCE_ID", require_id)
         print(json.dumps(result, indent=2))
     finally:
         conn.close()

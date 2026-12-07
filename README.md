@@ -21,8 +21,7 @@ The project is a proof of concept. It supports a deliberately small set of patte
 On Windows, follow [Set up on Windows](docs/setup-windows.md) first. Then, in the project folder:
 
 ```bash
-./dev setup                 # create the Python environment (once)
-./dev test                  # run the offline test suite
+./init                      # one-time setup: installs, creates .env, starts the warehouse, tests
 ./migrate assess --source examples/requests/requests.twb
 ./migrate plan --source examples/requests/requests.twb --name requests-tutorial \
   --validation examples/requests/validation.json
@@ -58,8 +57,8 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 | `warehouse/` | PostgreSQL schema and demo data, loaded when the warehouse first starts. |
 | `tools/` | Operator scripts for SDS and Strategy checks. [tools/README](tools/README.md) |
 | `docs/` | The guides listed above. |
-| `migrate`, `dev` | Launchers: `./migrate` runs migrations, `./dev` runs developer tasks. |
+| `init`, `migrate`, `dev` | Launchers: `./init` sets everything up, `./migrate` runs migrations, `./dev` runs developer tasks. |
 | `docker-compose*.yml`, `Dockerfile` | The local warehouse and optional SDS and Tableau Server containers. |
 | `inputs/`, `outputs/`, `secrets/` | Your local workbooks, run records and vendor files. Git ignores their contents. |
 
-Credentials live in `.env`, which you create from `.env.example`. Git never stores `.env`.
+Settings and passwords live in `.env`. `./init` creates it and `./dev env` changes it step by step. Git never stores `.env`.

@@ -35,7 +35,7 @@ Review the physical source table, field identities, aggregation and selected das
 
 ## Execute and reconcile
 
-Configure the warehouse and Strategy connection in `.env` (see the [environment template](../.env.example)). Confirm the Strategy project and the warehouse datasource ID. For Strategy Cloud, check that the SDS agent can reach the warehouse ([SDS setup](sds-setup.md)). Before running, make sure you have the genuine Tableau reference and you know which Strategy target will be written.
+Configure the warehouse and Strategy connection in `.env` with `./dev env` (the [environment template](../.env.example) lists every setting). Confirm the Strategy project and the warehouse datasource ID. For Strategy Cloud, check that the SDS agent can reach the warehouse ([SDS setup](sds-setup.md)). Before running, make sure you have the genuine Tableau reference and you know which Strategy target will be written.
 
 ```bash
 ./migrate doctor --live

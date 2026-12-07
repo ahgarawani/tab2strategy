@@ -103,6 +103,7 @@ stc_migration/
     strategy/        SDK and REST access, model and dashboard deployment, queries, Library UI automation
     warehouse/       PostgreSQL reference queries
     evidence/        run journals, estate inventory, screenshot comparison
+    environment/     the local .env file: the list of settings, reading and safe writing
     execution/       stage commands per route and the worker process runner
     workers/         the stage workers that run as separate processes
   interfaces/      ./migrate console, terminal UI, Docker provisioning CLI

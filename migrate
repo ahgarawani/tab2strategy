@@ -4,7 +4,7 @@
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$PROJECT_DIR" || exit 1
 if [ ! -x "$PROJECT_DIR/.venv/bin/python" ]; then
-  echo "Python environment missing. Run ./dev setup first." >&2
+  echo "Python environment missing. Run ./init first." >&2
   exit 2
 fi
 exec "$PROJECT_DIR/.venv/bin/python" -m stc_migration "$@"

@@ -4,13 +4,13 @@ Find the message you see, then follow the fix. Messages from the tool start with
 
 ## Setup
 
-### `Python environment missing. Run ./dev setup first.` or `No Python environment yet.`
+### `Python environment missing. Run ./init first.` or `No Python environment yet.`
 
-`.venv/` doesn't exist yet. `./migrate` prints the first message and `./dev` the second. Run `./dev setup`.
+`.venv/` doesn't exist yet. `./migrate` prints the first message and `./dev` the second. Run `./init`.
 
 ### `Could not create .venv` or `ensurepip is not available`
 
-Ubuntu lacks the venv module. Run `sudo apt install -y python3-venv`, then `./dev setup` again.
+Ubuntu lacks the venv module. Run `sudo apt install -y python3-venv`, then `./init` again.
 
 ### `./dev: Permission denied`, `/bin/sh^M: bad interpreter` or `$'\r': command not found`
 
@@ -18,22 +18,25 @@ The files were checked out with Windows line endings, or on the Windows drive. C
 
 ### Docker permission denied
 
-You see `permission denied while trying to connect to the Docker daemon socket`.
+You see `permission denied while trying to connect to the Docker daemon socket`, or `./init` reports `Docker is installed but not reachable`.
 
 - With Docker Desktop: check **Settings → Resources → WSL integration** is on for your Ubuntu, then close and reopen the Ubuntu terminal.
 - With Docker installed inside Ubuntu: run `sudo usermod -aG docker $USER`, then close and reopen the terminal.
+- Make sure Docker Desktop is running: its whale icon shows in the Windows taskbar.
+
+Then run `./init` again.
 
 ### `Copy .env.example to .env and set a strong PGADMIN_PASSWORD`
 
-Docker found no `PGADMIN_PASSWORD` value: `.env` is missing or the line is empty. Run `./dev setup` to create `.env`, then replace every `REPLACE_WITH_…` value.
+Docker found no `PGADMIN_PASSWORD` value: `.env` is missing or the line is empty. Run `./dev env`, which creates `.env` and generates the passwords.
 
-### `Replace every REPLACE_WITH_... value in .env before starting the warehouse.`
+### `Complete the warehouse settings first: ./dev env`
 
-`./dev warehouse` refuses to start while placeholders remain. On first start, the warehouse stores the admin password inside its data volume, so starting with a placeholder would make it the real password. Set your own passwords, then run it again.
+`./dev warehouse` refuses to start while a warehouse setting is missing or still a `REPLACE_WITH_…` placeholder. On first start, the warehouse stores the admin password inside its data volume, so starting with a placeholder would make it the real password. Run `./dev env`, which generates the missing passwords, then run `./dev warehouse` again.
 
 ### `Set a strong …_PASSWORD in .env before provisioning`
 
-Provisioning found a reader password that is still a placeholder. Set it in `.env`, then run `./dev warehouse` again.
+Provisioning found a reader password that is still a placeholder. Run `./dev env` to generate it, then run `./dev warehouse` again.
 
 ### Login failures after changing passwords in `.env`
 
@@ -43,6 +46,13 @@ The warehouse keeps the admin password it was **first** started with. Editing `P
 docker compose down -v      # deletes the warehouse data volume
 ./dev warehouse             # recreates it with the passwords now in .env
 ```
+
+### `Could not sign in to the warehouse` (from `./init`, step 5)
+
+`./init` signs in as the tool's read-only user to read the example data.
+
+- `password authentication failed`: the warehouse was first started with other passwords. See [Login failures after changing passwords](#login-failures-after-changing-passwords-in-env).
+- `Connection refused`: the warehouse isn't running. Start Docker Desktop, then run `./init` again.
 
 ### The example table `migration_contract.nyc311_100` does not exist
 
@@ -120,4 +130,4 @@ Skipped tests need optional parts. The number skipped varies with what is instal
 
 ### `ModuleNotFoundError: No module named 'stc_migration'`
 
-The project isn't installed into `.venv`. Run `./dev setup`. In VS Code, select the `.venv` interpreter: open the command palette, run **Python: Select Interpreter** and choose `.venv/bin/python`.
+The project isn't installed into `.venv`. Run `./init`. In VS Code, select the `.venv` interpreter: open the command palette, run **Python: Select Interpreter** and choose `.venv/bin/python`.

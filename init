@@ -1,0 +1,190 @@
+#!/bin/sh
+# Take a fresh clone to a working setup: checks this machine, installs Python packages,
+# creates .env, starts the local warehouse and proves everything works.
+# Safe to run again at any time: finished steps are kept, nothing is deleted,
+# and nothing is sent to Strategy or Tableau.
+set -u
+PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$PROJECT_DIR"
+PY=.venv/bin/python
+
+LIVE=""
+ASK=1
+WAREHOUSE=1
+TESTS=1
+for arg in "$@"; do
+  case "$arg" in
+    --live) LIVE="--live" ;;
+    --yes|-y) ASK=0 ;;
+    --no-warehouse) WAREHOUSE=0 ;;
+    --skip-tests) TESTS=0 ;;
+    -h|--help)
+      cat <<TEXT
+Usage: ./init [--live] [--yes] [--no-warehouse] [--skip-tests]
+
+Sets up everything needed to work on the tool, in six steps:
+  1. check this machine      4. start the local warehouse (Docker)
+  2. install Python packages 5. check that the tool can use it
+  3. create or update .env   6. run the test suite
+
+  --live          also install the Strategy SDK and browser automation for live runs
+  --yes           ask no questions: generate the local passwords and skip the rest
+  --no-warehouse  do not start the warehouse (for example when Docker is not installed)
+  --skip-tests    skip the test suite at the end
+
+Run it again whenever something changes; it keeps what is already done.
+TEXT
+      exit 0 ;;
+    *) echo "Unknown option: $arg (see ./init --help)" >&2; exit 2 ;;
+  esac
+done
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  BOLD=$(printf '\033[1m'); GREEN=$(printf '\033[32m'); YELLOW=$(printf '\033[33m')
+  RED=$(printf '\033[31m'); RESET=$(printf '\033[0m')
+else
+  BOLD=""; GREEN=""; YELLOW=""; RED=""; RESET=""
+fi
+step() { printf '\n%s[%s/6] %s%s\n' "$BOLD" "$1" "$2" "$RESET"; }
+ok() { printf '  %sOK%s    %s\n' "$GREEN" "$RESET" "$1"; }
+warn() { printf '  %sNOTE%s  %s\n' "$YELLOW" "$RESET" "$1"; }
+fail() { printf '  %sFAIL%s  %s\n' "$RED" "$RESET" "$1"; }
+SUMMARY=""
+remember() { SUMMARY="$SUMMARY
+$1"; }
+stop() {
+  printf '\n%sSetup stopped.%s %s\n' "$RED" "$RESET" "$1" >&2
+  printf 'Fix that, then run ./init again. Help: docs/troubleshooting.md\n' >&2
+  exit 1
+}
+
+# ---------------------------------------------------------------------------------------
+step 1 "Checking this machine"
+if [ "$(uname -s)" != "Linux" ]; then
+  stop "The tool runs on Linux. On Windows, use the Ubuntu terminal (see docs/setup-windows.md)."
+fi
+ok "Linux"
+case "$PROJECT_DIR" in
+  /mnt/[a-z]/*)
+    warn "The project is on a Windows drive ($PROJECT_DIR). It will be slow and scripts can break."
+    warn "Clone it inside Ubuntu instead, for example under ~/projects (docs/setup-windows.md, step 4)." ;;
+esac
+if grep -q "$(printf '\r')" migrate dev init 2>/dev/null; then
+  stop "The scripts have Windows line endings. Clone the repository from the Ubuntu terminal, not from Windows."
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+  stop "Python 3 is missing. Run: sudo apt install -y python3 python3-venv python3-pip"
+fi
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+  stop "Python 3.10 or newer is needed; this machine has $(python3 --version 2>&1)."
+fi
+ok "$(python3 --version 2>&1)"
+if [ ! -x "$PY" ] && ! python3 -c 'import ensurepip, venv' >/dev/null 2>&1; then
+  stop "Python's venv module is missing. Run: sudo apt install -y python3-venv"
+fi
+command -v git >/dev/null 2>&1 && ok "git" || warn "git is not installed; you need it to share changes."
+
+DOCKER=0
+if [ "$WAREHOUSE" -eq 0 ]; then
+  warn "Skipping Docker checks (--no-warehouse)."
+elif ! command -v docker >/dev/null 2>&1; then
+  warn "Docker is not available here, so the warehouse step will be skipped."
+  warn "Install Docker Desktop and turn on WSL integration (docs/setup-windows.md, step 2)."
+elif ! docker info >/dev/null 2>&1; then
+  warn "Docker is installed but not reachable: start Docker Desktop, or see"
+  warn "docs/troubleshooting.md#docker-permission-denied. The warehouse step will be skipped."
+elif ! docker compose version >/dev/null 2>&1; then
+  warn "'docker compose' is missing; update Docker Desktop. The warehouse step will be skipped."
+else
+  DOCKER=1
+  ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null)"
+fi
+
+# ---------------------------------------------------------------------------------------
+step 2 "Installing Python packages into .venv (the first run takes a few minutes)"
+./dev setup $LIVE || stop "Installing the Python packages failed; see the messages above."
+ok "Python environment ready"
+
+# ---------------------------------------------------------------------------------------
+step 3 "Settings and passwords (.env)"
+if [ "$ASK" -eq 1 ] && [ -t 0 ]; then
+  ./dev env
+  status=$?
+  [ "$status" -eq 130 ] && stop "Settings were not saved."
+else
+  ./dev env --generate || stop "Could not write .env."
+fi
+if ./dev env --check >/dev/null 2>&1; then
+  ok "Warehouse settings complete"
+else
+  ./dev env --check
+  stop "The warehouse settings in .env are incomplete. Run ./dev env to fix them."
+fi
+
+# ---------------------------------------------------------------------------------------
+step 4 "Starting the local warehouse"
+WAREHOUSE_READY=0
+if [ "$DOCKER" -eq 1 ]; then
+  if ./dev warehouse; then
+    WAREHOUSE_READY=1
+    ok "Warehouse running on 127.0.0.1:$(./dev env --get PGHOST_PORT)"
+  else
+    fail "The warehouse did not start; see the messages above."
+    remember "Warehouse: failed to start. Fix it, then run ./init again."
+  fi
+else
+  warn "Skipped: Docker is not available."
+  remember "Warehouse: not started. Once Docker works, run ./init again."
+fi
+
+# ---------------------------------------------------------------------------------------
+step 5 "Checking that the tool can use its environment"
+if ./migrate modes >/dev/null 2>&1; then ok "The ./migrate console starts"; else
+  fail "./migrate does not start; run ./migrate modes to see why."
+  remember "Console: ./migrate does not start."
+fi
+./dev env --check | sed "s/^/        /"
+if [ "$WAREHOUSE_READY" -eq 1 ]; then
+  if "$PY" -m stc_migration.interfaces.env_wizard --verify-warehouse; then
+    ok "The tool can read the example data"
+  else
+    fail "The tool cannot read the example data."
+    remember "Warehouse: running but not readable by the tool; see the message in step 5."
+  fi
+fi
+if [ -n "$LIVE" ]; then
+  if ./dev env --check --only strategy >/dev/null 2>&1; then
+    printf '  Signing in to Strategy to check the settings (read-only, saves nothing)...\n'
+    if ./migrate doctor --live; then ok "Strategy sign-in works"; else
+      fail "Strategy sign-in failed."
+      remember "Strategy: sign-in failed. Check the values with ./dev env --only strategy."
+    fi
+  else
+    warn "Strategy settings are incomplete, so the live check was skipped."
+    remember "Strategy: settings incomplete. Run ./dev env --only strategy."
+  fi
+fi
+
+# ---------------------------------------------------------------------------------------
+step 6 "Running the test suite"
+if [ "$TESTS" -eq 0 ]; then
+  warn "Skipped (--skip-tests)."
+elif ./dev test -q; then
+  ok "Tests passed"
+else
+  fail "Some tests failed."
+  remember "Tests: some failed. Run ./dev test to see them."
+fi
+
+# ---------------------------------------------------------------------------------------
+if [ -z "$SUMMARY" ]; then
+  printf '\n%sAll set.%s Next steps:\n' "$GREEN$BOLD" "$RESET"
+else
+  printf '\n%sSetup finished with notes:%s%s\n\nWhen ready:\n' "$YELLOW$BOLD" "$RESET" "$SUMMARY"
+fi
+cat <<TEXT
+  ./migrate            open the console
+  docs/tutorial.md     walk through a first migration with the examples
+  ./dev env            change settings or add Strategy and Tableau details later
+TEXT
+[ -z "$SUMMARY" ]

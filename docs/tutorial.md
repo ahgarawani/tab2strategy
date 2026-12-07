@@ -141,8 +141,7 @@ You also need a published Mosaic model on that datasource that contains `migrati
 Ask the project owner whether such a model exists in your development project. Adding a table to a model is a deliberate operator step. It is done in Strategy's Mosaic Studio, or with the onboarding worker `python -m stc_migration.interfaces.commands.onboard_mosaic_table --source WORKBOOK --table SCHEMA.TABLE --output FOLDER`, which creates objects in Strategy. It is not part of the tutorial.
 
 ```bash
-./dev setup --live
-./migrate doctor --live
+./init --live
 ./migrate run requests-tutorial --until model-check
 ./migrate inspect requests-tutorial model
 ./migrate resume requests-tutorial

@@ -58,26 +58,24 @@ Ask the project owner for the repository URL and access.
 
 You can browse the project files from Windows Explorer at `\\wsl$\Ubuntu-24.04\home\<you>\projects\`. Edit them through VS Code rather than Windows programs.
 
-## 6. Create the Python environment
+## 6. Run the setup script
 
 ```bash
-./dev setup
-./dev test
+./init
 ```
 
-`./dev setup` creates a private Python environment in `.venv/`, installs the project and creates `.env` from `.env.example`. `./dev test` should end with a summary of `passed` and `skipped` tests and no `failed`. Skipped tests need optional parts, such as the Strategy SDK, and are expected.
+`./init` does the rest of the setup in six steps and explains each one as it goes:
 
-## 7. Start the local warehouse
+1. Checks this machine: Linux, Python 3.10 or newer, where the project is, and Docker.
+2. Installs the Python packages into a private environment in `.venv/`. The first run takes a few minutes and may print a long `setuptools` warning, which is harmless.
+3. Creates `.env`, the file of local settings and passwords. It generates the warehouse passwords for you, then asks whether you also need Strategy or Tableau Server details. Answer **n** for now; you can add them later with `./dev env`.
+4. Starts the local warehouse in Docker and creates three read-only users: one for Tableau, one for Strategy and one for this tool. The first start downloads PostgreSQL and loads the demo tables, including the example data in `warehouse/03_example_requests.sql`.
+5. Checks that the tool can read the example data.
+6. Runs the test suite. Some tests are reported as `skipped`: they need optional parts, such as the Strategy SDK, and that is expected.
 
-Open `.env` in VS Code. Replace every `REPLACE_WITH_RANDOM_STRONG_PASSWORD` with a different password of your own. Do this **before** the first start: the warehouse stores the admin password on first start, and changing it later means resetting the warehouse ([troubleshooting](troubleshooting.md#login-failures-after-changing-passwords-in-env)). `./dev warehouse` refuses to start while placeholders remain. Then:
+It ends with **All set**, or with a short list of what still needs attention. Fix that and run `./init` again: it keeps what is already done, so it is safe to repeat. `./init --help` lists its options.
 
-```bash
-./dev warehouse
-```
-
-This starts PostgreSQL in Docker and creates three read-only users: one for Tableau, one for Strategy and one for this tool. The first start loads the demo tables, including the example data in `warehouse/03_example_requests.sql`. The warehouse listens on `127.0.0.1:54329`. Docker Desktop makes that address work from Windows too.
-
-To check it, open a SQL prompt inside the container:
+The warehouse listens on `127.0.0.1:54329`. Docker Desktop makes that address work from Windows too. To look at the data yourself, open a SQL prompt inside the container:
 
 ```bash
 docker compose exec warehouse psql -U poc_owner -d stc_poc \
@@ -86,23 +84,32 @@ docker compose exec warehouse psql -U poc_owner -d stc_poc \
 
 The user and database names come from `PGADMIN_USER` and `PGDATABASE` in `.env`.
 
+### Change settings and passwords: `./dev env`
+
+Run `./dev env` whenever you need to add or change a setting. It explains each setting, keeps your current value when you press Enter, hides passwords as you type, and saves only after showing a summary and asking you to confirm. The previous file is kept as `.env.backup-<date>`.
+
+| Command | What it does |
+| --- | --- |
+| `./dev env` | Walk through every part you say you need. |
+| `./dev env --only strategy` | Go straight to one part: `warehouse`, `strategy`, `sds` or `tableau`. |
+| `./dev env --check` | Show which parts are ready, without changing anything. |
+| `./dev env --review` | Also show the warehouse settings, for example to change the port. |
+
+Leave `PGADMIN_PASSWORD` alone once the warehouse has started. The warehouse keeps the admin password it was first started with ([troubleshooting](troubleshooting.md#login-failures-after-changing-passwords-in-env)).
+
 ### Connect Tableau Desktop (optional)
 
-The example workbooks connect to PostgreSQL at `127.0.0.1`, port `54329`, database `stc_poc`, user `poc_tableau_ro`. The password is your `TABLEAU_READER_PASSWORD`. With the warehouse running, Tableau Desktop on Windows can open them directly. This is how you make your own Tableau exports.
+The example workbooks connect to PostgreSQL at `127.0.0.1`, port `54329`, database `stc_poc`, user `poc_tableau_ro`. The password is your `TABLEAU_READER_PASSWORD`: open `.env` in VS Code to copy it. With the warehouse running, Tableau Desktop on Windows can open them directly. This is how you make your own Tableau exports.
 
-## 8. Connect to Strategy (only when you need live runs)
+## 7. Connect to Strategy (only when you need live runs)
 
-Offline work needs none of this. For live runs:
-
-```bash
-./dev setup --live          # adds the Strategy SDK and browser automation
-```
-
-Then fill in the `STRATEGY_*` settings in `.env`, using the details the project owner gives you, and run:
+Offline work needs none of this. For live runs, enter the details the project owner gives you, then run the setup again with the live parts:
 
 ```bash
-./migrate doctor            # local checks
-./migrate doctor --live     # also signs in to Strategy, read-only
+./dev env --only strategy   # Strategy address, project, sign-in and datasource
+./init --live               # adds the Strategy SDK and browser automation, then signs in once to check
 ```
+
+The sign-in check is read-only and creates nothing. Repeat it any time with `./migrate doctor --live`.
 
 Next: work through the [tutorial](tutorial.md).

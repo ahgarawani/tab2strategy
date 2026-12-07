@@ -37,7 +37,7 @@ In BI terms:
 | What a stage actually does in Strategy | `adapters/workers/<stage worker>.py` |
 | Strategy sign-in, REST calls, queries | `adapters/strategy/sdk.py`, `model.py`, `query.py`, `dashboard.py` |
 | Chart authoring in the Library editor | `adapters/strategy/library_ui.py` |
-| Settings read from `.env` | `adapters/strategy/settings.py` |
+| Settings read from `.env` | `adapters/environment/settings_file.py` lists every setting with its explanation. After adding one, regenerate the template: `./dev env --print-example > .env.example` (a test checks they match). |
 | Command names, options and help text | `interfaces/control_cli.py`, `interfaces/interface_catalog.py` |
 | Terminal screens, glossary entries | `interfaces/terminal_workspace.py`, `interfaces/glossary.py` |
 | Warehouse tables and demo data | `warehouse/*.sql` (see [warehouse/README](../warehouse/README.md)) |

@@ -7,16 +7,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from stc_migration.adapters.environment import settings_file
 from stc_migration.adapters.strategy.sdk import probe
 
 
 def main():
-    env = ROOT / ".env"
-    if env.exists():
-        for line in env.read_text().splitlines():
-            if line and not line.startswith("#") and "=" in line:
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key, value)
+    for key, value in settings_file.read(ROOT / ".env").items():
+        os.environ.setdefault(key, value)
     try:
         result = probe()
     except ImportError:

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Developer commands. Run ./dev help for the list.
+# Developer commands. Run ./dev help for the list. New here? Run ./init first.
 set -eu
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$PROJECT_DIR"
@@ -7,7 +7,7 @@ PY=.venv/bin/python
 
 need_venv() {
   if [ ! -x "$PY" ]; then
-    echo "No Python environment yet. Run ./dev setup first." >&2
+    echo "No Python environment yet. Run ./init (or ./dev setup) first." >&2
     exit 2
   fi
 }
@@ -16,14 +16,18 @@ usage() {
   cat <<TEXT
 Usage: ./dev COMMAND
 
-  setup [--live]   Create .venv, install the project and test tools, create .env if missing.
+  setup [--live]   Create .venv and install the project and test tools. Creates .env with
+                   generated local passwords if it does not exist yet.
                    --live also installs the Strategy SDK and browser automation.
+  env [OPTIONS]    Create or change .env step by step (./dev env --help for options).
+  warehouse        Start the local PostgreSQL warehouse and create its read-only users.
   test [ARGS]      Run the offline test suite. Extra ARGS go to pytest,
                    e.g. ./dev test tests/test_migration.py -k count
   lint             Check code style and common mistakes without changing files.
   format           Reformat the code and apply safe automatic fixes.
   check            lint + test. Run this before every commit.
-  warehouse        Start the local PostgreSQL warehouse and create its read-only users.
+
+To set everything up in one go, run ./init instead.
 TEXT
 }
 
@@ -44,10 +48,14 @@ case "${1:-help}" in
     fi
     git config blame.ignoreRevsFile .git-blame-ignore-revs 2>/dev/null || true
     if [ ! -f .env ]; then
-      (umask 077 && cp .env.example .env)
-      echo "Created .env from .env.example. Replace every REPLACE_WITH_... value before starting the warehouse."
+      "$PY" -m stc_migration.interfaces.env_wizard --generate
     fi
-    echo "Ready. Try: ./dev test   then   ./migrate --help"
+    echo "Python environment ready."
+    ;;
+  env)
+    need_venv
+    shift
+    "$PY" -m stc_migration.interfaces.env_wizard "$@"
     ;;
   test)
     need_venv
@@ -69,17 +77,21 @@ case "${1:-help}" in
     "$0" test -q
     ;;
   warehouse)
-    if [ ! -f .env ]; then
-      echo "No .env yet. Run ./dev setup, then set the passwords in .env." >&2
+    need_venv
+    if ! "$PY" -m stc_migration.interfaces.env_wizard --check --only warehouse >/dev/null; then
+      "$PY" -m stc_migration.interfaces.env_wizard --check --only warehouse || true
+      echo "Complete the warehouse settings first: ./dev env" >&2
       exit 2
     fi
-    if grep -q "REPLACE_WITH" .env; then
-      echo "Replace every REPLACE_WITH_... value in .env before starting the warehouse." >&2
-      echo "The admin password is stored in the database on first start and is hard to change later." >&2
-      exit 2
+    echo "Starting the warehouse (the first start downloads PostgreSQL and loads the demo data)..."
+    docker compose up -d --wait warehouse
+    echo "Creating the read-only users (the first time builds a small Docker image)..."
+    if ! docker compose --profile provision run --rm provision; then
+      echo "Creating the users failed. If the message mentions 'password authentication failed'," >&2
+      echo "the warehouse was first started with another PGADMIN_PASSWORD; see" >&2
+      echo "docs/troubleshooting.md, 'Login failures after changing passwords in .env'." >&2
+      exit 1
     fi
-    docker compose up -d warehouse
-    docker compose --profile provision run --rm provision
     ;;
   help|-h|--help)
     usage

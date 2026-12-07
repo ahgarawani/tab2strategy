@@ -1,43 +1,9 @@
-[build-system]
-requires = ["setuptools>=64", "wheel"]
-build-backend = "setuptools.build_meta"
-
-[project]
-name = "stc-tableau-strategy-migration"
-version = "0.1.0"
-description = "Plan, execute and reconcile Tableau workbook migrations to Strategy"
-readme = "README.md"
-requires-python = ">=3.10"
-dependencies = [
-    "psycopg[binary]>=3.2,<4",
-    "PyYAML>=6,<7",
-    "requests>=2.32,<3",
-    "tableauserverclient>=0.33,<1",
-    "jsonschema>=4.23,<5",
-]
-
-[project.optional-dependencies]
-# Strategy SDK, needed by every stage that talks to Strategy.
-strategy = ["mstrio-py==11.6.10.101"]
-# Browser automation for chart authoring. Also run: python -m playwright install chromium
-ui = ["playwright==1.65.1"]
-# Screenshot comparison for `./migrate parity`.
-visual = ["Pillow==12.0.0"]
-# Tools for working on the code: test runner, formatter and linter.
-dev = ["pytest>=8,<10", "ruff>=0.6,<1"]
-
-[project.scripts]
-stc-migrate = "stc_migration.interfaces.control_cli:main"
-
-[tool.setuptools.packages.find]
-include = ["stc_migration", "stc_migration.*"]
-namespaces = false
-
-[tool.setuptools.package-data]
-stc_migration = ["resources/ossie/*"]
+# Settings for the developer tools only. The project is not a pip package: it runs from
+# this folder, and its dependencies are listed in the requirements*.txt files.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra"
 
 [tool.ruff]

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Migration console launcher for a source checkout. Same as the installed `stc-migrate` command.
+# Migration console launcher. Run ./init once first.
 # Credentials are used only by stages you explicitly run.
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$PROJECT_DIR" || exit 1

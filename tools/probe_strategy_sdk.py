@@ -17,9 +17,7 @@ def main():
     try:
         result = probe()
     except ImportError:
-        raise SystemExit(
-            'Install the Strategy extra first: .venv/bin/python -m pip install -e ".[strategy]"'
-        )
+        raise SystemExit("Install the Strategy extra first: ./dev setup --live")
     except ValueError as exc:
         raise SystemExit(str(exc))
     except Exception as exc:

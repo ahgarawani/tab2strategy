@@ -43,7 +43,7 @@ class ArchitectureTests(unittest.TestCase):
                         if layer in {"application", "domain"}:
                             self.assertNotIn(parts[0], external)
 
-    def test_worker_loads_from_an_operator_workspace(self):
+    def test_worker_runs_from_another_folder(self):
         from tempfile import TemporaryDirectory
         from stc_migration.adapters.execution.process import run_process
         from stc_migration.adapters.execution.stage_plans import worker_command

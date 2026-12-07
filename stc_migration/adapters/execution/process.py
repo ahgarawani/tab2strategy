@@ -7,19 +7,19 @@ import subprocess
 import threading
 import time
 
-from stc_migration.workspace import PACKAGE_ROOT
+from stc_migration.workspace import PROJECT_ROOT
 
 
 def run_process(command, log, progress, *, cwd, redact):
     log.parent.mkdir(parents=True, exist_ok=True)
     env = None
-    # Module workers keep the run workspace as cwd, including in a source checkout.
+    # Workers import the code from the project folder and keep the run's folder as cwd.
     if "-m" in command[:3]:
         module = command[command.index("-m") + 1 :][:1]
         if module and module[0].startswith("stc_migration.interfaces.commands."):
             env = os.environ.copy()
             search_path = env.get("PYTHONPATH")
-            env["PYTHONPATH"] = str(PACKAGE_ROOT) + (
+            env["PYTHONPATH"] = str(PROJECT_ROOT) + (
                 os.pathsep + search_path if search_path else ""
             )
             env["STC_MIGRATION_WORKSPACE"] = str(cwd)

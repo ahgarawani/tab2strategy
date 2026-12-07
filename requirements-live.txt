@@ -1,0 +1,8 @@
+# Extra parts for live runs, installed by ./init --live (or ./dev setup --live).
+-r requirements.txt
+# Strategy SDK, needed by every stage that talks to Strategy.
+mstrio-py==11.6.10.101
+# Browser automation for chart authoring; ./dev setup --live also downloads Chromium.
+playwright==1.65.1
+# Screenshot comparison for ./migrate parity.
+Pillow==12.0.0

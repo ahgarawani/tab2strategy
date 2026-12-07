@@ -3,7 +3,6 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY pyproject.toml README.md /tmp/build/
-COPY stc_migration /tmp/build/stc_migration
-RUN pip install --no-cache-dir /tmp/build && pip uninstall -y stc-tableau-strategy-migration && rm -rf /tmp/build
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 CMD ["python", "-m", "stc_migration.interfaces.platform_cli", "run-local"]

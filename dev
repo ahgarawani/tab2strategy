@@ -16,7 +16,7 @@ usage() {
   cat <<TEXT
 Usage: ./dev COMMAND
 
-  setup [--live]   Create .venv and install the project and test tools. Creates .env with
+  setup [--live]   Create .venv and install the dependencies and test tools. Creates .env with
                    generated local passwords if it does not exist yet.
                    --live also installs the Strategy SDK and browser automation.
   env [OPTIONS]    Create or change .env step by step (./dev env --help for options).
@@ -40,11 +40,10 @@ case "${1:-help}" in
       }
     fi
     "$PY" -m pip install --quiet --upgrade pip
+    "$PY" -m pip install --quiet -r requirements-dev.txt
     if [ "${2:-}" = "--live" ]; then
-      "$PY" -m pip install --quiet -e ".[dev,strategy,ui]"
+      "$PY" -m pip install --quiet -r requirements-live.txt
       "$PY" -m playwright install chromium
-    else
-      "$PY" -m pip install --quiet -e ".[dev]"
     fi
     git config blame.ignoreRevsFile .git-blame-ignore-revs 2>/dev/null || true
     if [ ! -f .env ]; then

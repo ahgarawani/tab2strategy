@@ -1,0 +1,7 @@
+# What the tool needs to work offline and against the local warehouse.
+# Installed by ./init (or ./dev setup).
+psycopg[binary]>=3.2,<4
+PyYAML>=6,<7
+requests>=2.32,<3
+tableauserverclient>=0.33,<1
+jsonschema>=4.23,<5

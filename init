@@ -132,6 +132,8 @@ if [ "$DOCKER" -eq 1 ]; then
     fail "The warehouse did not start; see the messages above."
     remember "Warehouse: failed to start. Fix it, then run ./init again."
   fi
+elif [ "$WAREHOUSE" -eq 0 ]; then
+  warn "Skipped (--no-warehouse)."
 else
   warn "Skipped: Docker is not available."
   remember "Warehouse: not started. Once Docker works, run ./init again."

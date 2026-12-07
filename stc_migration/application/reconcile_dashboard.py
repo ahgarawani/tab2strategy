@@ -25,6 +25,18 @@ def reconcile_dashboard(
     publish_to_own_library: bool = False,
     root_dir: Path | str | None = None,
 ) -> dict[str, Any]:
+    """Compare the saved Strategy dashboard's numbers with the warehouse and Tableau.
+
+    dashboard_dir is the run's dashboard/ folder; config_path the pinned
+    validation profile. The profile must cover exactly the dashboard's metrics,
+    each with an explicit tolerance.
+
+    With `charts`, the values are read from the saved charts rather than the
+    underlying grid. The report is written to validation/reconciliation.json in
+    the dashboard journal. Only when everything passes, and
+    `publish_to_own_library` is set, is the dashboard published to the user's
+    Library.
+    """
     dashboard = Path(dashboard_dir)
     config_file = Path(config_path)
     root = Path(root_dir) if root_dir is not None else Path.cwd()

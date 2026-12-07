@@ -6,6 +6,12 @@ GUID = re.compile(r"[0-9A-Fa-f]{32}\Z")
 
 
 def matching_models(inventory, datasource_id, tables):
+    """Return the IDs of Mosaic models that can serve a workbook.
+
+    `inventory` lists (model, datasource, physical table) rows from Strategy. A
+    model qualifies when it uses the configured datasource and contains every
+    table in `tables`. Without a valid datasource ID nothing qualifies.
+    """
     if not datasource_id or not GUID.fullmatch(datasource_id) or not tables:
         return []
     candidates = {}

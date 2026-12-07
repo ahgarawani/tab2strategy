@@ -15,6 +15,13 @@ from stc_migration.domain.formulas import (
 
 @dataclass(frozen=True)
 class Field:
+    """One Tableau field: a physical column or a calculation.
+
+    `id` is stable across runs (see `stable_id`). `formula` is None for physical
+    columns. `dependency_ids` are the fields the formula refers to;
+    `unresolved_references` are names it uses that the datasource does not have.
+    """
+
     id: str
     datasource_id: str
     source_name: str
@@ -31,6 +38,11 @@ class Field:
 
 @dataclass(frozen=True)
 class Source:
+    """One Tableau datasource: its physical table ("schema.table", or None when it
+    is not a single table), connection class and database, and whether it uses
+    joins or custom SQL.
+    """
+
     id: str
     name: str
     table: str | None
@@ -41,6 +53,10 @@ class Source:
 
 @dataclass(frozen=True)
 class Workbook:
+    """The intermediate representation (IR) of a workbook: everything later steps
+    need, extracted once and free of XML details.
+    """
+
     ir_version: str
     source_sha256: str
     source_key: str
@@ -53,11 +69,20 @@ class Workbook:
 
 
 def stable_id(workbook_key, kind, source_id, name):
+    """Make an ID for a workbook object that stays the same across extractions.
+
+    It hashes the workbook, kind, datasource and name, so two fields with the
+    same caption in different datasources get different IDs.
+    """
     value = json.dumps([workbook_key, kind, source_id, name], ensure_ascii=False)
     return kind + ":" + sha256(value.encode()).hexdigest()[:24]
 
 
 def normalize(inventory):
+    """Turn the raw extraction from adapters/tableau/workbook_xml.py into a
+    Workbook, giving every field a stable ID and resolving which fields each
+    formula refers to.
+    """
     key = inventory["workbook_key"]
     fields = inventory["fields"]
     scoped = {
@@ -108,12 +133,31 @@ def normalize(inventory):
 
 
 def sql_identifier(name):
+    """Quote a column or table name for SQL, refusing anything that is not a plain
+    letters/digits/underscore name.
+    """
     if not IDENTIFIER.fullmatch(name):
         raise ValueError("Nonportable physical identifier")
     return '"' + name + '"'
 
 
 def compile_workbook(workbook: Workbook, target_source: str, validate_candidate):
+    """Decide, for each calculated field, whether it can be converted and how.
+
+    Conversion requires a single direct PostgreSQL schema.table source without
+    joins or custom SQL. Two rules exist today:
+    direct_aggregate_v1: COUNT/SUM/AVG/MIN/MAX of a physical column
+        (SUM, AVG, MIN and MAX only on numeric columns).
+    conditional_count_ratio_v1: SUM(IF [col] = "value" THEN 1 ELSE 0 END)
+        / COUNT([key]).
+    Anything else, or a calculation built on other calculations, is left for
+    review with a reason. Nothing is guessed.
+
+    Returns (model, mappings, report): an Ossie semantic model with the
+    converted metrics (None if nothing converted), one mapping per calculated
+    field with its status and reason, and a summary report.
+    `validate_candidate` checks the model against the pinned Ossie schema.
+    """
     sql_identifier(target_source)
     sources = {s.id: s for s in workbook.sources}
     fields = {f.id: f for f in workbook.fields}

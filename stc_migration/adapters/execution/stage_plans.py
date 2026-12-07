@@ -54,11 +54,22 @@ def preview_dashboard(source, dashboard, route, target_name, worksheet=None):
 
 
 def worker_command(name, *arguments, unbuffered=False):
+    """Build the command line that runs a stage worker in a new Python process.
+
+    Workers live in stc_migration/interfaces/commands/. `name` may keep a
+    historical .py suffix; it is removed.
+    """
     module = "stc_migration.interfaces.commands." + name.removesuffix(".py")
     return [sys.executable, *(["-u"] if unbuffered else []), "-m", module, *map(str, arguments)]
 
 
 def stage_commands(root, folder, spec):
+    """Return {stage key: worker command} for a run, based on its frozen spec.
+
+    The mosaic route reuses the model and builds the dashboard on it; the sql
+    route builds the dashboard from report SQL; the mixed route has its own
+    commands in mixed_workflow.py.
+    """
     script = worker_command
     model = folder / "model"
     target = folder / "dashboard"

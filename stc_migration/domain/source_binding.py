@@ -1,3 +1,6 @@
+"""Find the physical table a Mosaic dashboard's numbers can be checked against."""
+
+
 def reference_source(ir, plan):
     """Physical comparison source, never a replacement for the bound model."""
     if (

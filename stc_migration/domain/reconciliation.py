@@ -4,6 +4,9 @@ from decimal import Decimal, InvalidOperation
 
 
 def validate_comparison(keys, tolerance):
+    """Refuse comparisons without unique business keys or with a negative or
+    infinite tolerance.
+    """
     if not keys or any(not k for k in keys) or len(keys) != len(set(keys)):
         raise ValueError("Unique nonempty business keys required")
     if not tolerance.is_finite() or tolerance < 0:
@@ -11,6 +14,14 @@ def validate_comparison(keys, tolerance):
 
 
 def compare_rows(source_columns, source, target_columns, target, keys, tolerance):
+    """Compare two tables, each a dict of business key -> row.
+
+    Reports columns present on one side only, keys missing on either side and
+    values that differ. Values that both parse as numbers match within
+    `tolerance`; anything else must be equal as text. Returns a summary with
+    `passed`, row counts, the first 200 mismatches and the largest numeric
+    difference seen.
+    """
     errors = []
     maximum_difference = Decimal(0)
     numeric_pairs = 0

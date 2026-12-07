@@ -10,6 +10,8 @@ from stc_migration.application.ports import MigrationPorts
 from stc_migration.domain.errors import PipelineError
 from stc_migration.domain.formulas import AGGREGATE, IDENTIFIER
 
+# Every stage a run can have, with the title and description the console shows.
+# The route decides which of them a run uses (see MigrationPipeline.plan).
 STAGES = {
     "extract": (
         "Extract workbook",
@@ -39,6 +41,15 @@ STAGES = {
 
 
 class MigrationPipeline:
+    """The migration workflow for named runs: plan, configure, run and resume.
+
+    Each run lives in its own folder, outputs/runs/<name>/, which holds a copy of
+    the workbook, the plans, the pinned reference files and run.json, the journal
+    of stage outcomes. Everything outside this process (reading workbooks, talking to
+    Strategy, starting stage workers, writing files) goes through `ports`, so the
+    workflow can be tested offline with stand-ins.
+    """
+
     def __init__(self, root, console, ports: MigrationPorts, runner=None):
         self.root = Path(root).resolve()
         self.console = console
@@ -48,15 +59,25 @@ class MigrationPipeline:
         self.runs = self.root / "outputs/runs"
 
     def path(self, value):
+        """Turn a path typed by the user into an absolute path inside the workspace."""
         p = Path(value).expanduser()
         return (self.root / p).resolve() if not p.is_absolute() else p.resolve()
 
     def folder(self, name):
+        """Return the folder of the run called `name`, after checking the name is safe
+        to use as a folder name.
+        """
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
             raise PipelineError("Run names use 1–64 letters, digits, underscores or hyphens.")
         return self.runs / name
 
     def load(self, name):
+        """Return (folder, spec, state) for an existing run.
+
+        spec.json is the frozen plan (source copy, route, dashboard, pinned
+        references); run.json is the live state. A rejected plan has run.json but no
+        spec.json, and cannot be loaded for execution.
+        """
         folder = self.folder(name)
         if not (folder / "run.json").exists():
             raise PipelineError(f"Unknown run {name!r}. Use ./migrate runs to list available runs.")
@@ -67,6 +88,9 @@ class MigrationPipeline:
         return folder, self.store.read(folder / "spec.json"), self.state(name)
 
     def state(self, name):
+        """Read run.json and add what is known about the saved Strategy objects:
+        whether they were retired, and their IDs and Library link.
+        """
         folder = self.folder(name)
         if not (folder / "run.json").exists():
             raise PipelineError(f"Unknown run {name!r}. Use ./migrate runs to list available runs.")
@@ -76,6 +100,9 @@ class MigrationPipeline:
         return state
 
     def target_details(self, folder):
+        """Collect the Strategy object IDs this run created (model, dashboard, report)
+        from its stage journals, plus a Library link when it can be built.
+        """
         details = {}
         for path, keys in [
             (folder / "model/deployment.json", ["model_id"]),
@@ -101,6 +128,11 @@ class MigrationPipeline:
         return details
 
     def lifecycle(self, folder):
+        """Report whether the run's Strategy objects were deleted by the cleanup tool.
+
+        The cleanup tool records deletions in outputs/cleanup/retirement_results.json.
+        A retired run is kept as evidence but can no longer be resumed.
+        """
         ledger = self.root / "outputs/cleanup/retirement_results.json"
         retired = {
             e["id"]
@@ -116,6 +148,7 @@ class MigrationPipeline:
         return "retained_evidence_only"
 
     def summaries(self):
+        """Return the run.json of every run, for `./migrate runs`."""
         return [
             {**self.store.read(p), "target_lifecycle": self.lifecycle(p.parent)}
             for p in sorted(self.runs.glob("*/run.json"))
@@ -134,6 +167,19 @@ class MigrationPipeline:
         preserve_colors=False,
         publish=True,
     ):
+        """Create a new named run from a workbook, entirely offline.
+
+        Copies the workbook into the run folder, extracts its definitions (the IR),
+        picks the dashboard, compiles the route's model and dashboard previews and,
+        when references are supplied, pins them. The result is status `ready`
+        (references accepted) or `needs_reference`. If anything is unsupported the
+        run is kept with status `needs_review` and the reason, and the error is
+        raised so the console can show it.
+
+        Routes: "mosaic" reuses an existing published Mosaic model, "sql" builds the
+        dashboard on report SQL without a model, "mixed" extends an existing model
+        from a whole-dashboard profile.
+        """
         if route not in ("mosaic", "sql", "mixed"):
             raise PipelineError("Choose mosaic, sql, or mixed.")
         source = self.path(source)
@@ -282,6 +328,14 @@ class MigrationPipeline:
             return state
 
     def attach_profile(self, folder, spec, profile):
+        """Pin a validation profile and every file it names to this run.
+
+        The reference SQL and each Tableau export are copied into source/ and their
+        SHA-256 digests recorded in the spec, so later checks compare against
+        exactly the files that were approved, even if the originals change.
+        A profile without a genuine Tableau export is refused: warehouse-only
+        checks would not prove the dashboard matches what Tableau showed.
+        """
         if not profile.is_file():
             raise PipelineError("Validation profile not found: " + str(profile))
         content = self.store.read(profile)
@@ -333,6 +387,14 @@ class MigrationPipeline:
         }
 
     def make_profile(self, folder, spec, ir, visual, export):
+        """Build a validation profile from a Tableau crosstab export alone.
+
+        Only for the simplest case: the Mosaic route with one COUNT metric. The
+        export must have a header and two columns (group, value) with unique,
+        non-blank keys and numeric values. The matching reference SQL is generated
+        from the workbook's table and grouping column, then the profile is pinned
+        with `attach_profile`.
+        """
         if spec["route"] != "mosaic" or len(visual["metrics"]) != 1:
             raise PipelineError(
                 "--tableau-export is for the single-COUNT Mosaic exercise; use --validation for other profiles."
@@ -392,6 +454,11 @@ class MigrationPipeline:
         self.attach_profile(folder, spec, path)
 
     def configure(self, name, validation=None, tableau_export=None):
+        """Attach references to a planned run that is waiting for them.
+
+        Allowed only before any Strategy stage has started, so that evidence always
+        refers to the inputs that were pinned when the run began.
+        """
         folder, spec, state = self.load(name)
         if spec["route"] == "mixed":
             raise PipelineError(
@@ -419,6 +486,12 @@ class MigrationPipeline:
             return state
 
     def verify_inputs(self, spec):
+        """Check that the workbook and every pinned reference are unchanged and fit
+        the planned visual; raise PipelineError otherwise.
+
+        Called before planning finishes and again before every execution. A changed
+        file means a new run is needed, never a silent update.
+        """
         for p in [spec["source_snapshot"], spec["source_original"]]:
             if not Path(p).is_file() or self.store.digest(p) != spec.get(
                 "source_file_sha256", spec["source_sha256"]
@@ -465,6 +538,7 @@ class MigrationPipeline:
             )
 
     def commands(self, folder, spec):
+        """Return the worker command for each stage of this run's route."""
         return self.ports.stage_commands(self.root, folder, spec)
 
     def reuse_model(self, folder, spec, retired):
@@ -526,6 +600,7 @@ class MigrationPipeline:
             )
 
     def execute(self, command, log, progress):
+        """Run one stage worker as a separate process and return its exit code."""
         return self.ports.execute(command, log, progress, cwd=self.root, redact=self.console.redact)
 
     def run(
@@ -539,6 +614,25 @@ class MigrationPipeline:
         pause_before=(),
         observer=None,
     ):
+        """Execute the run's pending stages in order, stopping at the first failure.
+
+        Each stage runs as its own process (see `commands`); its output goes to
+        logs/<stage>.log and its outcome is written to run.json straight away, so an
+        interrupted or failed run can be resumed where it stopped. Stages that
+        already succeeded are skipped unless `force` is set.
+
+        Options used by the console and the debugger:
+        validate_only: rerun only the two reconciliation stages against existing
+            objects (the `validate` command).
+        until: stop after this stage key.
+        only_stage: run just this one stage (earlier stages must have succeeded).
+        force: rerun a stage that succeeded; later stages are marked pending again
+            and their earlier attempts kept in attempt_history.
+        pause_before: stage keys to stop in front of (debugger breakpoints).
+        observer: callback told about each stage event (debugger).
+
+        The run lock prevents two commands from changing the same run at once.
+        """
         folder, spec, state = self.load(name)
         with self.store.locked(folder):
             # Reload after acquiring the lock: another writer may have completed

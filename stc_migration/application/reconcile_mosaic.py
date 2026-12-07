@@ -24,6 +24,18 @@ def reconcile_mosaic(
     open_ports: Callable[[], tuple[ModelQuery, WarehouseQuery]],
     root_dir: Path | str | None = None,
 ) -> dict[str, Any]:
+    """Compare the Mosaic model's numbers with the warehouse and with Tableau.
+
+    deployment_dir holds the model stage's plan.json and deployment.json.
+    config_path is the run's pinned validation profile. open_ports returns two
+    functions: one that queries the model grouped by the profile's group column,
+    and one that runs SQL on the warehouse.
+
+    Writes the evidence CSVs and validation/<group column>/reconciliation.json,
+    marks each metric as reconciled or not in deployment.json, and returns the
+    report. `report["passed"]` is true only if every metric matches both the
+    SQL reference and the Tableau export within its tolerance.
+    """
     deployment = Path(deployment_dir)
     config_file = Path(config_path)
     root = Path(root_dir) if root_dir is not None else Path.cwd()

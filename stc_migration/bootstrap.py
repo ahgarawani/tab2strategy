@@ -15,6 +15,11 @@ from stc_migration.adapters.evidence.inventory import Control
 
 
 class Pipeline(MigrationPipeline):
+    """The migration workflow wired to the real adapters: run files on disk,
+    settings from .env, the Tableau extractor, Strategy planning and stage
+    workers started as separate processes.
+    """
+
     def __init__(self, root, console, runner=None):
         ports = MigrationPorts(
             store=run_store,
@@ -32,5 +37,7 @@ class Pipeline(MigrationPipeline):
 
 
 class Debugger(PipelineDebugger):
+    """The stage debugger wired to the real estate inventory."""
+
     def __init__(self, pipeline):
         super().__init__(pipeline, Control)

@@ -24,6 +24,13 @@ DURATION = re.compile(
 
 
 def compile_dashboard_metric(ir, field_id):
+    """Convert one dashboard measure to SQL, or raise if no verified rule fits.
+
+    Rules: physical_count_v1 (COUNT of a column), physical_numeric_aggregate_v1
+    (SUM/AVG/MIN/MAX of a numeric column) and avg_guarded_minute_duration_v1
+    (AVG of a calculated hours-between-two-timestamps field). Returns the
+    metric's name, SQL expression, rule and Strategy data type.
+    """
     fields = {f["id"]: f for f in ir["fields"]}
     f = fields[field_id]
     scoped = {
@@ -95,6 +102,9 @@ def compile_dashboard_metric(ir, field_id):
 
 
 def direct_postgres_source(ir):
+    """Return the workbook's single source and its (schema, table), or raise if it
+    is not one direct PostgreSQL table without joins, custom SQL or parameters.
+    """
     if len(ir["sources"]) != 1 or ir["parameters"]:
         raise ValueError("One direct source without parameters required")
     source = ir["sources"][0]
@@ -111,6 +121,11 @@ def direct_postgres_source(ir):
 
 
 def plan_dashboard(path, dashboard, datasource_id, folder_id, target_name=None):
+    """Plan the original two-chart dashboard: exactly two equal, side-by-side,
+    unfiltered bar charts sharing one text grouping.
+
+    Superseded for new work by `plan_visual_dashboard`. Returns (plan, ir).
+    """
     path = Path(path)
     if not all(GUID.fullmatch(x) for x in (datasource_id, folder_id)):
         raise ValueError("Valid target datasource and folder IDs required")

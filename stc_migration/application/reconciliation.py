@@ -15,6 +15,7 @@ DASHBOARD_TABLEAU_SHAPE_ERROR = "Unexpected Tableau export shape"
 
 
 def write_rows(path: Path | str, columns: list[str], rows) -> None:
+    """Write rows to a CSV file with the given header."""
     path = Path(path)
     with path.open("w", newline="") as f:
         writer = csv.writer(f)
@@ -45,6 +46,11 @@ def _csv_rows(path: Path, keys: list[str]):
 
 
 def compare(source: Path, target: Path, keys: list[str], tolerance=Decimal("0.0001")):
+    """Compare two CSV files row by row on the business key columns.
+
+    Numbers match when they differ by at most `tolerance`; other values must be
+    identical. Returns the report from domain.reconciliation.compare_rows.
+    """
     validate_comparison(keys, tolerance)
     source_columns, source_rows = _csv_rows(source, keys)
     target_columns, target_rows = _csv_rows(target, keys)
@@ -63,6 +69,17 @@ def reconcile_metric_evidence(
     header_error: str = MOSAIC_TABLEAU_HEADER_ERROR,
     shape_error: str = MOSAIC_TABLEAU_SHAPE_ERROR,
 ) -> tuple[dict[str, dict], dict[str, dict], bool]:
+    """Run the three-way comparison for every metric and keep the evidence files.
+
+    For each metric column in `absolute_tolerances`, writes
+    <column>_strategy.csv (from `frame`, Strategy's result) and <column>_sql.csv
+    (from `references`, the warehouse result) and compares them. If the profile
+    has a Tableau export for that column, it is checked against the expected
+    header, normalized into <column>_tableau.csv and compared too.
+
+    Returns (SQL reports, Tableau reports, passed), where passed means at least
+    one comparison ran and all of them passed.
+    """
     out = Path(out_dir)
     root = Path(root_dir) if root_dir is not None else Path.cwd()
     tableau_exports = tableau_exports or {}

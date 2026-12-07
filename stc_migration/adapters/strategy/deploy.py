@@ -32,6 +32,18 @@ def plan_model(
     naming_overrides=None,
     experimental_numeric=False,
 ):
+    """Plan the Mosaic model for a workbook, without contacting Strategy.
+
+    Lists one attribute per physical column and one metric per calculation that
+    both compile_workbook and this target can convert. Metrics Strategy has not
+    been verified to compute correctly go to `exceptions` with a reason. With
+    serve_mode "in_memory" (a cached model) only COUNT of a text column is
+    accepted today.
+
+    The plan's SHA-256 (`plan_sha256`) identifies it: the model name contains it,
+    and later stages refuse to mix objects from different plans.
+    `naming_overrides` applies approved metric names from a review overlay.
+    """
     if serve_mode not in ("connect_live", "in_memory"):
         raise ValueError("Unsupported serve mode")
     if not all(GUID.fullmatch(v) for v in (datasource_id, folder_id)):
@@ -203,14 +215,24 @@ class Deployment:
         self.save("plan.json", plan)
 
     def save(self, name, value):
+        """Write a JSON file into the output folder, replacing it in one step so a
+        crash never leaves a half-written file.
+        """
         temp = self.output / (name + ".tmp")
         temp.write_text(json.dumps(value, indent=2) + "\n")
         temp.replace(self.output / name)
 
     def checkpoint(self):
+        """Save the journal (deployment.json) as it is now."""
         self.save("deployment.json", self.state)
 
     def request(self, method, endpoint, expected, **kwargs):
+        """Make one Strategy REST call and journal it.
+
+        The call is recorded as pending before it is sent and updated afterwards. If
+        the call fails without an answer the outcome is marked unknown, because
+        Strategy may still have done it; recovery checks that before retrying.
+        """
         event = {
             "method": method,
             "endpoint": endpoint,
@@ -237,6 +259,15 @@ class Deployment:
         return response
 
     def build(self, commit=False, pipeline_cache=None):
+        """Create the Mosaic model in Strategy as planned.
+
+        Steps: a temporary workspace and data pipeline to import the table (or a
+        cached pipeline definition), a changeset, the model, its table, one
+        attribute per column and one metric per planned metric. Nothing is visible
+        to others until the changeset is committed, which happens only with
+        `commit`. The temporary changeset and workspace are always deleted, even
+        after an error.
+        """
         p = self.plan
         changeset = workspace = None
         primary_error = None
@@ -452,6 +483,10 @@ class Deployment:
         return self.state
 
     def publish(self, timeout=600, poll_interval=2):
+        """Load the data into a cached (in-memory) model and wait until Strategy reports
+        it complete, failed or `timeout` seconds pass. Live-connected models need no
+        publication.
+        """
         if not self.state["committed"]:
             raise ValueError("Cannot activate an uncommitted model")
         if self.plan.get("serve_mode", "connect_live") == "connect_live":

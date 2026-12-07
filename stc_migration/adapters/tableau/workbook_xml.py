@@ -58,6 +58,15 @@ def _zone(node):
 
 
 def parse_workbook(path: str | Path) -> dict:
+    """Read a .twb or .twbx file and return its raw definitions as a dict.
+
+    Extracts datasources (physical table, connection class and database, never
+    credentials), fields with their formulas, parameters, worksheets (rows,
+    columns, filters, marks, sorts), dashboards with their zones, and actions.
+    Constructs the tool cannot convert safely, such as joins, custom SQL, LOD
+    expressions, table calculations and user functions, are listed in
+    `risk_flags`. domain.workbook.normalize turns the result into the IR.
+    """
     path = Path(path)
     payload = _xml_content(path)
     if b"<!DOCTYPE" in payload.upper() or b"<!ENTITY" in payload.upper():

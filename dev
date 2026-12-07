@@ -42,6 +42,7 @@ case "${1:-help}" in
     else
       "$PY" -m pip install --quiet -e ".[dev]"
     fi
+    git config blame.ignoreRevsFile .git-blame-ignore-revs 2>/dev/null || true
     if [ ! -f .env ]; then
       (umask 077 && cp .env.example .env)
       echo "Created .env from .env.example. Replace every REPLACE_WITH_... value before starting the warehouse."
@@ -68,6 +69,15 @@ case "${1:-help}" in
     "$0" test -q
     ;;
   warehouse)
+    if [ ! -f .env ]; then
+      echo "No .env yet. Run ./dev setup, then set the passwords in .env." >&2
+      exit 2
+    fi
+    if grep -q "REPLACE_WITH" .env; then
+      echo "Replace every REPLACE_WITH_... value in .env before starting the warehouse." >&2
+      echo "The admin password is stored in the database on first start and is hard to change later." >&2
+      exit 2
+    fi
     docker compose up -d warehouse
     docker compose --profile provision run --rm provision
     ;;

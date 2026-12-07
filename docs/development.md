@@ -101,11 +101,11 @@ Then open a pull request. In its description, say:
 
 ## Tests
 
-`./dev test` runs the offline suite in about 15 seconds. It needs no warehouse, Strategy or Tableau. Some tests skip themselves when an optional part is missing:
+`./dev test` runs the offline suite in seconds. It needs no warehouse, Strategy or Tableau. Some tests skip themselves when an optional part is missing:
 
 | Skipped because… | To include them |
 | --- | --- |
-| Strategy SDK not installed | `./dev setup --live` |
+| Strategy SDK not installed (also reported as a missing "DataFrame dependency") | `./dev setup --live` |
 | Image comparison library not installed | `.venv/bin/python -m pip install -e ".[visual]"` |
 | Local PostgreSQL contract not requested | start the warehouse, then `RUN_POSTGRES_CONTRACT=1 ./dev test` |
 
@@ -140,10 +140,10 @@ These come from the project policy in `AGENTS.md`. Reviews check them.
 | `./dev help` | List developer commands |
 | `./migrate --help`, `./migrate <command> --help` | Command reference |
 | `./migrate --json status <run>` | Machine-readable output for scripts |
-| `./migrate debug <run> checkpoint` / `step` / `replay --stage model` | Step through stages and replay saved evidence offline |
+| `./migrate debug <run> checkpoint` / `replay --stage model` | Save the context and replay saved evidence offline. `step` and `continue` run real stages and can write to Strategy. |
 | `./migrate inspect <run> logs --stage <stage> --tail 80` | Read a stage's log |
 | `git log --oneline -20` | Recent history |
-| `git blame <file>` | Who changed each line. The one-off bulk formatting commit is skipped automatically. |
+| `git blame <file>` | Who changed each line. `./dev setup` configures git to skip the one-off bulk formatting commit. |
 
 ## Installing the tool elsewhere
 

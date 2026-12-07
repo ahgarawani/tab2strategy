@@ -65,11 +65,11 @@ You can browse the project files from Windows Explorer at `\\wsl$\Ubuntu-24.04\h
 ./dev test
 ```
 
-`./dev setup` creates a private Python environment in `.venv/`, installs the project and creates `.env` from `.env.example`. `./dev test` should end with a summary like `156 passed, 17 skipped`, with no `failed`. Skipped tests need optional parts, such as the Strategy SDK, and are expected.
+`./dev setup` creates a private Python environment in `.venv/`, installs the project and creates `.env` from `.env.example`. `./dev test` should end with a summary of `passed` and `skipped` tests and no `failed`. Skipped tests need optional parts, such as the Strategy SDK, and are expected.
 
 ## 7. Start the local warehouse
 
-Open `.env` in VS Code. Replace every `REPLACE_WITH_RANDOM_STRONG_PASSWORD` with a different password of your own, then:
+Open `.env` in VS Code. Replace every `REPLACE_WITH_RANDOM_STRONG_PASSWORD` with a different password of your own. Do this **before** the first start: the warehouse stores the admin password on first start, and changing it later means resetting the warehouse ([troubleshooting](troubleshooting.md#login-failures-after-changing-passwords-in-env)). `./dev warehouse` refuses to start while placeholders remain. Then:
 
 ```bash
 ./dev warehouse

@@ -7,7 +7,7 @@ Use this guide for a named dashboard migration with your own workbook. The [tuto
 For a first real run, use the supported `mosaic` pattern ([what is supported today](concepts.md#what-is-supported-today)).
 
 1. Choose one PostgreSQL table that is already in a published Mosaic model on the configured Strategy datasource.
-2. In Tableau, build a worksheet with a category on Rows, a supported aggregate on Columns and **Bar** as the mark.
+2. In Tableau, build a worksheet with a category on Rows, a `COUNT` of a text column on Columns (such as `COUNT([unique_key])`) and **Bar** as the mark.
 3. Put only that worksheet on the dashboard.
 
 The default route expects an unfiltered horizontal bar.
@@ -60,7 +60,7 @@ The first execution verifies the existing model and reconciles its results. `res
 | Situation | Action |
 | --- | --- |
 | A worker failed or execution was interrupted | `./migrate status requests`, then `./migrate inspect requests logs --stage visual --tail 80`, substituting the failing stage. Check saved target IDs and vendor outcomes before `resume`. |
-| Inspect a stage boundary | `./migrate debug requests checkpoint` saves the current context. `debug requests step` runs the next pending stage. `debug requests replay --stage model` reads a saved snapshot offline. |
+| Inspect a stage boundary | `./migrate debug requests checkpoint` saves the current context, and `debug requests replay --stage model` reads a saved snapshot. Both are offline. `debug requests step` and `continue` **run the next stages for real**, so they can write to Strategy like `run`. |
 | Repeat a comparison | `./migrate validate requests` queries the existing targets again. Rerunning one stage in the debugger invalidates later acceptance. Retries that write to the target need explicit `--allow-writes`. |
 | Source changed or target retired | Create a new named plan for the revised inputs. To investigate from pinned snapshots, use `./migrate debug requests fork --name requests-investigation`. |
 | Resolve an inventory finding | Run `./migrate sync`, `reviews` and `review-template ID --output outputs/decision.json`. Review the decision, then apply it with `review-apply --file outputs/decision.json`. |

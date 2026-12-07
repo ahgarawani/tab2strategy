@@ -12,7 +12,9 @@ The project is a proof of concept. It supports a deliberately small set of patte
 | --- | --- | --- |
 | Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `artifacts`, `glossary`, `./dev test` | Read local files only. Safe to run any time. |
 | Live, read-only | `doctor --live`, `validate` | Contact Strategy to read and query. Nothing is created. |
-| Live, writes | `run`, `resume`, `run-workbook`, `run-zoned` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
+| Live, writes | `run`, `resume`, `run-workbook`, `run-zoned`, `debug … step`, `debug … continue`, `debug … rerun` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
+
+`./migrate modes` prints this classification for every command.
 
 ## Quick start
 

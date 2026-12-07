@@ -34,7 +34,11 @@ A **Mosaic model** is Strategy's reusable semantic layer: tables, attributes and
 
 **Route.** How a dashboard will be migrated. The default `mosaic` route reuses an existing published Mosaic model and builds one chart. Other routes (`sql`, `mixed`, `workbook`, `zoned`) have stricter requirements. See [routes](architecture.md#route-and-stage-selection).
 
-**Stage.** One step of execution. The `mosaic` route runs: `model → model-check → dashboard → visual → dashboard-check`. Each stage runs as a separate process and records its result before the next starts.
+**Stage.** One step of execution. Each stage runs as a separate process and records its result before the next starts. See [Stages and their keys](#stages-and-their-keys).
+
+**Pinning.** When a run is planned, the workbook and every reference file are copied into the run folder and fingerprinted (SHA-256). If an original file changes later, the run refuses to deploy until you plan again. A run always works on exactly what was reviewed.
+
+**Journal.** The run's own record of each stage's status, timings and created object IDs: `run.json` plus per-stage files. Recovery reads it to know what already happened.
 
 **Validation profile.** A small JSON file that says how to check the numbers: which table and grouping column, which SQL gives the reference values, which Tableau export to compare and what tolerance is allowed. See [Add a validation profile](how-to/add-a-validation-profile.md).
 
@@ -50,20 +54,35 @@ All three must agree within the tolerance. Missing or extra groups count as fail
 
 **Evidence.** The files a run keeps to show what happened. They are the audit trail. Keep `outputs/` when you hand a migration to someone else.
 
+## Stages and their keys
+
+`./migrate status` shows stage names. Options such as `--until`, `--stage` and `debug replay --stage` take the stage **key**.
+
+| Key | Name in `status` | What happens | Writes to Strategy? |
+| --- | --- | --- | --- |
+| `extract` | Extract workbook | Read the workbook into the IR. Done during `plan`. | No |
+| `model` | Verify Mosaic model | Find the existing Mosaic model bound to the same datasource and table, and check it. | No, on the default route |
+| `model-check` | Reconcile Mosaic | Query the model and compare with the warehouse SQL and the Tableau export. | No |
+| `dashboard` | Create target dashboard | Create the report and dashboard objects. | **Yes** |
+| `visual` | Author native chart(s) | Build the chart in the Library editor, save it and reopen it. | **Yes** |
+| `dashboard-check` | Reconcile saved charts | Read the saved chart's values back and compare them. Can add the dashboard to your Library. | Publishing only |
+
+The `sql` route skips `model` and `model-check`.
+
 ## Run states
 
-`./migrate status <run>` shows one of these:
+`./migrate status <run>` shows the display name. Files such as `run.json`, and some guides, use the code.
 
-| State | Meaning | Typical next step |
+| State (code) | Meaning | Typical next step |
 | --- | --- | --- |
-| Needs Tableau reference | The plan is valid but has no Tableau export to compare against. | `./migrate configure <run> --tableau-export FILE` |
-| Plan needs review | Something could not be converted. The plan is rejected. | `./migrate inspect <run> exceptions`, fix the source, plan again under a new name |
-| Ready to deploy | Plan and references are in place. Nothing has been created yet. | Check the plan, then `./migrate run <run>` |
-| Running | A stage is executing. | Wait, or inspect from another terminal |
-| Stopped at requested stage | You used `--until`. | `./migrate resume <run>` |
-| Stopped on a failure | A stage failed. Its log says why. | `./migrate inspect <run> logs --stage <stage>` |
-| Interrupted | Execution was stopped part way. | Inspect before resuming |
-| Configured stages passed | Every stage succeeded. | Review the evidence and acceptance checks |
+| Needs Tableau reference (`needs_reference`) | The plan is valid but has no Tableau export to compare against. | `./migrate configure <run> --tableau-export FILE` |
+| Plan needs review (`needs_review`) | Something could not be converted. The plan is rejected. | `./migrate inspect <run> exceptions`, fix the source, plan again under a new name |
+| Ready to deploy (`ready`) | Plan and references are in place. Nothing has been created yet. | Check the plan, then `./migrate run <run>` (live) |
+| Running (`running`) | A stage is executing. | Wait, or inspect from another terminal |
+| Stopped at requested stage (`awaiting_next_stage`) | You used `--until`. | `./migrate resume <run>` (live) |
+| Stopped on a failure (`failed`) | A stage failed. Its log says why. | `./migrate inspect <run> logs --stage <key>` |
+| Interrupted (`interrupted`) | Execution was stopped part way. | Inspect before resuming |
+| Configured stages passed (`succeeded`) | Every stage succeeded. | Review the evidence and acceptance checks |
 
 ## What is supported today
 
@@ -73,9 +92,9 @@ Supported means converted automatically *and* checked against real Strategy beha
 - **Calculations converted by the semantic rules:**
   - `COUNT`, `SUM`, `AVG`, `MIN` and `MAX` of one physical column. `COUNT` works on any column; the others need a numeric column.
   - A conditional count ratio: `SUM(IF [col] = "value" THEN 1 ELSE 0 END) / COUNT([key])`.
-- **Default `mosaic` route:**
-  - The dashboard has exactly one chart: an unfiltered horizontal bar, with a category on Rows and a supported aggregate on Columns.
-  - Its metric is a `COUNT` of a text column.
+- **Default `mosaic` route:** narrower than the semantic rules above.
+  - The dashboard has exactly one chart: an unfiltered horizontal bar, with a category on Rows and a `COUNT` of a text column on Columns, such as `COUNT([unique_key])`.
+  - `SUM`, `AVG` and the other aggregates are converted by the semantic rules, but this route does not deploy them yet. Other routes, such as `sql`, accept some of them under their own prerequisites; `./migrate assess` shows which route fits.
   - A published Mosaic model that holds the same table on the configured Strategy datasource must already exist.
 - **Everything else becomes review items.** That includes filters, level-of-detail expressions, table calculations, parameters, actions, layout, permissions and row-level security. Some of these exist in other routes with their own prerequisites.
 
@@ -87,5 +106,7 @@ To extend this list, see [Support a new calculation](how-to/support-a-new-calcul
 
 - **Grain:** what one row of a result represents, such as one row per agency. Joins and grouping change the grain and can multiply values.
 - **SDS (Secure Data Service):** Strategy's agent that lets Strategy Cloud query a warehouse on a private network, here the local PostgreSQL. See [SDS setup](sds-setup.md).
-- **Ossie candidate:** an unverified semantic-model description exported in the open Ossie format. It is used for inspection only.
+- **Ossie candidate:** an unverified semantic-model description in the open Ossie format, written to `extraction/candidate_ossie.yaml`. It is a readable summary for inspection; nothing deploys it.
+- **Serve mode:** how a Mosaic model serves data. `in_memory` (cached) loads the data into Strategy. `connect_live` queries the warehouse on every request. Some rules are verified for only one mode; the default route uses `in_memory`.
+- **Datasource ID:** Strategy's identifier for its connection to the warehouse, set as `STRATEGY_WAREHOUSE_DATASOURCE_ID` in `.env`. Models are matched by this ID, never by name.
 - **Workspace:** the folder that holds `inputs/`, `config/` and `outputs/`. With `./migrate` it is the project folder.

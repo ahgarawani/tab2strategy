@@ -4,9 +4,9 @@ Find the message you see, then follow the fix. Messages from the tool start with
 
 ## Setup
 
-### `Python environment missing. Run ./dev setup first.`
+### `Python environment missing. Run ./dev setup first.` or `No Python environment yet.`
 
-`.venv/` doesn't exist yet. Run `./dev setup`.
+`.venv/` doesn't exist yet. `./migrate` prints the first message and `./dev` the second. Run `./dev setup`.
 
 ### `Could not create .venv` or `ensurepip is not available`
 
@@ -25,11 +25,24 @@ You see `permission denied while trying to connect to the Docker daemon socket`.
 
 ### `Copy .env.example to .env and set a strong PGADMIN_PASSWORD`
 
-`.env` is missing or still has placeholders. Run `./dev setup` to create it, then replace every `REPLACE_WITH_…` value.
+Docker found no `PGADMIN_PASSWORD` value: `.env` is missing or the line is empty. Run `./dev setup` to create `.env`, then replace every `REPLACE_WITH_…` value.
+
+### `Replace every REPLACE_WITH_... value in .env before starting the warehouse.`
+
+`./dev warehouse` refuses to start while placeholders remain. On first start, the warehouse stores the admin password inside its data volume, so starting with a placeholder would make it the real password. Set your own passwords, then run it again.
 
 ### `Set a strong …_PASSWORD in .env before provisioning`
 
-The same cause, during `./dev warehouse`: one of the reader passwords is still a placeholder.
+Provisioning found a reader password that is still a placeholder. Set it in `.env`, then run `./dev warehouse` again.
+
+### Login failures after changing passwords in `.env`
+
+The warehouse keeps the admin password it was **first** started with. Editing `PGADMIN_PASSWORD` later doesn't change it. Reader passwords are different: provisioning resets them every time. If the warehouse holds nothing you need, reset it:
+
+```bash
+docker compose down -v      # deletes the warehouse data volume
+./dev warehouse             # recreates it with the passwords now in .env
+```
 
 ### The example table `migration_contract.nyc311_100` does not exist
 
@@ -56,6 +69,10 @@ The chart uses a calculation the tool doesn't convert. This is the tool refusing
 
 The default route takes a dashboard with exactly one unfiltered horizontal bar. Pick another dashboard with `--dashboard`, or check other routes with `./migrate assess --source <file>`.
 
+### `Run '…' already exists. Use resume, or select a new --name …`
+
+Every run name is used once. To plan again, pick a new `--name`, or delete the old folder in `outputs/runs/` if you don't need it. Use `resume` only to continue a live run that stopped part way.
+
 ### `This source plan was rejected …`
 
 A rejected plan can't be reused. Fix the cause, then plan again with a **new** `--name`.
@@ -78,9 +95,9 @@ The workbook has several dashboards. Add `--dashboard "<name>"` using one of the
 
 ## Running against Strategy
 
-### `Failed to resolve …cloud.strategy.com` or `SDK discovery failed (ConnectionError)`
+### `Failed to resolve …cloud.strategy.com` or another `ConnectionError`
 
-The machine can't reach Strategy. Check `STRATEGY_LIBRARY_URL` in `.env`, your network or VPN, and run `./migrate doctor --live`.
+The machine can't reach Strategy. The message appears in `./migrate doctor --live`, in a stage log, or from a script in `tools/`. Check `STRATEGY_LIBRARY_URL` in `.env`, your network or VPN, and run `./migrate doctor --live`.
 
 ### A stage failed
 
@@ -99,7 +116,7 @@ The workbook or a reference file changed after planning. The run refuses to depl
 
 ### Tests are skipped
 
-Skipped tests need optional parts. The [development guide](development.md#tests) lists how to include them. Skips are normal for offline work.
+Skipped tests need optional parts. The number skipped varies with what is installed. The [development guide](development.md#tests) lists how to include them. Skips are normal for offline work.
 
 ### `ModuleNotFoundError: No module named 'stc_migration'`
 

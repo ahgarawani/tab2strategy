@@ -20,10 +20,10 @@ The data is the table `migration_contract.nyc311_100` in the local warehouse: 10
 
 A migration that confuses `COUNT` with `COUNT(DISTINCT …)`, or counts rows instead of keys, gets different numbers. The comparison then catches it.
 
-`examples/requests/requests_by_agency.tsv` is a genuine export of that chart from Tableau Desktop:
+`examples/requests/requests_by_agency.tsv` is a genuine export of that chart from Tableau Desktop. Tableau left the measure column's header **empty**, so the header row is `Agency` followed by an empty cell. The validation profile must match that exactly (see [step 3 of the how-to](how-to/add-a-validation-profile.md#steps)).
 
 ```
-Agency            Requests
+Agency            (empty header)
 __COUNT_NULL__    0
 __COUNT_OTHER__   1
 DFTA              1
@@ -45,6 +45,11 @@ NYPD              19
 
 `assess` lists every dashboard and says which routes could migrate it. For **Mosaic Requests**, the `mosaic` route says *Needs Tableau reference*: the rules matched, and only the reference values are missing. The `sql` route rejects it because that route expects two charts. That is normal: each route has its own requirements.
 
+The rest of the output is a summary, not an error:
+
+- **Planning blockers by dashboard count** totals the reasons routes were rejected across all dashboards. Here that is only the `sql` route's two-chart rule.
+- **Mixed route evaluation requires a mixed validation profile** means the `mixed` route was not assessed, because it needs a profile you would supply.
+
 ### Create a plan
 
 ```bash
@@ -53,6 +58,10 @@ NYPD              19
 ```
 
 This creates the run `requests-tutorial`. It copies the workbook, extracts its contents, compiles the plans and pins the references. Pinning records a fingerprint of each file, so later edits to them are detected. The result is **Ready to deploy**, followed by the list of stages still to run. Nothing has been created in Strategy.
+
+> The output ends with `Next: ./migrate run requests-tutorial`. **Don't run that now.** It is a live command that creates objects in Strategy. Part 3 covers it.
+
+Run names are unique. Running the same `plan` command again fails with *Run 'requests-tutorial' already exists*. To start over, choose a new `--name`, or delete the folder `outputs/runs/requests-tutorial/`. The message also suggests `resume`, but that continues a *live* run and is not what you want here.
 
 Open `examples/requests/validation.json` to see what will be compared:
 
@@ -80,7 +89,9 @@ Things to check in the IR:
 - The `Requests` field has `"formula": "COUNT([unique_key])"` and a dependency on the `unique_key` field.
 - Every field has a stable `id` such as `field:c686…`. Later files refer to fields by this ID, not by caption.
 
-In the model plan, `unique_key`, `agency` and the other columns become attributes named `src_<column>`. `Requests` becomes a metric. Its `datasource_id` is all zeros because target IDs are filled in only during a live run.
+In the model plan, `unique_key`, `agency` and the other columns become attributes named `src_<column>`, and `Requests` becomes a metric. The plan's own `datasource_id` and `folder_id` are all zeros. Strategy IDs are filled in only during a live run.
+
+`./migrate inspect requests-tutorial exceptions` also lists the worksheet as *Visual authoring adapter not implemented* and the dashboard as *Persistent dashboard creation interface not verified*. Those entries come from the offline semantic compiler, which never builds visuals. The route's later stages do the chart and dashboard work, so these entries are expected for every run.
 
 ### Try the exercises
 
@@ -127,6 +138,8 @@ You should get the same nine agencies and counts. During a live run, the tool do
 
 You also need a published Mosaic model on that datasource that contains `migration_contract.nyc311_100`. The default route reuses an existing model; it never creates one.
 
+Ask the project owner whether such a model exists in your development project. Adding a table to a model is a deliberate operator step. It is done in Strategy's Mosaic Studio, or with the onboarding worker `python -m stc_migration.interfaces.commands.onboard_mosaic_table --source WORKBOOK --table SCHEMA.TABLE --output FOLDER`, which creates objects in Strategy. It is not part of the tutorial.
+
 ```bash
 ./dev setup --live
 ./migrate doctor --live
@@ -136,7 +149,7 @@ You also need a published Mosaic model on that datasource that contains `migrati
 ./migrate inspect requests-tutorial validation
 ```
 
-- `--until model-check` stops after the model has been found and its numbers reconciled. Nothing visible has been created yet.
+- `--until model-check` stops after the model has been found and its numbers reconciled. Nothing visible has been created yet. `--until` takes a stage key; the [stage table](concepts.md#stages-and-their-keys) maps keys to the names `status` shows.
 - `resume` creates the dashboard, authors the bar chart in the Library editor, reopens the saved chart and reconciles its values.
 - `inspect … validation` shows the three-way comparison per agency.
 

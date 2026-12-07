@@ -2,6 +2,19 @@
 
 This page is the design reference: how the code is layered, which route runs which stages, and what each run stores. For a gentler start, read [Concepts](concepts.md) and the [development guide](development.md).
 
+Software terms used below:
+
+| Term | Meaning here |
+| --- | --- |
+| Port | A description of an outside operation the workflow needs, such as "query the warehouse". It lives in `application/ports.py`. |
+| Adapter | The code that actually performs a port's operation against one system, under `adapters/`. |
+| Composition root | The one place that picks which adapters to plug in: `bootstrap.py`. |
+| Use case | A workflow in `application/`, such as planning a run or reconciling a model. |
+| Worker | A stage running as its own Python process, so a crash or hang cannot corrupt the run's records. |
+| Journal | The run's record of what each stage did (`run.json` and per-stage files). |
+| Checkpoint | A journal entry written right after an outside change, such as a saved object ID, so recovery knows it happened. |
+| Lock | A marker that stops two commands from changing the same run at once. |
+
 A migration run answers three questions about one Tableau dashboard. Which fields and calculations does it use? Which Strategy objects can represent them? What evidence shows that the saved target returns the expected values? The application keeps those answers separately so a teammate can inspect the source interpretation, target binding and reconciliation of the same run.
 
 ![Migration journey in four phases. Discover the workbook and extract its IR. Plan the binding and pin references. Execute model, reconciliation and dashboard stages. Verify the saved dashboard and review evidence.](images/migration-journey.png)

@@ -86,15 +86,15 @@ Extend `tests/test_strategy_deploy.py` to assert the planned formula.
 
 ### 5. Allow it on dashboards
 
-In `adapters/translation/dashboard_translation.py`, `compile_dashboard_metric` accepts only `COUNT`, `SUM`, `AVG`, `MIN` and `MAX` today. Add your case, returning the same structure as the existing branches with its own `rule` name. Test it in `tests/test_dashboard_translation.py`.
+In `adapters/translation/dashboard_translation.py`, `compile_dashboard_metric` accepts `COUNT`, `SUM`, `AVG`, `MIN` and `MAX` of a physical column, plus `AVG` of one DATEDIFF duration calculation (`DURATION`). Add your case, returning the same structure as the existing branches with its own `rule` name. Test it in `tests/test_dashboard_translation.py`.
 
 Then plan a workbook that uses it:
 
 ```bash
-./migrate plan --source inputs/countd_test.twb --name countd-1 --tableau-export inputs/countd_test.tsv
+./migrate plan --source inputs/countd_test.twb --name countd-1 --validation inputs/countd_profile.json
 ```
 
-`--tableau-export` only builds automatic profiles for `COUNT`. For anything else, write a [validation profile](add-a-validation-profile.md).
+Use `--validation` with a [validation profile](add-a-validation-profile.md) you write. `--tableau-export` only builds automatic profiles for plain `COUNT`.
 
 ### 6. Qualify against real Strategy
 

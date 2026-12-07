@@ -545,11 +545,19 @@ def doctor(root, console, pipeline, live):
         "STRATEGY_WAREHOUSE_DATASOURCE_ID",
         "POC_READER_PASSWORD",
     ]:
+        value = values.get(key) or ""
+        placeholder = value.startswith("REPLACE_")
         checks.append(
             {
                 "check": key,
-                "available": bool(values.get(key)),
-                "detail": "Configured" if values.get(key) else "Missing configuration",
+                "available": bool(value) and not placeholder,
+                "detail": (
+                    "Still the .env.example placeholder"
+                    if placeholder
+                    else "Configured"
+                    if value
+                    else "Missing configuration"
+                ),
             }
         )
     auth = bool(

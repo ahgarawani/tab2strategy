@@ -59,3 +59,14 @@ Thumbs.db
 /tools/training/build_study_pack.py
 /tools/training/prepare_course_exercises.py
 /tools/training/prepare_focused_course_resources.py
+
+# Research and qualification utilities kept locally, outside the shared tool
+/tools/qualification/
+/tools/training/
+/config/generalization_estate.json
+/config/stress_estate.json
+/config/nyc311_*
+/config/contract_count_validation.*
+/config/training_finance_validation.*
+/config/mixed_requests.json
+/config/mixed_requests_references.sql

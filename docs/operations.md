@@ -68,3 +68,25 @@ The first execution verifies the existing model and reconciles its results. `res
 Run files live in `outputs/runs/<name>/`. `./migrate artifacts requests` lists them, and `./migrate --json status requests` gives machine-readable status.
 
 The mixed, SQL, workbook and zoned workflows have different prerequisites and stage sequences. Read the [route table](architecture.md#route-and-stage-selection) and the command's `--help` before choosing one. For error messages, see [Troubleshooting](troubleshooting.md).
+
+## Using the terminal screen
+
+`./migrate` with no arguments opens a terminal screen with the same operations as the commands. Each form shows the equivalent command (F6), so you can repeat it in a script.
+
+| Key | Action |
+| --- | --- |
+| Tab / arrow keys | Move between pages and items |
+| Enter | Open the selected item; in a form, edit the field |
+| D | Raw data of the selected item |
+| / | Filter the list (submit empty text to clear) |
+| N | New plan |
+| G | Run or resume the selected run. **Writes to Strategy**; a confirmation screen comes first |
+| F2 | All operations, including debugging and tools |
+| F3 | Output of the last operation |
+| F5 / F6 | Submit a form / show its command line |
+| F8 | Environment checks |
+| ? / F1 | Keyboard help / reference help |
+| Esc | Back. At the top level it exits |
+| Q | Exit |
+
+Known rough edges are listed in [Gaps and next steps](roadmap.md#the-terminal-screen-tui).

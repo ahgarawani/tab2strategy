@@ -114,3 +114,5 @@ Record the run name, the result and any limitation in the pull request. If Strat
 ```
 
 Then update [Concepts → What is supported today](../concepts.md#what-is-supported-today).
+
+See also: [Code walkthrough](../code-walkthrough.md) · [Design decisions](../decisions.md) · [Gaps and next steps](../roadmap.md#the-intermediate-representation-ir)

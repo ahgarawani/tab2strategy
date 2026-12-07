@@ -19,3 +19,5 @@ through the public visualization-data endpoint. Data is synthetic warehouse bill
 counts (95,000 invoices across three channels). It records a category on the column
 axis, a topology unsupported by the pinned SDK cube parser. It is a real target
 response, not Tableau execution evidence.
+
+See also: [How to write a test](../../docs/how-to/write-a-test.md) · [Development guide: tests](../../docs/development.md#tests)

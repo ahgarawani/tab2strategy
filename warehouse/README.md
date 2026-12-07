@@ -23,3 +23,5 @@ Provisioning (`stc_migration/interfaces/platform_cli.py`, `provision`) creates t
 - `poc_migration_ro` for this tool's reference queries.
 
 When you add a schema, add it to the grant list there too.
+
+See also: [Set up on Windows](../docs/setup-windows.md#6-run-the-setup-script) · [SDS setup](../docs/sds-setup.md) · [Troubleshooting](../docs/troubleshooting.md)

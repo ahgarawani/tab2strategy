@@ -14,3 +14,5 @@ Synthetic material for learning and testing the tool. It contains no STC data. E
 The [tutorial](../docs/tutorial.md) uses all of them. `tests/test_examples.py` checks that they keep behaving as described. If you change an example, update both.
 
 Tableau Desktop opens these workbooks against the local warehouse at `127.0.0.1:54329`, database `stc_poc`, user `poc_tableau_ro`.
+
+See also: [Tutorial](../docs/tutorial.md) · [Add a validation profile](../docs/how-to/add-a-validation-profile.md) · [warehouse/README](../warehouse/README.md)

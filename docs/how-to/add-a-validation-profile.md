@@ -84,3 +84,5 @@ Results are written to the run's `validation` folders. See them with `./migrate 
 | `Tableau crosstab header differs from profile` | Make `header` match the file's first row exactly, including empty strings. |
 | `Validation profile is for a different physical source` | `source_table` doesn't match the workbook's table. |
 | `Requested validation metric is absent from the model` | A `metric_columns` key isn't a metric caption in the model. Check `./migrate inspect my-run model-plan`. |
+
+See also: [Concepts: validation profile](../concepts.md) · [Tutorial](../tutorial.md) · [Troubleshooting](../troubleshooting.md) · [Support a new calculation](support-a-new-calculation.md)

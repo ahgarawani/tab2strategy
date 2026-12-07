@@ -1,6 +1,6 @@
 # Architecture
 
-This page is the design reference: how the code is layered, which route runs which stages, and what each run stores. For a gentler start, read [Concepts](concepts.md) and the [development guide](development.md).
+This page is the design reference: how the code is layered, which route runs which stages, and what each run stores. For a gentler start, read [Concepts](concepts.md) and the [development guide](development.md). The reasons behind the design are in [Design decisions](decisions.md), and the [code walkthrough](code-walkthrough.md) follows one run through the functions.
 
 Software terms used below:
 
@@ -37,7 +37,7 @@ flowchart LR
     A --> F["Run files and inventory"]
 ```
 
-The checkout launcher `./migrate`, the installed `stc-migrate` command and `python -m stc_migration` all enter the same console. For a named run, the interface constructs a pipeline with a workspace and console. The composition root supplies its external operations. Other console commands, including inventory and standalone workers, can call their adapters directly. [Console](../stc_migration/interfaces/control_cli.py) · [Composition root](../stc_migration/bootstrap.py)
+The launcher `./migrate` and `python -m stc_migration` enter the same console. For a named run, the interface constructs a pipeline with a workspace and console. The composition root supplies its external operations. Other console commands, including inventory and standalone workers, can call their adapters directly. [Console](../stc_migration/interfaces/control_cli.py) · [Composition root](../stc_migration/bootstrap.py)
 
 | Component | Contract and concrete behavior |
 | --- | --- |
@@ -52,6 +52,49 @@ The checkout launcher `./migrate`, the installed `stc-migrate` command and `pyth
 2. **Compile the route.** The planner resolves the selected chart to its worksheet, fields and metrics. For the default Mosaic route it accepts one unfiltered horizontal bar with a qualified metric. It writes semantic and visual previews with target IDs unresolved. A rejected plan keeps its extraction and a review reason.
 3. **Pin the references.** A supplied validation profile associates warehouse SQL, group keys, metric aliases, tolerances and Tableau exports. The simple supported route can derive a profile from an export. The run stores snapshots and digests. A plan awaiting references enters `needs_reference`. A plan with accepted references enters `ready`.
 4. **Verify the binding.** Workbook-wide assessment follows worksheet datasource references to physical tables and matches the configured Strategy datasource ID and the complete set of schema-qualified tables. A mixed profile must identify an eligible base model. Missing or unverifiable source identity requires review. Schema onboarding is a separate operator action. [Workbook routing](../stc_migration/application/workbook_run.py) · [Stage construction](../stc_migration/adapters/execution/stage_plans.py)
+
+### The workbook IR
+
+`extraction/workbook_ir.json` is the tool's record of the workbook, produced by `normalize()` in [`domain/workbook.py`](../stc_migration/domain/workbook.py):
+
+```mermaid
+classDiagram
+    class Workbook {
+        ir_version
+        source_sha256
+        source_key
+        source_risks
+    }
+    class Source {
+        id
+        name
+        table
+        joins
+        custom_sql
+    }
+    class Field {
+        id
+        datasource_id
+        caption
+        role
+        datatype
+        formula
+        dependency_ids
+        unresolved_references
+    }
+    class Worksheet["worksheets (dict)"]
+    class Dashboard["dashboards (dict)"]
+    class Parameter["parameters (dict)"]
+    Workbook "1" --> "*" Source : sources
+    Workbook "1" --> "*" Field : fields
+    Field "*" ..> "1" Source : datasource_id
+    Field "*" ..> "*" Field : dependency_ids
+    Workbook "1" --> "*" Worksheet
+    Workbook "1" --> "*" Dashboard
+    Workbook "1" --> "*" Parameter
+```
+
+`Workbook`, `Source` and `Field` are typed classes. A field belongs to one source through `datasource_id`, and a calculation lists the fields it uses in `dependency_ids`. Worksheets, dashboards and parameters are still plain dictionaries. [Gaps and next steps](roadmap.md#the-intermediate-representation-ir) lists what the IR needs before coverage can grow.
 
 ## Route and stage selection
 
@@ -87,6 +130,26 @@ Qualification experiments and local exercises may add their own folders here. Pr
 | `model/deployment.json`, `dashboard/dashboard.json` | Which target IDs and adapter checkpoints belong to this run? |
 | `dashboard/visual-recipe.json`, `dashboard/validation/reconciliation.json` | How was the visual authored and what did the saved dashboard return? |
 
+```mermaid
+sequenceDiagram
+    participant P as MigrationPipeline.run
+    participant J as run.json (journal)
+    participant X as run_process
+    participant W as Worker process
+    participant S as Strategy
+    P->>P: take lock, reload state, verify pinned digests
+    P->>J: stage = running
+    P->>X: command for the stage
+    X->>W: start python -m ...commands.worker
+    W->>W: journal step as pending
+    W->>S: REST call / editor action
+    S-->>W: result
+    W->>W: journal step as done (or outcome_unknown)
+    W-->>X: exit code, log lines (redacted)
+    X-->>P: exit code
+    P->>J: stage = succeeded or failed
+```
+
 Execution reacquires the run lock, reloads state, verifies the original workbook and pinned snapshots, and checks the retirement ledger before starting a worker. Stage transitions use temporary-file replacement for the JSON journal. A nonzero exit records the diagnostic and stops subsequent stages. A keyboard interrupt marks the active stage interrupted. An external save can succeed before a local checkpoint is written, so recovery uses target IDs, worker journals and saved-object evidence to decide where to resume. The debugger can stop at a stage boundary and inspect or replay it. [Run store](../stc_migration/adapters/evidence/run_store.py) · [Debugger](operations.md#diagnose-resume-or-revise)
 
 Estate inventory lives in a separate SQLite database at `outputs/control/state.sqlite`. Its objects and findings support discovery, while decisions and events retain operator actions. For an individual execution, use the named run’s journal and reconciliation evidence. [Inventory adapter](../stc_migration/adapters/evidence/inventory.py)
@@ -113,6 +176,19 @@ stc_migration/
   resources/ossie/ pinned Ossie schema with licence and provenance
 ```
 
+```mermaid
+flowchart TB
+    subgraph I["interfaces: ./migrate, terminal screens, worker entry points"]
+        subgraph AD["adapters: Tableau files, Strategy, PostgreSQL, run folders"]
+            subgraph AP["application: workflow, stage order, reconciliation"]
+                D["domain: rules on plain values, no I/O"]
+            end
+        end
+    end
+```
+
+Each ring may use the rings inside it, never the ones outside. `bootstrap.py` is the one place that hands the application its adapters.
+
 `tests/test_architecture.py` enforces the dependency direction:
 
 - `domain` imports only `domain`.
@@ -121,9 +197,9 @@ stc_migration/
 - `domain` and `application` never import vendor SDKs, database drivers, `subprocess` or `sqlite3`.
 - Nothing in the package imports from `tools/`.
 
-## Package and checkout boundaries
+## Project folders
 
-The wheel contains the `stc_migration` package, the worker entry modules and the pinned Ossie schema with its provenance. An operator workspace owns inputs, configuration and run artifacts. An installed CLI uses the current directory by default. `STC_MIGRATION_WORKSPACE` selects an explicit workspace and is passed on to stage workers. The checkout launcher uses the repository as its workspace. [Package definition](../pyproject.toml) · [Workspace selection](../stc_migration/workspace.py)
+The tool runs from this folder; it is not installed as a pip package. Dependencies are listed in `requirements.txt` (offline work), `requirements-dev.txt` (tests and linting) and `requirements-live.txt` (Strategy SDK, browser automation, screenshot comparison). The folder is also the workspace: `inputs/`, `outputs/`, `config/` and `.env` live here. Stage workers receive the same folder through `STC_MIGRATION_WORKSPACE`. [Workspace selection](../stc_migration/workspace.py)
 
 | Checkout location | Owner and purpose |
 | --- | --- |

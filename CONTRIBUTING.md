@@ -12,4 +12,4 @@ The full guide is [docs/development.md](docs/development.md). In short:
    - the commands you ran;
    - any live Strategy checks still outstanding.
 
-Changes to conversion rules must follow the policy in [AGENTS.md](AGENTS.md) and [Rules that protect the migration](docs/development.md#rules-that-protect-the-migration).
+Changes to conversion rules must follow the [migration policy](docs/migration-policy.md) and [Rules that protect the migration](docs/development.md#rules-that-protect-the-migration). Before changing a design choice, read [Design decisions](docs/decisions.md).

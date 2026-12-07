@@ -10,6 +10,28 @@ Rebuilding a Tableau dashboard in Strategy by hand is slow. Worse, the numbers c
 2. **Rebuilds** the supported parts in Strategy, using fixed rules.
 3. **Proves** the result by comparing the numbers three ways. Anything it cannot convert or prove goes to a review list for a person to decide.
 
+```mermaid
+flowchart TB
+    subgraph OFF["Offline: plan"]
+        direction LR
+        TW["Tableau workbook"] --> E["Extract definitions"]
+        E --> PL["Preview rules"]
+        PL --> PIN["Pin references"]
+        REF["SQL and Tableau export"] --> PIN
+        PL -.-> RV["Review unsupported cases"]
+    end
+    subgraph LIVE["Live: run"]
+        direction LR
+        M["Verify model"] --> MC["Check model values"]
+        MC --> DB["Create dashboard"]
+        DB --> V["Author chart"]
+        V --> DC["Check saved chart"]
+    end
+    OFF --> LIVE
+```
+
+Everything up to *pin references* is offline. From *model* on, stages talk to Strategy.
+
 ## How Tableau objects map to Strategy
 
 | In Tableau | In this tool | In Strategy |
@@ -84,6 +106,24 @@ The `sql` route skips `model` and `model-check`.
 | Interrupted (`interrupted`) | Execution was stopped part way. | Inspect before resuming |
 | Configured stages passed (`succeeded`) | Every stage succeeded. | Review the evidence and acceptance checks |
 
+```mermaid
+stateDiagram-v2
+    [*] --> planning: ./migrate plan
+    planning --> needs_review: something cannot be converted
+    planning --> needs_reference: no Tableau export yet
+    planning --> ready
+    needs_reference --> ready: ./migrate configure
+    ready --> running: ./migrate run
+    running --> awaiting_next_stage: --until reached
+    running --> failed
+    running --> interrupted
+    running --> succeeded
+    awaiting_next_stage --> running: ./migrate resume
+    failed --> running: fix, then resume
+    interrupted --> running: resume
+    succeeded --> [*]
+```
+
 ## What is supported today
 
 Supported means converted automatically *and* checked against real Strategy behaviour.
@@ -110,3 +150,5 @@ To extend this list, see [Support a new calculation](how-to/support-a-new-calcul
 - **Serve mode:** how a Mosaic model serves data. `in_memory` (cached) loads the data into Strategy. `connect_live` queries the warehouse on every request. Some rules are verified for only one mode; the default route uses `in_memory`.
 - **Datasource ID:** Strategy's identifier for its connection to the warehouse, set as `STRATEGY_WAREHOUSE_DATASOURCE_ID` in `.env`. Models are matched by this ID, never by name.
 - **Workspace:** the folder that holds `inputs/`, `config/` and `outputs/`. With `./migrate` it is the project folder.
+
+Next: try the [tutorial](tutorial.md), or read the [design decisions](decisions.md) behind these ideas.

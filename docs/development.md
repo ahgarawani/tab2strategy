@@ -26,23 +26,27 @@ In BI terms:
 
 ## Where to change what
 
+New to the code? Read the [code walkthrough](code-walkthrough.md) first: it follows one run through these files.
+
 | You want to change… | Look in |
 | --- | --- |
-| Which Tableau calculations are converted, and how | `domain/formulas.py` (grammar), `domain/workbook.py` (`compile_workbook`). Then follow [Support a new calculation](how-to/support-a-new-calculation.md). |
-| How the Mosaic model, attributes and metrics are planned or deployed | `adapters/strategy/deploy.py` (`plan_model`, `Deployment`) |
-| Which charts and dashboard metrics are accepted | `adapters/translation/dashboard_translation.py`, `adapters/execution/stage_plans.py` (`preview_dashboard`) |
-| How workbook XML is read | `adapters/tableau/workbook_xml.py` |
-| Stage order, run states, reference pinning | `application/pipeline.py` |
-| How numbers are compared (keys, tolerances, NULLs) | `domain/reconciliation.py`, `application/reconciliation.py`, `application/reconcile_mosaic.py`, `application/reconcile_dashboard.py` |
+| Which Tableau calculations are converted, and how | [`domain/formulas.py`](../stc_migration/domain/formulas.py) (grammar), [`domain/workbook.py`](../stc_migration/domain/workbook.py) (`compile_workbook`). Then follow [Support a new calculation](how-to/support-a-new-calculation.md). |
+| How the Mosaic model, attributes and metrics are planned or deployed | [`adapters/strategy/deploy.py`](../stc_migration/adapters/strategy/deploy.py) (`plan_model`, `Deployment`) |
+| Which charts and dashboard metrics are accepted | [`adapters/translation/dashboard_translation.py`](../stc_migration/adapters/translation/dashboard_translation.py), [`adapters/execution/stage_plans.py`](../stc_migration/adapters/execution/stage_plans.py) (`preview_dashboard`) |
+| How workbook XML is read | [`adapters/tableau/workbook_xml.py`](../stc_migration/adapters/tableau/workbook_xml.py) |
+| Stage order, run states, reference pinning | [`application/pipeline.py`](../stc_migration/application/pipeline.py) |
+| How numbers are compared (keys, tolerances, NULLs) | [`domain/reconciliation.py`](../stc_migration/domain/reconciliation.py), [`application/reconciliation.py`](../stc_migration/application/reconciliation.py), [`application/reconcile_mosaic.py`](../stc_migration/application/reconcile_mosaic.py), [`application/reconcile_dashboard.py`](../stc_migration/application/reconcile_dashboard.py) |
 | What a stage actually does in Strategy | `adapters/workers/<stage worker>.py` |
-| Strategy sign-in, REST calls, queries | `adapters/strategy/sdk.py`, `model.py`, `query.py`, `dashboard.py` |
-| Chart authoring in the Library editor | `adapters/strategy/library_ui.py` |
-| Settings read from `.env` | `adapters/environment/settings_file.py` lists every setting with its explanation. After adding one, regenerate the template: `./dev env --print-example > .env.example` (a test checks they match). |
-| Command names, options and help text | `interfaces/control_cli.py`, `interfaces/interface_catalog.py` |
-| Terminal screens, glossary entries | `interfaces/terminal_workspace.py`, `interfaces/glossary.py` |
+| Strategy sign-in, REST calls, queries | [`adapters/strategy/sdk.py`](../stc_migration/adapters/strategy/sdk.py), `model.py`, `query.py`, `dashboard.py` |
+| Chart authoring in the Library editor | [`adapters/strategy/library_ui.py`](../stc_migration/adapters/strategy/library_ui.py) |
+| Settings read from `.env` | [`adapters/environment/settings_file.py`](../stc_migration/adapters/environment/settings_file.py) lists every setting with its explanation. After adding one, regenerate the template: `./dev env --print-example > .env.example` (a test checks they match). |
+| Command names, options and help text | [`interfaces/control_cli.py`](../stc_migration/interfaces/control_cli.py), [`interfaces/interface_catalog.py`](../stc_migration/interfaces/interface_catalog.py) |
+| Terminal screens, glossary entries | [`interfaces/terminal_workspace.py`](../stc_migration/interfaces/terminal_workspace.py), [`interfaces/glossary.py`](../stc_migration/interfaces/glossary.py) |
 | Warehouse tables and demo data | `warehouse/*.sql` (see [warehouse/README](../warehouse/README.md)) |
+| A new chart type | [Add a chart type](how-to/add-a-chart-type.md) |
+| A new stage or `./migrate` command | [Add a stage or a command](how-to/add-a-stage-or-command.md) |
 
-To trace a command, start at its `add_parser` line in `interfaces/control_cli.py` and follow the function it calls.
+To trace a command, start at its `add_parser` line in [`interfaces/control_cli.py`](../stc_migration/interfaces/control_cli.py) and follow the function it calls.
 
 ## Day-to-day workflow
 
@@ -106,7 +110,7 @@ Then open a pull request. In its description, say:
 | Skipped because… | To include them |
 | --- | --- |
 | Strategy SDK not installed (also reported as a missing "DataFrame dependency") | `./dev setup --live` |
-| Image comparison library not installed | `.venv/bin/python -m pip install -e ".[visual]"` |
+| Image comparison library not installed | `./dev setup --live` |
 | Local PostgreSQL contract not requested | start the warehouse, then `RUN_POSTGRES_CONTRACT=1 ./dev test` |
 
 Test files by area:
@@ -124,7 +128,7 @@ Test files by area:
 
 ## Rules that protect the migration
 
-These come from the project policy in `AGENTS.md`. Reviews check them.
+These come from the [migration policy](migration-policy.md). Reviews check them.
 
 - **Never guess.** If a rule does not match exactly, the item goes to review with a reason. A "probably right" conversion is a defect.
 - **Preserve meaning.** Aggregation, NULL handling, filters and grain must stay the same. When you change a rule, add a test whose inputs give different answers under the old and new behaviour.
@@ -145,6 +149,8 @@ These come from the project policy in `AGENTS.md`. Reviews check them.
 | `git log --oneline -20` | Recent history |
 | `git blame <file>` | Who changed each line. `./dev setup` configures git to skip the one-off bulk formatting commit. |
 
-## Installing the tool elsewhere
+## Further reading
 
-The project is also a normal Python package. `python -m pip install .` provides an `stc-migrate` command equivalent to `./migrate`. An installed copy uses the current folder as its workspace, or the folder named by `STC_MIGRATION_WORKSPACE`. Optional parts are extras: `.[strategy]`, `.[ui]`, `.[visual]` and `.[dev]`.
+- [Design decisions](decisions.md): why the tool is built this way.
+- [Gaps and next steps](roadmap.md): what is missing and the recommended order of work.
+- [Architecture](architecture.md): layers, routes and run files in detail.

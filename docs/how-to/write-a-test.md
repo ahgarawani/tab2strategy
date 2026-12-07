@@ -78,3 +78,5 @@ In VS Code, open the **Testing** panel, find the test and click run, or debug to
 - **Keep tests offline.** Don't read `.env`, call Strategy or rely on files in `outputs/`. Use `tempfile.TemporaryDirectory()` for files.
 - **Add fixtures carefully.** A new Strategy response fixture must be real, sanitized (no tokens, cookies, passwords or STC data) and described in `tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md`.
 - **Mark optional dependencies.** If a test needs the Strategy SDK, decorate the class with `@unittest.skipUnless(importlib.util.find_spec("mstrio"), "...")`, like the existing ones.
+
+See also: [Development guide: tests](../development.md#tests) · [Strategy response fixtures and their provenance](../../tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md) · [Support a new calculation](support-a-new-calculation.md) · [Add a chart type](add-a-chart-type.md)

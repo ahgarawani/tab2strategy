@@ -2,7 +2,7 @@
 
 This tool moves Tableau dashboards to Strategy and proves the numbers still match.
 
-It reads a Tableau workbook file (`.twb` or `.twbx`). From the workbook it works out which fields, calculations and charts can be rebuilt in Strategy. It then rebuilds them as a Strategy Mosaic model and dashboard. Last, it compares what the saved Strategy objects return with the PostgreSQL warehouse and with an export taken from Tableau. Anything it cannot convert with certainty goes on a review list. It never guesses. There is no AI in the migration itself: the same inputs always give the same result.
+It reads a Tableau workbook file (`.twb` or `.twbx`). From the workbook it works out which fields, calculations and charts can be rebuilt in Strategy. On the default route, it verifies an existing Mosaic model and builds a Strategy dashboard against it. Last, it compares what the saved Strategy objects return with the PostgreSQL warehouse and with an export taken from Tableau. Anything it cannot convert with certainty goes on a review list. It never guesses. There is no AI in the migration itself: the same inputs always give the same result.
 
 The project is a proof of concept. It supports a deliberately small set of patterns well, and reports everything else clearly. See [what is supported today](docs/concepts.md#what-is-supported-today).
 
@@ -10,7 +10,7 @@ The project is a proof of concept. It supports a deliberately small set of patte
 
 | Kind | Commands | Effect |
 | --- | --- | --- |
-| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `artifacts`, `glossary`, `./dev test` | Read local files only. Safe to run any time. |
+| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `artifacts`, `glossary`, `./dev test` | Use local files. Planning writes run artifacts under `outputs/`. |
 | Live, read-only | `doctor --live`, `validate` | Contact Strategy to read and query. Nothing is created. |
 | Live, writes | `run`, `resume`, `run-workbook`, `run-zoned`, `debug … step`, `debug … continue`, `debug … rerun` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
 
@@ -35,6 +35,7 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 | I want to… | Read |
 | --- | --- |
 | Understand what the tool does and its vocabulary | [Concepts](docs/concepts.md) |
+| Know the rules every migration must follow | [Migration policy](docs/migration-policy.md) |
 | Set up my Windows laptop | [Set up on Windows](docs/setup-windows.md) |
 | Try a first migration with the example workbook | [Tutorial](docs/tutorial.md) |
 | Plan, run, check or recover a real migration | [Operator guide](docs/operations.md) |
@@ -44,19 +45,26 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 | Add a validation profile | [How-to](docs/how-to/add-a-validation-profile.md) |
 | Support a new Tableau calculation | [How-to](docs/how-to/support-a-new-calculation.md) |
 | Write or fix a test | [How-to](docs/how-to/write-a-test.md) |
-| See how the code is organized and why | [Architecture](docs/architecture.md) |
+| See how the code is organized | [Architecture](docs/architecture.md) |
+| Follow one run through the code | [Code walkthrough](docs/code-walkthrough.md) |
+| Understand why it was built this way | [Design decisions](docs/decisions.md) |
+| Add a chart type | [How-to](docs/how-to/add-a-chart-type.md) |
+| Add a stage or a `./migrate` command | [How-to](docs/how-to/add-a-stage-or-command.md) |
+| Know what is missing and what comes next | [Gaps and next steps](docs/roadmap.md) |
+| Contribute a change | [Contributing](CONTRIBUTING.md) |
 
 ## What is in this repository
 
 | Path | Contents |
 | --- | --- |
 | `stc_migration/` | The application. [Architecture](docs/architecture.md) explains its four layers. |
-| `tests/` | Offline automated tests, plus `fixtures/` with sanitized Strategy responses. |
-| `examples/` | Synthetic workbooks, a genuine Tableau export and a validation profile for the tutorial. |
+| `tests/` | Offline automated tests, plus `fixtures/` with sanitized Strategy responses ([provenance](tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md)). |
+| `examples/` | Synthetic workbooks, a genuine Tableau export and a validation profile for the tutorial. [examples/README](examples/README.md) |
 | `config/` | Inventory settings and the synthetic pilot catalog. [config/README](config/README.md) |
-| `warehouse/` | PostgreSQL schema and demo data, loaded when the warehouse first starts. |
+| `warehouse/` | PostgreSQL schema and demo data, loaded when the warehouse first starts. [warehouse/README](warehouse/README.md) |
 | `tools/` | Operator scripts for SDS and Strategy checks. [tools/README](tools/README.md) |
 | `docs/` | The guides listed above. |
+| [AGENTS.md](AGENTS.md) | Short notes for AI coding assistants; points to the [migration policy](docs/migration-policy.md). |
 | `init`, `migrate`, `dev` | Launchers: `./init` sets everything up, `./migrate` runs migrations, `./dev` runs developer tasks. |
 | `docker-compose*.yml`, `Dockerfile` | The local warehouse and optional SDS and Tableau Server containers. |
 | `inputs/`, `outputs/`, `secrets/` | Your local workbooks, run records and vendor files. Git ignores their contents. |

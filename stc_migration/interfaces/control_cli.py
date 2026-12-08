@@ -8,6 +8,7 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import os
 import sys
 import textwrap
 
@@ -290,6 +291,21 @@ def build_parser():
     inventory.add_argument("--state")
     show = sub.add_parser("show", help="Read full inventory object details")
     show.add_argument("id", help="Framework object ID printed by ./migrate list --json")
+    settings = sub.add_parser("settings", help="List the settings in .env, or check and change one")
+    settings.add_argument(
+        "key",
+        nargs="?",
+        help="Setting name, for example STRATEGY_PROJECT_ID; leave out to list all",
+    )
+    settings.add_argument(
+        "value",
+        nargs="?",
+        help="New value. For a password use --stdin, so it stays out of your shell history",
+    )
+    settings.add_argument(
+        "--stdin", action="store_true", help="Read the new value from standard input"
+    )
+    settings.add_argument("--clear", action="store_true", help="Empty the setting")
     progress = sub.add_parser(
         "progress", help="Show a dashboard's migration steps and what can be automated"
     )
@@ -569,11 +585,11 @@ def doctor(root, console, pipeline, live):
                 "check": key,
                 "available": bool(value) and not placeholder,
                 "detail": (
-                    "Still the .env.example placeholder; run ./dev env"
+                    "Still the .env.example placeholder; run ./dev env --review"
                     if placeholder
                     else "Configured"
                     if value
-                    else "Missing; set it with ./dev env"
+                    else "Missing; set it on the Settings tab, or with ./dev env"
                 ),
             }
         )
@@ -622,15 +638,26 @@ def doctor(root, console, pipeline, live):
                 "detail": "Read-only discovery; see " + str(log),
             }
         )
+    from stc_migration.interfaces.operator_warnings import BLOCKING, operator_warnings
+
+    warnings = operator_warnings(root)
     if console.json_mode:
         console.emit(
             {
+                "warnings": warnings,
                 "checks": checks,
                 "scope": "Local checks"
                 + (" plus live Strategy discovery" if live else "; no vendor contact"),
             }
         )
     else:
+        if warnings:
+            console.say("What would stop or limit work", "title")
+            for w in warnings:
+                mark = "STOPS " if w["severity"] == BLOCKING else "LIMITS"
+                console.say(f"{mark} {w['problem']}", "warning")
+                console.say(f"       Affects: {w['stops']} Fix: {w['fix']}", "muted")
+            console.say()
         console.say("Environment checks", "title")
         for c in checks:
             console.say(
@@ -640,7 +667,95 @@ def doctor(root, console, pipeline, live):
         console.say(
             "No dependency is installed and no container is started automatically.", "muted"
         )
-    return 0 if all(c["available"] for c in checks if c["check"] != "Docker executable") else 2
+    passed = all(c["available"] for c in checks if c["check"] != "Docker executable")
+    return 0 if passed and not any(w["severity"] == BLOCKING for w in warnings) else 2
+
+
+def settings_command(root, console, args):
+    """List the settings, show one, or check and save a new value: the Settings tab's rules."""
+    from stc_migration.adapters.environment import settings_file
+
+    path = settings_path(root)
+    values = settings_file.read(path)
+
+    def describe(setting):
+        value = values.get(setting.key, "")
+        problem = settings_file.check(setting, value) if value else None
+        return {
+            "key": setting.key,
+            "label": settings_file.LABELS[setting.key],
+            "group": setting.group,
+            # Secrets are never printed, not even in JSON.
+            "value": ("set" if value else "") if setting.is_secret else value,
+            "secret": setting.is_secret,
+            "problem": problem,
+            "read_only": setting.group in settings_file.READ_ONLY_GROUPS,
+            "help": setting.help,
+        }
+
+    if not args.key:
+        if args.value or args.stdin or args.clear:
+            raise PipelineError("Name the setting to change, for example STRATEGY_PROJECT_ID.")
+        rows = [describe(s) for s in settings_file.SETTINGS]
+        if console.json_mode:
+            console.emit(rows)
+        else:
+            console.table(
+                ["SETTING", "NAME", "VALUE", "CHECK"],
+                [
+                    (
+                        r["key"],
+                        r["label"],
+                        ("hidden, set" if r["value"] else "not set")
+                        if r["secret"]
+                        else r["value"] or "not set",
+                        f"! {r['problem']}" if r["problem"] else "ok" if r["value"] else "empty",
+                    )
+                    for r in rows
+                ],
+            )
+            if not path.is_file():
+                console.say(
+                    "There is no .env yet. Run ./init, or ./dev env, to create it.", "warning"
+                )
+        return 0
+    setting = settings_file.BY_KEY.get(args.key.upper())
+    if setting is None:
+        raise PipelineError(f"Unknown setting {args.key}. ./migrate settings lists them all.")
+    changes = sum(bool(x) for x in (args.value is not None, args.stdin, args.clear))
+    if changes > 1:
+        raise PipelineError("Give the new value one way: as an argument, --stdin or --clear.")
+    if not changes:
+        row = describe(setting)
+        if console.json_mode:
+            console.emit(row)
+        else:
+            shown = (
+                ("hidden, set" if row["value"] else "not set") if row["secret"] else row["value"]
+            )
+            console.say(f"{row['label']} ({row['key']}): {shown or 'not set'}")
+            console.say(row["help"], "muted")
+            if row["problem"]:
+                console.say(f"Problem: {row['problem']}", "warning")
+        return 0
+    if args.stdin:
+        value = sys.stdin.readline().rstrip("\r\n")
+    else:
+        value = "" if args.clear else args.value
+    problem = settings_file.update(path, setting.key, value)
+    label = settings_file.LABELS[setting.key]
+    if problem:
+        raise PipelineError(f"{label} not saved: {problem}.")
+    result = {"saved": setting.key, "backup": str(path.with_name(path.name + ".backup"))}
+    if console.json_mode:
+        console.emit(result)
+    else:
+        console.say(f"Saved {label}. The previous file is kept as .env.backup.", "good")
+        if setting.key in os.environ:
+            console.say(
+                f"An exported {setting.key} still replaces this value in this terminal.", "warning"
+            )
+    return 0
 
 
 def tui(root, console):
@@ -795,6 +910,18 @@ def main(argv=None, root=None):
             return 0
         if args.command == "doctor":
             return doctor(root, console, pipeline, args.live)
+        writes = args.command in ("run", "resume", "run-workbook", "run-zoned") or (
+            args.command == "debug"
+            and getattr(args, "action", None) in ("step", "continue", "rerun")
+        )
+        if writes:
+            from stc_migration.interfaces.operator_warnings import BLOCKING, operator_warnings
+
+            for warning in operator_warnings(root):
+                if warning["severity"] == BLOCKING:
+                    console.say(
+                        f"Warning: {warning['problem']} {warning['fix']}", "warning", progress=True
+                    )
         if args.command == "assess":
             from stc_migration.interfaces.workbook_assessment import assess_workbook
 
@@ -1093,6 +1220,8 @@ def main(argv=None, root=None):
                     "Unknown object ID. Refresh with ./migrate sync and copy an ID from ./migrate list --json."
                 )
             console.emit(data) if json_mode else console.document(data)
+        elif args.command == "settings":
+            return settings_command(root, console, args)
         elif args.command == "progress":
             from stc_migration.interfaces.dashboard_progress import (
                 dashboard_progress,

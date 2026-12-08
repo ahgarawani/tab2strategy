@@ -83,7 +83,8 @@ The mixed, SQL, workbook and zoned workflows have different prerequisites and st
 All settings live in one file, `.env`, created by `./init` or `./dev env`. There is no second settings file. A variable exported in the shell still takes precedence for that session; the Settings tab and `./migrate doctor` say when one does.
 
 - In the terminal screen (`./migrate`), open the **Settings** tab, select a setting and press **Enter**. The value is checked before it is saved, and the previous file is kept as `.env.backup`. Passwords are never shown, and are typed as dots. The warehouse settings are read-only there, because the warehouse was created with them.
-- From the command line, `./dev env` walks through every setting, and `./dev env --review` includes the warehouse settings.
+- From the command line, `./migrate settings` lists every setting with passwords hidden. `./migrate settings STRATEGY_PROJECT_ID <value>` checks and saves one value, with the same rules and backup as the Settings tab. For a password, pipe it in with `--stdin` so it stays out of your shell history: `read -s P && printf %s "$P" | ./migrate settings STRATEGY_PASSWORD --stdin`. `--clear` empties a setting.
+- `./dev env` walks through every setting with questions, and `./dev env --review` includes the warehouse settings.
 
 To migrate into a different Strategy project, change the project ID, warehouse datasource ID and blank dashboard template ID on the Settings tab. Get the IDs from the project owner. A running operation keeps the values it started with, so the Settings tab refuses changes while one runs.
 
@@ -93,7 +94,7 @@ For the zoned route, the selected project must already contain the published Mos
 
 `./migrate` with no arguments opens a terminal screen with the same operations as the commands. Each form shows the equivalent command (F6), so you can repeat it in a script.
 
-The tabs are **Overview**, **Workbooks**, **Runs**, **Reviews**, **Files**, **Settings**, **Checks** and **Help**. The Overview counts dashboards by status: Done, In progress, Ready to run, Needs attention and Not started. Press **Enter** on a status to list those dashboards. The **Help** tab starts with short guides and the words you will meet; topics for developers are folded into its last row.
+The tabs are **Overview**, **Workbooks**, **Runs**, **Reviews**, **Files**, **Settings**, **Checks** and **Help**. The Overview counts dashboards by status: Done, In progress, Ready to run, Needs attention and Not started. Press **Enter** on a status to list those dashboards. When a setting or part of the setup is missing, a line under the tabs says so: red when runs that write to Strategy would fail, yellow when only some work is limited (for example, the warehouse is not running). **F8** opens the **Checks** tab, which lists each problem, what it affects and how to fix it. `./migrate doctor` prints the same list, and commands that write to Strategy print the problems that would stop them before they start. The **Help** tab starts with short guides and the words you will meet; topics for developers are folded into its last row.
 
 Select a dashboard on the Workbooks tab, and the details pane shows the [seven migration steps](concepts.md#the-migration-steps) as a checklist: which are done, which one holds it up and why, and what to do next. Below the steps it lists the dashboard's metrics and charts, and says which the tool can rebuild on its own and which need a person. `./migrate progress "<dashboard>"` prints the same checklist, and `./migrate progress` lists every dashboard's status. Both read local files only.
 

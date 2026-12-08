@@ -12,7 +12,7 @@ Every setting lives in one file, `.env`. Change it on the Settings tab of the te
 
 | Kind | Commands | Effect |
 | --- | --- | --- |
-| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `progress`, `artifacts`, `glossary`, `./dev test` | Use local files. Planning writes run artifacts under `outputs/`. |
+| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `progress`, `settings`, `artifacts`, `glossary`, `./dev test` | Use local files. Planning writes run artifacts under `outputs/`. |
 | Live, read-only | `doctor --live`, `validate` | Contact Strategy to read and query. Nothing is created. |
 | Live, writes | `run`, `resume`, `run-workbook`, `run-zoned`, `debug … step`, `debug … continue`, `debug … rerun` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
 

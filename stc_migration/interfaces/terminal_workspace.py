@@ -29,6 +29,7 @@ from stc_migration.domain.progress import (
 )
 from stc_migration.interfaces.dashboard_progress import plain_reason, readiness_lines, render_lines
 from stc_migration.interfaces.interface_catalog import catalog
+from stc_migration.interfaces.operator_warnings import summary as operator_summary
 from stc_migration.interfaces.terminal_menu import put, edit_text, form, read_key
 from stc_migration.interfaces.console import MIGRATION_PROGRESS_PREFIX
 
@@ -305,8 +306,10 @@ class Workspace:
         self.forms = {}
         self.progress = None
         self.developer_help = False
+        self.warnings, self._warnings_at = [], None
         self._detail_key = None
         self.back_stack = []
+        self.refresh_warnings()
         self.reload()
 
     def query(self, argv):
@@ -568,10 +571,26 @@ class Workspace:
                     "Checks",
                     ("CHECK", "RESULT", "DETAIL"),
                     [],
-                    "Checks on this computer. L also checks the connection to Strategy (read-only).",
+                    "Problems first, then each check. L also checks the connection to Strategy "
+                    "(read-only).",
                 )
                 data = self.query(["doctor"])
+                self.warnings = data.get("warnings", [])
                 self.view.rows = [
+                    Row(
+                        "warning:" + w["key"],
+                        (
+                            w["problem"],
+                            "✗ Stops runs" if w["severity"] == "blocking" else "! Limits work",
+                            w["stops"],
+                        ),
+                        {
+                            **w,
+                            "check": "✗" if w["severity"] == "blocking" else "!",
+                        },
+                    )
+                    for w in self.warnings
+                ] + [
                     Row(
                         c["check"],
                         (
@@ -750,6 +769,18 @@ class Workspace:
         except Exception as error:
             return {"error": str(error)}
 
+    def refresh_warnings(self, force=False):
+        """Missing settings or setup that would stop or limit work, for the banner."""
+        now = time.monotonic()
+        if not force and self._warnings_at is not None and now - self._warnings_at < 20:
+            return
+        self._warnings_at = now
+        try:
+            data = self.query(["doctor"])
+        except Exception:
+            return
+        self.warnings = data.get("warnings", []) if isinstance(data, dict) else []
+
     def navigate(self, page, nested=False, inventory_scope=()):
         if nested:
             self.back_stack.append(
@@ -758,6 +789,7 @@ class Workspace:
         else:
             self.back_stack = []
             self.developer_help = False
+            self.refresh_warnings(force=page == "Tools")
             if page == "Inventory":
                 self.kind = "workbook"
         self.inventory_scope = inventory_scope
@@ -926,6 +958,23 @@ class Workspace:
             if data["detail"] != plain_reason(data["detail"]):
                 lines.append(f"  Recorded reason: {data['detail']}")
             return "\n".join(lines)
+        if self.page == "Tools" and "severity" in data:
+            stops = data["severity"] == "blocking"
+            return "\n".join(
+                [
+                    ("✗ " if stops else "! ") + data["problem"],
+                    "",
+                    "WHAT IT AFFECTS",
+                    data["stops"],
+                    "",
+                    "HOW TO FIX IT",
+                    data["fix"],
+                    "",
+                    "Runs that write to Strategy will fail until this is fixed."
+                    if stops
+                    else "Other work carries on; this part is unavailable or unchecked.",
+                ]
+            )
         if self.page == "Tools" and "check_mark" in data:
             return "\n".join(
                 [
@@ -1038,6 +1087,7 @@ class Workspace:
         if self.job and self.job.code is None:
             if self.job.poll() is not None:
                 self.message = result_message(self.job.argv, self.job.code, self.job.result)
+                self.refresh_warnings(force=True)
                 if (
                     self.job.code == 0
                     and isinstance(self.job.result, dict)
@@ -1475,6 +1525,7 @@ def edit_setting(screen, terminal, app, key):
         if problem
         else f"Saved {label}. The previous file is kept as .env.backup."
     )
+    app.refresh_warnings(force=True)
     app.reload()
 
 
@@ -1872,6 +1923,11 @@ def render(screen, terminal, app, tick):
             terminal.A_REVERSE | terminal.A_BOLD if i == active else terminal.A_BOLD,
         )
         x += len(labels[i]) + 1
+    banner = operator_summary(app.warnings)
+    if banner:
+        blocking = any(w["severity"] == "blocking" for w in app.warnings)
+        style = terminal.A_BOLD | (terminal.color_pair(3 if blocking else 4) if app.color else 0)
+        put(screen, 2, 1, fit_cell(("✗ " if blocking else "! ") + banner, w - 3), style)
     rows = app.visible_rows()
     count = f"{app.row + 1 if rows else 0}/{len(rows)}"
     title = (
@@ -1896,7 +1952,7 @@ def render(screen, terminal, app, tick):
         ratios = {
             "Inventory": (0.42, 0.30, 0.28) if cols[1] == "WORKBOOK" else (0.52, 0.16, 0.32),
             "Reviews": (0.36, 0.24, 0.40),
-            "Tools": (0.40, 0.14, 0.46),
+            "Tools": (0.38, 0.18, 0.44),
             "Learn": (0.62, 0.38, 0.0),
             "Overview": (0.40, 0.18, 0.42),
             "Settings": (0.46, 0.30, 0.24),

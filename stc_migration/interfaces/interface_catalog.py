@@ -4,7 +4,17 @@ import argparse
 from dataclasses import dataclass
 import shlex
 
-PAGES = ("Overview", "Pipeline", "Debug", "Inventory", "Artifacts", "Reviews", "Tools", "Learn")
+PAGES = (
+    "Overview",
+    "Pipeline",
+    "Debug",
+    "Inventory",
+    "Artifacts",
+    "Reviews",
+    "Settings",
+    "Tools",
+    "Learn",
+)
 COMMAND_PAGES = {
     "status": "Overview",
     "runs": "Overview",
@@ -31,6 +41,7 @@ COMMAND_PAGES = {
     "review-apply": "Reviews",
     "review-overlay": "Reviews",
     "doctor": "Tools",
+    "settings": "Settings",
     "parity": "Tools",
     "help": "Tools",
     "glossary": "Learn",
@@ -54,6 +65,7 @@ LABELS = {
     "inventory": "Browse inventory (alias)",
     "show": "Object details",
     "progress": "Dashboard progress",
+    "settings": "Settings",
     "artifacts": "List artifacts",
     "inspect": "Read an artifact",
     "reviews": "Review queue",
@@ -111,6 +123,7 @@ EFFECTS = {
     "review-overlay": "Writes a local naming overlay",
     "parity": "Writes image-comparison evidence locally",
     "doctor": "Local checks; --live additionally contacts Strategy",
+    "settings": "Lists the settings in .env; with a value, checks and saves it (keeps .env.backup)",
 }
 
 

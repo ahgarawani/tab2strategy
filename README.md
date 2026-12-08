@@ -4,7 +4,7 @@ This tool moves Tableau dashboards to Strategy and proves the numbers still matc
 
 It reads a Tableau workbook file (`.twb` or `.twbx`). From the workbook it works out which fields, calculations and charts can be rebuilt in Strategy. On the default route, it verifies an existing Mosaic model and builds a Strategy dashboard against it. Last, it compares what the saved Strategy objects return with the PostgreSQL warehouse and with an export taken from Tableau. Anything it cannot convert with certainty goes on a review list. It never guesses. There is no AI in the migration itself: the same inputs always give the same result.
 
-The project is a proof of concept. It supports a deliberately small set of patterns well, and reports everything else clearly. See [what is supported today](docs/concepts.md#what-is-supported-today).
+The project is a proof of concept. It supports a deliberately small set of patterns well, and reports everything else clearly. See [what the tool supports so far](docs/supported.md).
 
 Every setting lives in one file, `.env`. Change it on the Settings tab of the terminal screen (`./migrate`) or with `./dev env`; see [Change settings](docs/operations.md#change-settings).
 
@@ -12,7 +12,7 @@ Every setting lives in one file, `.env`. Change it on the Settings tab of the te
 
 | Kind | Commands | Effect |
 | --- | --- | --- |
-| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `progress`, `settings`, `artifacts`, `glossary`, `./dev test` | Use local files. Planning writes run artifacts under `outputs/`. |
+| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `progress`, `supported`, `settings`, `artifacts`, `glossary`, `./dev test` | Use local files. Planning writes run artifacts under `outputs/`. |
 | Live, read-only | `doctor --live`, `validate` | Contact Strategy to read and query. Nothing is created. |
 | Live, writes | `run`, `resume`, `run-workbook`, `run-zoned`, `debug … step`, `debug … continue`, `debug … rerun` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
 
@@ -45,6 +45,7 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 | Fix an error message | [Troubleshooting](docs/troubleshooting.md) |
 | Change the code, run tests and submit work | [Development guide](docs/development.md) |
 | Add a validation profile | [How-to](docs/how-to/add-a-validation-profile.md) |
+| See which measures, charts and dashboard features are supported | [Supported so far](docs/supported.md) |
 | Support a new Tableau calculation | [How-to](docs/how-to/support-a-new-calculation.md) |
 | Write or fix a test | [How-to](docs/how-to/write-a-test.md) |
 | See how the code is organized | [Architecture](docs/architecture.md) |

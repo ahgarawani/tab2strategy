@@ -306,6 +306,16 @@ def build_parser():
         "--stdin", action="store_true", help="Read the new value from standard input"
     )
     settings.add_argument("--clear", action="store_true", help="Empty the setting")
+    supported = sub.add_parser(
+        "supported",
+        help="List the Mosaic metric rules and chart recipes the tool supports so far",
+    )
+    supported.add_argument(
+        "--area", choices=("mosaic", "chart", "dashboard"), help="Only this part of the list"
+    )
+    supported.add_argument(
+        "--markdown", action="store_true", help="Print docs/supported.md, generated from the list"
+    )
     progress = sub.add_parser(
         "progress", help="Show a dashboard's migration steps and what can be automated"
     )
@@ -669,6 +679,29 @@ def doctor(root, console, pipeline, live):
         )
     passed = all(c["available"] for c in checks if c["check"] != "Docker executable")
     return 0 if passed and not any(w["severity"] == BLOCKING for w in warnings) else 2
+
+
+def supported_command(root, console, args):
+    """What the tool can rebuild so far, and how often this project's checked work uses it."""
+    from stc_migration.interfaces.supported import markdown, supported
+
+    if args.markdown:
+        sys.stdout.write(markdown())
+        return 0
+    rows = supported(root, args.area)
+    if console.json_mode:
+        console.emit(rows)
+        return 0
+    console.table(
+        ["AREA", "RULE OR RECIPE", "STATUS", "IN YOUR WORK"],
+        [(r["area_label"], r["name"], r["status_label"], r["used_label"]) for r in rows],
+    )
+    console.say(
+        "Anything not listed goes to review. Each item in full: docs/supported.md, or "
+        "./migrate --json supported.",
+        "muted",
+    )
+    return 0
 
 
 def settings_command(root, console, args):
@@ -1220,6 +1253,8 @@ def main(argv=None, root=None):
                     "Unknown object ID. Refresh with ./migrate sync and copy an ID from ./migrate list --json."
                 )
             console.emit(data) if json_mode else console.document(data)
+        elif args.command == "supported":
+            return supported_command(root, console, args)
         elif args.command == "settings":
             return settings_command(root, console, args)
         elif args.command == "progress":

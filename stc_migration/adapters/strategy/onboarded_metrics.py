@@ -28,6 +28,27 @@ CONDITIONAL = re.compile(
 )
 
 
+def rule_name(formula):
+    """The rule lower() applies to a Tableau formula, or None when no rule fits.
+
+    Listed for people in stc_migration/interfaces/supported.py.
+    """
+    pair = PAIR.fullmatch(formula)
+    if pair and pair[1].upper() == pair[4].upper() == "SUM":
+        return "sum_ratio" if pair[3] == "/" else "sum_difference"
+    scale = SCALE.fullmatch(formula)
+    if scale and scale[1].upper() == "SUM":
+        return "sum_scaled"
+    if DISTINCT.fullmatch(formula):
+        return "count_distinct"
+    if CONDITIONAL.fullmatch(formula):
+        return "conditional_rows"
+    simple = re.fullmatch(AGG, formula, re.I)
+    if simple:
+        return "count" if simple[1].upper() == "COUNT" else "sum_average"
+    return None
+
+
 def lower(formula, attributes):
     """Return the Strategy expression and its independent PostgreSQL reference."""
 
@@ -48,21 +69,20 @@ def lower(formula, attributes):
             raise ValueError(f"COUNT input type requires qualification: {dtype}")
         return f"NullToZero(Count<Distinct=False>({field}))", f'COUNT("{column}")', INTEGER
 
-    pair = PAIR.fullmatch(formula)
-    scale = SCALE.fullmatch(formula)
-    distinct = DISTINCT.fullmatch(formula)
-    conditional = CONDITIONAL.fullmatch(formula)
-    simple = re.fullmatch(AGG, formula, re.I)
-    if pair and pair[1].upper() == pair[4].upper() == "SUM":
+    rule = rule_name(formula)
+    if rule in ("sum_ratio", "sum_difference"):
+        pair = PAIR.fullmatch(formula)
         left, left_sql, _ = aggregate(pair[1], pair[2])
         right, right_sql, _ = aggregate(pair[4], pair[5])
         if pair[3] == "/":
             return f"{left} / {right}", f"{left_sql} / NULLIF({right_sql}, 0)", DECIMAL, ()
         return f"{left} - {right}", f"{left_sql} - {right_sql}", DECIMAL, ()
-    if scale and scale[1].upper() == "SUM":
+    if rule == "sum_scaled":
+        scale = SCALE.fullmatch(formula)
         expr, reference, _ = aggregate(scale[1], scale[2])
         return f"{expr} / {scale[3]}", f"{reference} / {scale[3]}", DECIMAL, ()
-    if distinct:
+    if rule == "count_distinct":
+        distinct = DISTINCT.fullmatch(formula)
         field, dtype = target(distinct[1])
         if dtype not in ("string", "integer"):
             raise ValueError(f"COUNTD input type requires qualification: {dtype}")
@@ -72,8 +92,8 @@ def lower(formula, attributes):
             INTEGER,
             (),
         )
-    if conditional:
-        op, column, _, value = conditional.groups()
+    if rule == "conditional_rows":
+        op, column, _, value = CONDITIONAL.fullmatch(formula).groups()
         field, dtype = target(column)
         if dtype != "string":
             raise ValueError("Conditional metric requires a physical text field")
@@ -84,8 +104,8 @@ def lower(formula, attributes):
             DECIMAL,
             (value,),
         )
-    if simple:
-        return (*aggregate(*simple.groups()), ())
+    if rule in ("count", "sum_average"):
+        return (*aggregate(*re.fullmatch(AGG, formula, re.I).groups()), ())
     raise ValueError("No supported expression rule for this formula")
 
 

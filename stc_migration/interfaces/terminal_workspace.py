@@ -40,6 +40,7 @@ NAV_PAGES = (
     "Pipeline",
     "Reviews",
     "Artifacts",
+    "Supported",
     "Settings",
     "Tools",
     "Learn",
@@ -51,6 +52,7 @@ PAGE_LABELS = {
     "Reviews": "Reviews",
     "Artifacts": "Files",
     "Debug": "Run steps",
+    "Supported": "Supported",
     "Settings": "Settings",
     "Tools": "Checks",
     "Learn": "Help",
@@ -603,6 +605,23 @@ class Workspace:
                     )
                     for c in data["checks"]
                 ]
+            elif page == "Supported":
+                rows = [
+                    Row(
+                        f"supported:{r['area']}:{r['key']}",
+                        (f"{r['area_short']}: {r['name']}", r["status_short"], r["used_label"]),
+                        {**r, "check": r["status_label"][:1]},
+                    )
+                    for r in self.query(["supported"])
+                ]
+                checked = sum(r.data["status"] == "checked" for r in rows)
+                self.view = View(
+                    "Supported so far",
+                    ("RULE OR RECIPE", "STATUS", "IN YOUR WORK"),
+                    rows,
+                    f"{checked} of {len(rows)} checked in Strategy. Anything not listed goes "
+                    "to review. IN YOUR WORK counts this project's checked models and dashboards.",
+                )
             elif page == "Learn":
                 self.view = View(
                     "Help",
@@ -989,6 +1008,10 @@ class Workspace:
                     str(data.get("detail") or ""),
                 ]
             )
+        if self.page == "Supported" and "tableau" in data:
+            from stc_migration.interfaces.supported import detail_lines
+
+            return "\n".join(detail_lines(data))
         if self.page == "Learn" and data.get("text"):
             return "\n".join([data["title"], "", data["text"]])
         if self.page == "Settings" and data.get("setting"):
@@ -1821,6 +1844,7 @@ PAGE_KEYS = {
     "Inventory": "Enter: open | W: migrate | T: filter by status | F: other kinds | R: refresh | A: files | Esc: back",
     "Reviews": "Enter: read | T: decision form | A: record a decision",
     "Artifacts": "Enter: read | O: other run",
+    "Supported": "Up/Down: choose an item; its details are on the right",
     "Settings": "Enter: change the selected setting",
     "Tools": "Enter: read | L: also check the connection to Strategy",
     "Learn": "Enter: read the explanation",
@@ -1962,6 +1986,7 @@ def render(screen, terminal, app, tick):
             "Learn": (0.62, 0.38, 0.0),
             "Overview": (0.40, 0.18, 0.42),
             "Settings": (0.46, 0.30, 0.24),
+            "Supported": (0.64, 0.14, 0.22),
             "Pipeline": (0.50, 0.30, 0.20),
         }.get(app.page, (0.44, 0.38, 0.18))
         widths = [int(space * ratios[0]), int(space * ratios[1])]

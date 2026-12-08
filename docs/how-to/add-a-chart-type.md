@@ -1,6 +1,8 @@
 # How to add a chart type
 
-Today the default route migrates one chart type: a **horizontal bar**. This guide shows every place a chart type is decided, so you can add another one, such as a vertical bar. It is a larger change than adding a calculation, because the chart is built by driving the Strategy Library editor and must be checked against a real Strategy environment. Plan for a few days, with access to a development Strategy project.
+The dashboard-layout (zoned) route already has seven chart recipes, listed in [What the tool supports so far](../supported.md). There, a chart is recognized in `chart_shape` and named in `CHART_NAMES` (both in `adapters/translation/zoned_dashboard.py`), and built from its `GALLERY` entry in `adapters/strategy/zoned_library_ui.py`. A new recipe must also be added to `ITEMS` in `interfaces/supported.py`; a test fails until it is, and until `docs/supported.md` is regenerated with `./migrate supported --markdown > docs/supported.md`.
+
+The older single-chart route migrates one chart type: a **horizontal bar**. The rest of this guide covers that route. It shows every place a chart type is decided, so you can add another one, such as a vertical bar. It is a larger change than adding a calculation, because the chart is built by driving the Strategy Library editor and must be checked against a real Strategy environment. Plan for a few days, with access to a development Strategy project.
 
 Read first: [Code walkthrough](../code-walkthrough.md) (steps 4 and 6) and [decision 9](../decisions.md#9-author-charts-by-driving-the-library-editor-in-a-browser) on why charts are built in the editor.
 

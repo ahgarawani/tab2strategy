@@ -1,6 +1,6 @@
 # Support a new calculation
 
-When a Tableau calculation has no rule, the tool marks it `manual_review` with *Expression has no supported conversion rule*, or stops with *Dashboard metric has no verified aggregate rule*. This guide shows how to add a rule safely. The running example is distinct counts, `COUNTD([field])`, which the tool does not convert today.
+When a Tableau calculation has no rule, the tool marks it `manual_review` with *Expression has no supported conversion rule*, or stops with *Dashboard metric has no verified aggregate rule*. This guide shows how to add a rule safely. The running example is distinct counts, `COUNTD([field])`, which the Mosaic rules below already convert but the semantic rules do not.
 
 Read [Concepts](../concepts.md) and the [development guide](../development.md) first.
 
@@ -13,6 +13,8 @@ A formula passes through three places. All three must accept it before a dashboa
 | 1. Semantic rule | `stc_migration/domain/workbook.py`, function `compile_workbook`; grammar in `domain/formulas.py` | Is this formula understood, and what is its SQL meaning? Each success records a rule name such as `direct_aggregate_v1`. | `manual_review` in `exceptions.json` |
 | 2. Strategy metric | `stc_migration/adapters/strategy/deploy.py`, function `plan_model` | Which Strategy metric formula and data type represent it in a Mosaic model? Checks differ for cached (`in_memory`) and live (`connect_live`) models. | `target_manual_review` |
 | 3. Dashboard metric | `stc_migration/domain/metric_rules.py`, function `compile_dashboard_metric` | Can a chart on a dashboard use it, and with which SQL expression? | Plan stops: *Dashboard metric has no verified aggregate rule* |
+
+Measures on the dashboard-layout route become Mosaic metrics through two other rule sets: `rule_name` and `lower` in `adapters/strategy/onboarded_metrics.py`, when the tool creates a model for a table, and `compile_metric` in `adapters/strategy/mosaic_extension.py`, when it adds a metric to an existing model. Whichever rule set you change, add the rule to `ITEMS` in `stc_migration/interfaces/supported.py` and regenerate [the list](../supported.md) with `./migrate supported --markdown > docs/supported.md`. `tests/test_supported.py` fails until the list matches the code.
 
 The `mosaic` route also requires, in `adapters/execution/stage_plans.py` (`preview_dashboard`), that the chart's metric appears among the planned Mosaic metrics.
 

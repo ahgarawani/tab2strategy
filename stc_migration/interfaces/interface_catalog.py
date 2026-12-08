@@ -11,6 +11,7 @@ PAGES = (
     "Inventory",
     "Artifacts",
     "Reviews",
+    "Supported",
     "Settings",
     "Tools",
     "Learn",
@@ -42,6 +43,7 @@ COMMAND_PAGES = {
     "review-overlay": "Reviews",
     "doctor": "Tools",
     "settings": "Settings",
+    "supported": "Supported",
     "parity": "Tools",
     "help": "Tools",
     "glossary": "Learn",
@@ -66,6 +68,7 @@ LABELS = {
     "show": "Object details",
     "progress": "Dashboard progress",
     "settings": "Settings",
+    "supported": "Supported rules and recipes",
     "artifacts": "List artifacts",
     "inspect": "Read an artifact",
     "reviews": "Review queue",
@@ -123,6 +126,7 @@ EFFECTS = {
     "review-overlay": "Writes a local naming overlay",
     "parity": "Writes image-comparison evidence locally",
     "doctor": "Local checks; --live additionally contacts Strategy",
+    "supported": "Reads the list of rules and recipes and local run records; no vendor calls",
     "settings": "Lists the settings in .env; with a value, checks and saves it (keeps .env.backup)",
 }
 

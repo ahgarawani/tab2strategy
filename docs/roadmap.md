@@ -18,9 +18,9 @@ flowchart LR
 | Area | Today | Missing |
 | --- | --- | --- |
 | Sources | One direct PostgreSQL `schema.table` | Joins, custom SQL, several data sources per workbook, extracts, other databases |
-| Calculations | `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` of one column; one conditional count ratio | Nested expressions, `IF`/`CASE` in general, date functions, `COUNTD`, level-of-detail (`{FIXED …}`), table calculations, parameters |
+| Calculations | Mosaic metrics: `COUNT`, `COUNTD`, `SUM`, `AVG`, totals divided or subtracted, a total divided by a number, rows with one text value ([list](supported.md)) | Nested expressions, `IF`/`CASE` in general, date functions, level-of-detail (`{FIXED …}`), table calculations; the two hour rules need a check in Strategy |
 | Default route | One unfiltered horizontal bar with `COUNT` of a text column, on an existing Mosaic model | Other aggregates on Mosaic (blocked by vendor behaviour, [decision 8](decisions.md#8-a-deliberately-narrow-default-route-count-on-one-horizontal-bar)), filters, sorts, colours, several charts per dashboard |
-| Charts | Horizontal bar. Vertical bar, pie and grid have entries in `domain/visual_ir.py` but are not qualified | Every other mark type; layout, formatting and interactions (actions) |
+| Charts | Seven recipes on the dashboard-layout route: single number, table, horizontal and vertical bar, line, area and pie, in a fixed layout, with click-to-filter and saved selections ([list](supported.md)) | Sorted or combined charts, other mark types and maps, other filters and actions; parameter controls are preview only |
 | Security | None | Permissions and row-level security |
 | Scale | One dashboard per run, local files | Reading workbooks from Tableau Server in bulk, estate batches, scheduling |
 

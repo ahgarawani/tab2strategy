@@ -152,19 +152,15 @@ stateDiagram-v2
 
 ## What is supported today
 
-Supported means converted automatically *and* checked against real Strategy behaviour.
+Supported means converted automatically *and* checked against real Strategy behaviour. The full list, item by item, is [What the tool supports so far](supported.md). The TUI's **Supported** tab and `./migrate supported` show the same list, with how often your own checked models and dashboards use each item. The list is generated from the code, and tests fail if the two disagree. In short:
 
-- **Source:** one direct PostgreSQL `schema.table`, with no joins and no custom SQL.
-- **Calculations converted by the semantic rules:**
-  - `COUNT`, `SUM`, `AVG`, `MIN` and `MAX` of one physical column. `COUNT` works on any column; the others need a numeric column.
-  - A conditional count ratio: `SUM(IF [col] = "value" THEN 1 ELSE 0 END) / COUNT([key])`.
-- **Default `mosaic` route:** narrower than the semantic rules above.
-  - The dashboard has exactly one chart: an unfiltered horizontal bar, with a category on Rows and a `COUNT` of a text column on Columns, such as `COUNT([unique_key])`.
-  - `SUM`, `AVG` and the other aggregates are converted by the semantic rules, but this route does not deploy them yet. Other routes, such as `sql`, accept some of them under their own prerequisites; `./migrate assess` shows which route fits.
-  - A published Mosaic model that holds the same table on the configured Strategy datasource must already exist.
-- **Everything else becomes review items.** That includes filters, level-of-detail expressions, table calculations, parameters, actions, layout, permissions and row-level security. Some of these exist in other routes with their own prerequisites.
+- **Source:** one direct PostgreSQL `schema.table` per dashboard, with no joins and no custom SQL.
+- **Mosaic metrics:** `COUNT`, `COUNTD`, `SUM` and `AVG` of a column; one total divided by, or minus, another; a total divided by a fixed number; and how many rows, or what share, have one text value. Two rules for hours between two times are preview only.
+- **Charts** (the dashboard-layout route): single number, table, horizontal and vertical bar, line and area by month, and pie. Each chart needs one mark type, no sorting, and a measure that is a metric in the Mosaic model.
+- **Dashboards:** fixed-size layouts with every chart in its place, clicking a chart to filter the others, and a selection saved in the workbook. Parameter controls are preview only.
+- **Everything else becomes review items.** That includes level-of-detail expressions, table calculations, other filters, sorts, other mark types, permissions and row-level security.
 
-To extend this list, see [Support a new calculation](how-to/support-a-new-calculation.md).
+The older single-chart `mosaic` route is narrower: one unfiltered horizontal bar of a `COUNT`. Its semantic rules (`direct_aggregate_v1`, `conditional_count_ratio_v1`) and the dashboard metric rules in `domain/metric_rules.py` are described in [Support a new calculation](how-to/support-a-new-calculation.md).
 
 ## More terms
 

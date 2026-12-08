@@ -46,7 +46,7 @@ class Connection:
 class DatasourceTests(unittest.TestCase):
     def setUp(self):
         self.config = SDSPostgres(
-            "902ce57f-0791-40bf-a7d9-578f02624947", "stc-sds-agent", "stc_poc"
+            "00000000-0000-4000-8000-000000000001", "stc-sds-agent", "stc_poc"
         )
 
     def test_create_and_reuse_without_duplicate_writes(self):

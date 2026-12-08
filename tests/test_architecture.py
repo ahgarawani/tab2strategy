@@ -56,3 +56,23 @@ class ArchitectureTests(unittest.TestCase):
                 run_process(command, log, lambda _: None, cwd=workspace, redact=str), 0
             )
             self.assertIn("--require-existing-model", log.read_text())
+
+
+class FreshCloneTests(unittest.TestCase):
+    """Run records, logs and workbooks are local: every clone starts empty."""
+
+    def test_nothing_under_outputs_or_inputs_is_committed(self):
+        import subprocess
+
+        root = Path(__file__).resolve().parents[1]
+        try:
+            tracked = subprocess.run(
+                ["git", "ls-files", "outputs", "inputs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.split()
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not a git checkout")
+        self.assertEqual(sorted(tracked), ["inputs/.gitkeep", "outputs/.gitkeep"])

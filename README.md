@@ -69,6 +69,6 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 | [AGENTS.md](AGENTS.md) | Short notes for AI coding assistants; points to the [migration policy](docs/migration-policy.md). |
 | `init`, `migrate`, `dev` | Launchers: `./init` sets everything up, `./migrate` runs migrations, `./dev` runs developer tasks. |
 | `docker-compose*.yml`, `Dockerfile` | The local warehouse and optional SDS and Tableau Server containers. |
-| `inputs/`, `outputs/`, `secrets/` | Your local workbooks, run records and vendor files. Git ignores their contents. |
+| `inputs/`, `outputs/`, `secrets/` | Your local workbooks, run records, logs and vendor files. Git ignores their contents, so every clone starts empty and builds its own; a test fails if any of them is committed. |
 
 Settings and passwords live in `.env`. `./init` creates it and `./dev env` changes it step by step. Git never stores `.env`.

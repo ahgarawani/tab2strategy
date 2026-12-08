@@ -485,7 +485,7 @@ class Workspace:
                     self.run = runs[0]["name"] if runs else None
                 if not self.run and not (page == "Artifacts" and self.subject):
                     self.view = View(
-                        page,
+                        PAGE_LABELS[page],
                         (),
                         [],
                         empty="No runs yet, so no files. Migrate a dashboard from the Workbooks tab first.",
@@ -662,8 +662,14 @@ class Workspace:
             [
                 "Workbooks",
                 *(name for _, name in scope),
-                {"workbook": "Workbooks", "dashboard": "Dashboards", "worksheet": "Charts"}.get(
-                    kind, kind or "All objects"
+                *(
+                    ()
+                    if kind == "workbook" and not scope
+                    else (
+                        {"dashboard": "Dashboards", "worksheet": "Charts"}.get(
+                            kind, kind or "All objects"
+                        ),
+                    )
                 ),
                 *((shown_filter,) if shown_filter else ()),
             ]

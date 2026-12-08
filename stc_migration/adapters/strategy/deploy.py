@@ -196,6 +196,11 @@ def plan_model(
     return payload
 
 
+# Loading a table into memory through SDS took over five minutes for 80,000 rows
+# (Strategy Cloud, December 2026); larger tables take longer. Strategy keeps
+# publishing while this waits, so the wait is generous.
+PUBLISH_TIMEOUT = 3600
+
 class Deployment:
     """Journal every completed action; clean up temporary changesets/workspaces."""
 
@@ -482,7 +487,7 @@ class Deployment:
                 )
         return self.state
 
-    def publish(self, timeout=600, poll_interval=2):
+    def publish(self, timeout=None, poll_interval=2):
         """Load the data into a cached (in-memory) model and wait until Strategy reports
         it complete, failed or `timeout` seconds pass. Live-connected models need no
         publication.
@@ -512,7 +517,7 @@ class Deployment:
             self.state["publish_requested"] = True
             self.state["publication_status"] = "requested_not_verified"
             self.checkpoint()
-            deadline = time.monotonic() + timeout
+            deadline = time.monotonic() + (timeout or PUBLISH_TIMEOUT)
             while True:
                 result = self.request(
                     "get",

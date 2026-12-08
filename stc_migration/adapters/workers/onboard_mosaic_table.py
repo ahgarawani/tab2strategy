@@ -52,6 +52,10 @@ def make_plan(workbook, table, datasource, folder, database, label):
         if field.datasource_id == source.id
         and not field.formula
         and not field.source_name.startswith(TABLEAU_INTERNAL)
+        # Tableau's own fields, such as [:Measure Names], are not columns.
+        and not field.source_name.startswith("[:")
+        # A hidden field Tableau left out of the extract cannot be a column of the copy.
+        and not (field.hidden and not IDENTIFIER.fullmatch(field.source_name.strip("[]")))
     ]
     if not fields or any(not IDENTIFIER.fullmatch(field["column"]) for field in fields):
         raise ValueError("Onboarding requires directly bound physical fields")
@@ -108,7 +112,7 @@ def onboard(conn, plan, output):
         raise ValueError("Published model does not bind the expected PostgreSQL table")
     worker.state["physical_binding_verified"] = True
     worker.checkpoint()
-    worker.publish(timeout=300)
+    worker.publish()
     return worker.state
 
 

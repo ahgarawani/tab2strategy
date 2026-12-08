@@ -43,6 +43,17 @@ def record(root, database, **values):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def fingerprint(path):
+    """SHA-256 of a file, to tell whether a workbook changed since it was imported."""
+    from hashlib import sha256
+
+    digest = sha256()
+    with open(path, "rb") as data:
+        for chunk in iter(lambda: data.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def datasource_ids(root):
     """Strategy datasource IDs of the imported databases."""
     return {e["datasource_id"] for e in registry(root).values() if e.get("datasource_id")}

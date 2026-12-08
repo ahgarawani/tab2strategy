@@ -9,6 +9,10 @@ The zoned route rebuilds dashboards deterministically from recipes (`./migrate s
 
 **This writes to Strategy.** Ask before each write, naming host and project (`./migrate doctor --live`). Never press Enter on a plan preview in the TUI without the user's go-ahead.
 
+## 0. Skip what is already built
+
+Read `./migrate progress` and `outputs/agent_runs/<workbook>-*/created.json`. A dashboard the pipeline finished, or one already agent-built and checked, is not built again; one partly built is continued from its recorded objects. Rerun a zoned run under its existing name to resume it from its journal.
+
 ## 1. Let the pipeline do what it can
 
 ```bash

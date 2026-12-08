@@ -9,21 +9,29 @@ Checking Strategy against the warehouse only proves Strategy computes what our S
 
 Readings matter for permanence: **a translation or rule made without Tableau readings is provisional** (`--evidence none`). It may finish the current migration but never becomes a permanent rule.
 
+## First: what is already captured
+
+```bash
+./migrate tableau-readings --source "inputs/NAME.twbx" --save
+```
+
+If these logs were already read, the command says so and skips the replay; use `outputs/tableau_readings/<workbook>/readings.json` as it is. Add `--refresh` only when the data changed. A workbook and its `(PostgreSQL)` copy share one readings file.
+
 ## Route 1: Tableau's query log (preferred)
 
-When Tableau Desktop draws a sheet from PostgreSQL, it writes the SQL it sends to its log. That SQL is Tableau's own compilation of the calculations. `./migrate tableau-readings` runs it again, read-only, on the same database, and checks each result has the row count Tableau logged.
+Tableau Desktop logs every query it sends, with the workbook's name and the rows that came back. That SQL is Tableau's own compilation of the calculations. `./migrate tableau-readings` runs it again and checks each result has the row count Tableau logged:
 
-1. The workbook must read PostgreSQL. For a `.twbx` with an extract, import it first (`stc-import-workbook-data`) and use the `(PostgreSQL)` copy.
-2. Someone opens that copy in Tableau Desktop and shows **each dashboard and worksheet once**, including each parameter or filter state that matters. Prefer asking the user to do this; it takes a minute and needs no automation. The connection is `localhost`, port `PGHOST_PORT`, user `poc_tableau_ro`, password `TABLEAU_READER_PASSWORD` from `.env`.
-3. Find the log: `Documents/My Tableau Repository/Logs/log.txt` on the machine running Tableau Desktop (from WSL, under `/mnt/c/Users/<user>/Documents/…`). Ask the user for the path rather than searching their disk.
-4. Replay and keep:
-   ```bash
-   ./migrate tableau-readings --source "inputs/NAME (PostgreSQL).twbx" --log "/path/to/log.txt" --save
-   ```
-   `✓` means the replay returned the row count Tableau logged. `✗` means it did not: the data changed, or the query is not what Tableau displayed; do not use it. `?` means the log had no row count.
-5. Use the readings from `outputs/tableau_readings/<workbook>/readings.json`: each query's SQL shows how Tableau computed a field (its column aliases name the field, such as `sum:days_to_complete:ok` or `usr:Calculation_123:ok`), and its rows are the values Tableau showed. Translations made from them use `--evidence tableau-log`.
+- queries on an **extract** run on the workbook's own extract with Tableau's engine (the Hyper API): no import needed, nothing translated;
+- queries on **PostgreSQL** run read-only on the same database.
 
-Limits: table calculations (`RUNNING_*`, `WINDOW_*`, `INDEX`, `RANK`, percent of total), reference lines and anything Tableau computes after the query are not in the SQL. For those, use route 2. The log format is Tableau's and undocumented; if the command finds no queries in a log that should have them, report it and keep the log for the developers (never commit it: it can contain user and server names).
+This was confirmed on real Tableau Desktop 2026.3 logs: every logged query of the ENERGY accelerator replayed with Tableau's row count.
+
+1. The logs live in `outputs/tableau_logs/` by default (a copy of `Documents/My Tableau Repository/Logs` from the machine running Tableau Desktop; `--log` takes another file or folder). Ask the user to copy the folder there rather than searching their disk. Never commit logs: they contain user and server names.
+2. If the workbook is not in the logs yet, ask the user to open it in Tableau Desktop, the original `.twbx` is enough, and show **each dashboard and worksheet once**, including each parameter or filter state that matters; then copy the Logs folder again. It takes a minute and needs no automation.
+3. Replay and keep: the command above. `✓` means the replay returned the row count Tableau logged. `✗` means it did not: the data changed, or the query is not what Tableau displayed; do not use it. `?` means the log had no row count. "(uses today's date)" marks queries whose values change every day.
+4. Use the readings: each query has `fields` (the workbook fields its columns hold, by caption), `sql` (how Tableau computed them) and `rows` (the values Tableau showed). Translations made from them use `--evidence tableau-log`.
+
+Limits: table calculations (`RUNNING_*`, `WINDOW_*`, `INDEX`, `RANK`, percent of total), reference lines and anything Tableau computes after the query are not in the SQL. For those, use route 2. Queries are not linked to worksheets: match them by their fields.
 
 ## Route 2: read values in Tableau Desktop
 

@@ -87,7 +87,35 @@ WORKBOOK = """<?xml version='1.0' encoding='utf-8' ?>
 """
 
 
-def make_twbx(folder):
+# A classic extract: the connection names the original Excel file, and the packaged
+# extract, recorded under an absolute macOS path, holds Tableau's copy of it.
+CLASSIC = (
+    WORKBOOK.replace(
+        """<named-connection caption='Power Grid' name='hyper.xyz'>
+            <connection authentication='auth-none' class='hyper' dbname='Data/grid.hyper' username='tableau_internal_user' />""",
+        """<named-connection caption='Grid sheet' name='excel-direct.q1'>
+            <connection class='excel-direct' filename='C:/Users/someone/Downloads/grid.xlsx' />""",
+    )
+    .replace(
+        """<_.fcp.ObjectModelEncapsulateLegacy.false...relation connection='hyper.xyz' name='Extract' table='[Extract].[Extract]' type='table' />
+        <_.fcp.ObjectModelEncapsulateLegacy.true...relation connection='hyper.xyz' name='Extract' table='[Extract].[Extract]' type='table' />""",
+        """<relation connection='excel-direct.q1' name='Grid' table='[Grid$]' type='table' />""",
+    )
+    .replace("<parent-name>[Extract]</parent-name>", "<parent-name>[Grid]</parent-name>")
+    .replace(
+        """      <column datatype='string' name='[Request ID]'""",
+        """      <extract count='-1' enabled='true' units='records'>
+        <connection access_mode='readonly' class='hyper' dbname='/var/folders/7k/T/tableau-temp/abc/Data/Extracts/grid.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+        </connection>
+      </extract>
+      <column datatype='string' hidden='true' name='[Not extracted]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Request ID]'""",
+    )
+)
+
+
+def make_twbx(folder, workbook=WORKBOOK, member="Data/grid.hyper"):
     from tableauhyperapi import (
         Connection,
         CreateMode,
@@ -122,8 +150,8 @@ def make_twbx(folder):
             rows.execute()
     path = folder / "Grid Review.twbx"
     with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr("Grid Review.twb", WORKBOOK)
-        archive.write(hyper_file, "Data/grid.hyper")
+        archive.writestr("Grid Review.twb", workbook)
+        archive.write(hyper_file, member)
         archive.writestr("Image/logo.png", b"png")
     return path
 
@@ -206,6 +234,52 @@ class ExtractImportTests(TestCase):
         self.assertIn("[none:work_center:nk]", rewritten)
         self.assertIn("<remote-name>days_to_complete</remote-name>", rewritten)
         self.assertNotIn("class='hyper'", rewritten)
+
+
+class ResolveMemberTests(TestCase):
+    def test_finds_the_extract_tableau_recorded_elsewhere(self):
+        names = ["Book.twb", "Data/Extracts/grid.hyper", "Data/Other/sales.hyper"]
+        resolve = extract_import.resolve_member
+        self.assertEqual(resolve(names, "Data/Extracts/grid.hyper"), "Data/Extracts/grid.hyper")
+        self.assertEqual(
+            resolve(names, "/var/folders/7k/T/tableau-temp/x/Data/Extracts/grid.hyper"),
+            "Data/Extracts/grid.hyper",
+        )
+        self.assertEqual(
+            resolve(names, "C:\\Users\\a\\Temp\\Data\\Other\\sales.hyper"),
+            "Data/Other/sales.hyper",
+        )
+        with self.assertRaises(ValueError):
+            resolve(names, "/tmp/missing.hyper")
+
+
+@skipUnless(HYPER, "tableauhyperapi is not installed")
+class ClassicExtractTests(TestCase):
+    def test_the_copy_reads_one_table_in_place_of_the_original_source(self):
+        with TemporaryDirectory() as folder:
+            folder = Path(folder)
+            source = make_twbx(folder, CLASSIC, "Data/Extracts/grid.hyper")
+            with extract_import.opened_extracts(source) as get:
+                planned = extract_import.plan(source, extract_import.describer(get))
+            (table,) = planned["tables"]
+            self.assertEqual(
+                (table["kind"], table["file"], table["rows"]),
+                ("classic", "Data/Extracts/grid.hyper", 2),
+            )
+            text = extract_import.workbook_member(source)[1]
+            rewritten = extract_import.rewrite(text, planned, {"PGHOST_PORT": "54329"})
+            self.assertNotIn("excel-direct", rewritten)
+            self.assertNotIn("<extract", rewritten)
+            copy = folder / "copy.twbx"
+            extract_import.write_copy(
+                source, planned["member"], rewritten, copy, {"Data/Extracts/grid.hyper"}
+            )
+            workbook = normalize(parse_workbook(copy))
+        (bound,) = workbook.sources
+        self.assertEqual(bound.table, f"extract_data.{table['table']}")
+        self.assertEqual(bound.connection, {"class": "postgres", "dbname": "wb_grid_review"})
+        formulas = {f.caption: f.formula for f in workbook.fields if f.formula}
+        self.assertEqual(formulas["Average days"], "AVG([days_to_complete])")
 
 
 class ActivateTests(TestCase):

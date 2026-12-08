@@ -9,6 +9,10 @@ description: Reproduce a workbook database's PostgreSQL schema as a Strategy Mos
 
 **This writes to Strategy.** Ask the user before creating or changing anything, naming the Strategy host, project and datasource. Work only in their own project (`docs/own-instance.md`); models in a shared project belong to the Strategy team (decision 7, `docs/decisions.md`).
 
+## 0. Check what exists
+
+If `outputs/mosaic_specs/<database>/` already holds `model.json` and `created.json`, the model was (partly) built: continue from them, never build a second model for the same tables. `./migrate models --source …` shows single-table models already made, including attributes-only ones.
+
 ## 1. Read the schema exactly (read-only)
 
 Connect as `poc_migration_ro` (password `POC_READER_PASSWORD`) to the workbook's database (`outputs/warehouse/databases.json` names it; the configured warehouse is `PGDATABASE`), and read from `information_schema` and `pg_catalog`:

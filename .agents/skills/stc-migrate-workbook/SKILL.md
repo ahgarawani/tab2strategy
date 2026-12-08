@@ -9,6 +9,22 @@ The pipeline is deterministic and is the default for everything. Agent help is a
 
 Read `AGENTS.md` first. Ask before every write to Strategy, naming host and project.
 
+## First: find what is already done, and skip it
+
+A migration is often resumed. Before planning, collect what exists, and do not redo it:
+
+| Already done | Where it shows | The command's own behaviour |
+| --- | --- | --- |
+| Data imported | `outputs/warehouse/databases.json` (`loaded`, `source_sha256`), `import-extract` preview | `--apply` skips the same workbook; reloads only if the database is gone; stops if the workbook changed |
+| Strategy datasource | `databases.json` (`datasource_id`) | `--datasource` skips it |
+| Tableau's readings | `outputs/tableau_readings/<workbook>/readings.json` | `tableau-readings` skips logs it has read (`--refresh` to replay) |
+| Translations | `./migrate translations` | models use them; `translate` lists what is left |
+| Models | `./migrate models --source …` (states: done, partly created, attributes only) | `--apply` continues partly created models and skips done ones |
+| Dashboards | `./migrate progress`, `./migrate runs` | runs resume from their journals |
+| Agent-built objects | `outputs/agent_runs/<workbook>-*/report.json` and `created.json`, `outputs/mosaic_specs/*/created.json` | — check before building anything again |
+
+Start the report from the previous `report.json` when there is one, and say which steps were already done and skipped. Redo a step only when its input changed (the workbook's SHA-256, a newer log, a new translation) or the user asks.
+
 ## Plan
 
 1. `./migrate doctor --live` (stop if it is not OK; `stc-setup-instance` helps).
@@ -21,7 +37,7 @@ Read `AGENTS.md` first. Ask before every write to Strategy, naming host and proj
 | --- | --- | --- |
 | Data | `import-extract` for a .twbx with extracts | `stc-import-workbook-data` (joins, odd types) |
 | Tableau's numbers | `tableau-readings` from Tableau Desktop's log | `stc-capture-tableau-readings` (reading values; gentle computer use) |
-| Models | `models --apply` (single tables, supported rules, saved translations) | `stc-model-schema-in-mosaic`, `stc-translate-calculations` |
+| Models | `models --apply` (single tables, supported rules, saved translations; attributes only when no metric converts yet) | `stc-model-schema-in-mosaic`, `stc-translate-calculations` |
 | Dashboards | `run-workbook --zoned` (recipes) | `stc-replicate-dashboards` |
 | Failures | `debug`, `inspect` | `stc-diagnose-run` |
 

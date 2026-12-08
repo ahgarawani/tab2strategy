@@ -397,11 +397,16 @@ def build_parser():
     readings.add_argument("--source", required=True, help="The workbook Tableau Desktop opened")
     readings.add_argument(
         "--log",
-        required=True,
-        help="Tableau Desktop's log: Documents/My Tableau Repository/Logs/log.txt",
+        help="Tableau Desktop's log file or Logs folder (Documents/My Tableau Repository/"
+        "Logs); default outputs/tableau_logs",
     )
     readings.add_argument(
         "--save", action="store_true", help="Save them under outputs/tableau_readings/"
+    )
+    readings.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Replay again even if these logs were already read",
     )
     translations = sub.add_parser(
         "translations", help="List the saved operator translations, or remove one"
@@ -856,68 +861,98 @@ def import_extract_command(root, console, args):
         if entry.get("datasource_id"):
             say(f"Strategy datasource: {entry['datasource_name']} ({entry['datasource_id']}).")
         result = {"plan": planned, "registry": entry}
-        if args.apply:
-            if entry.get("loaded") and not args.replace:
-                say("Already imported; nothing reloaded. Add --replace to load it again.")
-            else:
-                if not entry and databases.exists(settings, database):
-                    raise PipelineError(
-                        f"A database named {database} exists but was not made by this tool. "
-                        "Choose another name with --database."
-                    )
-                console.say(f"Copying the data into {database}…", progress=True)
-                checks = databases.create(
-                    settings,
-                    planned,
-                    get,
-                    lambda message: console.say(message, progress=True),
-                    replace=args.replace,
-                )
-                text = extract_import.workbook_member(source)[1]
-                rewritten = extract_import.rewrite(text, planned, settings)
-                extract_import.write_copy(
-                    source,
-                    planned["member"],
-                    rewritten,
-                    copy,
-                    {t["file"] for t in planned["tables"]},
-                )
-                read_back = parse_workbook(copy)
-                bound = {
-                    s["table"]
-                    for s in read_back["datasources"]
-                    if s["connection"].get("class") == "postgres"
-                    and s["connection"].get("dbname") == database
-                }
-                wanted = {f"{t['schema']}.{t['table']}" for t in planned["tables"]}
-                databases.record(
-                    root,
-                    database,
-                    source=str(source),
-                    workbook_copy=str(copy),
-                    tables=sorted(wanted),
-                    loaded=date.today().isoformat(),
-                    checks=checks["tables"],
-                )
-                entry = databases.registry(root)[database]
-                for check in checks["tables"]:
-                    mark = "✓" if check["matches_extract"] else "✗"
-                    say(
-                        f"{mark} {check['table']}: {check['rows']:,} rows"
-                        + (
-                            ""
-                            if check["matches_extract"]
-                            else "; value counts differ in " + ", ".join(check["differences"])
-                        )
-                    )
+        fingerprint = databases.fingerprint(source)
+
+        def write_the_copy():
+            text = extract_import.workbook_member(source)[1]
+            rewritten = extract_import.rewrite(text, planned, settings)
+            extract_import.write_copy(
+                source,
+                planned["member"],
+                rewritten,
+                copy,
+                {t["file"] for t in planned["tables"]},
+            )
+            read_back = parse_workbook(copy)
+            return {
+                s["table"]
+                for s in read_back["datasources"]
+                if s["connection"].get("class") == "postgres"
+                and s["connection"].get("dbname") == database
+            }
+
+        load = bool(args.apply)
+        if args.apply and entry.get("loaded") and not args.replace:
+            if not databases.exists(settings, database):
                 say(
-                    f"{'✓' if wanted <= bound else '✗'} The workbook copy reads "
-                    + (", ".join(sorted(bound)) or "no table of the database")
-                    + "."
+                    f"{database} was imported on {entry['loaded']} but no longer exists; "
+                    "loading it again."
                 )
-                if not checks["readers"]:
-                    say("! No read-only users exist yet; run ./init to create them.")
-        if args.datasource:
+            elif entry.get("source_sha256") not in (None, fingerprint):
+                raise PipelineError(
+                    f"{source.name} changed since it was imported on {entry['loaded']}. "
+                    "Add --replace to load it again (this replaces the database)."
+                )
+            else:
+                load = False
+                if not copy.exists():
+                    write_the_copy()
+                    say(f"Wrote the workbook copy again: {copy.name}.")
+                say(
+                    f"Already imported on {entry['loaded']} from this same workbook; skipped. "
+                    "Add --replace to load it again."
+                )
+        if load:
+            if not entry.get("loaded") and databases.exists(settings, database):
+                raise PipelineError(
+                    f"A database named {database} exists but was not made by this tool. "
+                    "Choose another name with --database."
+                )
+            console.say(f"Copying the data into {database}…", progress=True)
+            checks = databases.create(
+                settings,
+                planned,
+                get,
+                lambda message: console.say(message, progress=True),
+                replace=args.replace or bool(entry.get("loaded")),
+            )
+            wanted = {f"{t['schema']}.{t['table']}" for t in planned["tables"]}
+            # Recorded before the copy is written: the database is the tool's from now on.
+            databases.record(
+                root,
+                database,
+                source=str(source),
+                source_sha256=fingerprint,
+                workbook_copy=str(copy),
+                tables=sorted(wanted),
+                loaded=date.today().isoformat(),
+                checks=checks["tables"],
+            )
+            bound = write_the_copy()
+            entry = databases.registry(root)[database]
+            for check in checks["tables"]:
+                mark = "✓" if check["matches_extract"] else "✗"
+                say(
+                    f"{mark} {check['table']}: {check['rows']:,} rows"
+                    + (
+                        ""
+                        if check["matches_extract"]
+                        else "; value counts differ in " + ", ".join(check["differences"])
+                    )
+                )
+            say(
+                f"{'✓' if wanted <= bound else '✗'} The workbook copy reads "
+                + (", ".join(sorted(bound)) or "no table of the database")
+                + "."
+            )
+            if not checks["readers"]:
+                say("! No read-only users exist yet; run ./init to create them.")
+        if args.datasource and entry.get("datasource_id") and not load:
+            say(
+                f"Strategy datasource {entry['datasource_name']} ({entry['datasource_id']}) "
+                "already made for this database; skipped."
+            )
+        elif args.datasource:
             if not entry.get("loaded"):
                 raise PipelineError("Import the data first (--apply), then add --datasource.")
             from stc_migration.adapters.strategy.datasource import SDSPostgres, provision
@@ -1119,45 +1154,117 @@ def translate_command(root, console, args):
 
 
 def tableau_readings_command(root, console, args):
-    """Find the SQL Tableau Desktop logged for a workbook's tables and run it again."""
+    """Find the SQL Tableau Desktop logged for a workbook and run it again."""
+    from contextlib import nullcontext
     from datetime import date
+    import zipfile
 
-    from stc_migration.adapters.tableau import query_log
+    from stc_migration.adapters.tableau import extract_import, query_log
     from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+    from stc_migration.adapters.warehouse import databases
 
     source = workbook_path(root, args.source)
-    log = Path(args.log).expanduser()
-    if not log.is_file():
-        raise PipelineError(f"No log at {args.log}.")
-    tables = sorted(
-        {
+    log = Path(args.log).expanduser() if args.log else root / "outputs/tableau_logs"
+    files = query_log.log_files(log)
+    if not files:
+        raise PipelineError(
+            f"No Tableau Desktop log at {log}. Copy Documents/My Tableau Repository/Logs "
+            "into outputs/tableau_logs, or give --log."
+        )
+    # A workbook and its PostgreSQL copy share their readings: Tableau may have shown
+    # either, the extract (replayed on the extract) or the copy (replayed on PostgreSQL).
+    original = source
+    for entry in databases.registry(root).values():
+        if (
+            entry.get("workbook_copy")
+            and Path(entry["workbook_copy"]).resolve() == source.resolve()
+        ):
+            original = Path(entry["source"])
+    copy = next(
+        (
+            Path(e["workbook_copy"])
+            for e in databases.registry(root).values()
+            if e.get("source") and Path(e["source"]).resolve() == original.resolve()
+        ),
+        None,
+    )
+    names = {source.stem, original.stem} | ({copy.stem} if copy else set())
+    tables = set()
+    captions = {}
+    for workbook in {source, original} | ({copy} if copy and copy.exists() else set()):
+        if not workbook.exists():
+            continue
+        parsed = parse_workbook(workbook)
+        tables |= {
             s["table"]
-            for s in parse_workbook(source)["datasources"]
+            for s in parsed["datasources"]
             if s["connection"].get("class") == "postgres" and s["table"]
         }
-    )
-    if not tables:
-        raise PipelineError(
-            "The workbook reads no PostgreSQL table. For a packaged workbook, import its data "
-            "and open the (PostgreSQL) copy in Tableau Desktop."
-        )
-    with open(log, encoding="utf-8", errors="replace") as lines:
-        found = query_log.queries(lines, tables)
+        for field in parsed["fields"]:
+            captions.setdefault(field["source_name"].strip("[]"), field["caption"])
+    tables = sorted(tables)
+    hyper = original.suffix.lower() == ".twbx" and original.exists()
+    if hyper:
+        with zipfile.ZipFile(original) as archive:
+            members = archive.namelist()
+        hyper = any(m.lower().endswith(".hyper") for m in members)
+    fingerprints = {str(f): query_log.digest(f) for f in files}
+    folder = root / "outputs/tableau_readings" / original.stem
+    saved_path = folder / "readings.json"
+    saved = json.loads(saved_path.read_text()) if saved_path.exists() else None
+    if (
+        saved
+        and not args.refresh
+        and set(fingerprints.values()) <= set((saved.get("logs") or {}).values())
+    ):
+        readings = saved["queries"]
+        matched = sum(1 for r in readings if r["matches_log"])
+        lines_out = [
+            f"Already read these logs on {saved['captured']}: {len(readings)} queries, "
+            f"{matched} replayed with the row count Tableau logged; skipped. "
+            "Add --refresh to replay them again.",
+            f"Readings: {saved_path.relative_to(root)}",
+        ]
+        if console.json_mode:
+            console.emit({**saved, "skipped": True, "messages": lines_out})
+        else:
+            for line in lines_out:
+                console.say(line)
+        return 0 if readings and matched == len(readings) else 1
+    found = []
+    for file in files:
+        with open(file, encoding="utf-8", errors="replace") as lines:
+            found += query_log.queries(lines, tables=tables, workbook=names)
+    unique = {}
+    for item in found:
+        unique[(item["protocol"], " ".join(item["sql"].split()))] = item
+    found = list(unique.values())
     settings = credentials(root)
-    readings = query_log.replay(query_log.runner(settings), found)
+    runners = {"postgres": query_log.runner(settings)}
+    opened = extract_import.opened_extracts(original) if hyper else nullcontext()
+    with opened as get:
+        if hyper:
+            runners["hyper"] = query_log.hyper_runner(get, members)
+        readings = query_log.replay(runners, found)
+    for reading in readings:
+        reading["fields"] = [
+            captions.get(query_log.field_of(c), query_log.field_of(c)) for c in reading["columns"]
+        ]
     matched = sum(1 for r in readings if r["matches_log"])
     report = {
-        "workbook": source.name,
+        "workbook": original.name,
+        "workbook_names": sorted(names),
         "database": settings.get("PGDATABASE"),
         "tables": tables,
-        "log_sha256": query_log.digest(log),
+        "logs": fingerprints,
         "captured": date.today().isoformat(),
         "queries": readings,
     }
     lines_out = [
-        f"{len(found)} quer{'y' if len(found) == 1 else 'ies'} Tableau sent for "
-        + ", ".join(tables)
-        + f"; {matched} replayed with the row count Tableau logged."
+        f"{len(found)} quer{'y' if len(found) == 1 else 'ies'} Tableau ran for "
+        + (" or ".join(sorted(names)))
+        + f" in {len(files)} log file{'s' if len(files) != 1 else ''}; "
+        + f"{matched} replayed with the row count Tableau logged."
     ]
     for reading in readings:
         mark = (
@@ -1177,19 +1284,22 @@ def tableau_readings_command(root, console, args):
                     if reading["logged_rows"] is None
                     else f", Tableau logged {reading['logged_rows']}"
                 )
+                + (" (uses today's date)" if reading.get("depends_on_today") else "")
             )
         )
-        lines_out.append(f"{mark} {' '.join(reading['sql'].split())[:110]} — {detail}")
+        where = "extract" if reading["protocol"] == "hyper" else reading["protocol"]
+        lines_out.append(
+            f"{mark} [{where}] {', '.join(reading['fields']) or ' '.join(reading['sql'].split())[:80]} — {detail}"
+        )
     if not found:
         lines_out.append(
             "Open the workbook in Tableau Desktop, show each sheet once, then run this again "
             "with the newest log."
         )
     if args.save and found:
-        folder = root / "outputs/tableau_readings" / source.stem
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "readings.json").write_text(json.dumps(report, indent=2) + "\n")
-        lines_out.append(f"Saved: {(folder / 'readings.json').relative_to(root)}")
+        saved_path.write_text(json.dumps(report, indent=2, default=str) + "\n")
+        lines_out.append(f"Saved: {saved_path.relative_to(root)}")
     if console.json_mode:
         console.emit({**report, "messages": lines_out})
     else:
@@ -1307,7 +1417,25 @@ def models_command(root, console, pipeline, args):
         if not outcomes:
             console.say("Nothing to create.", "good")
         elif not failed:
-            console.say("Every model was created and its numbers matched the warehouse.", "good")
+            only = {e["table"] for e in after["tables"] if e["attributes_only"]}
+            done = {o["table"] for o in outcomes}
+            if done <= only:
+                console.say(
+                    "Every model was created, with attributes only: there were no metrics to "
+                    "check against the warehouse.",
+                    "good",
+                )
+            elif done & only:
+                console.say(
+                    "Every model was created. Those with metrics matched the warehouse; "
+                    + ", ".join(sorted(done & only))
+                    + " have attributes only.",
+                    "good",
+                )
+            else:
+                console.say(
+                    "Every model was created and its numbers matched the warehouse.", "good"
+                )
     return 1 if failed else 0
 
 

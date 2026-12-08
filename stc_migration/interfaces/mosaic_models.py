@@ -144,6 +144,7 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
             "metrics": [],
             "review": [],
             "problem": None,
+            "attributes_only": None,
             "notes": [],
         }
         result["tables"].append(entry)
@@ -192,7 +193,8 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
         try:
             plan = plan_metrics(source, base, fake_state, chosen)
         except ValueError as error:
-            entry["problem"] = str(error)
+            # The table and its columns can still be modelled: the metrics wait.
+            entry["attributes_only"] = str(error)
             entry["review"] = [
                 {
                     "name": e["name"],
@@ -295,6 +297,8 @@ def steps(result, source):
     for entry in result["tables"]:
         if entry["problem"] or entry["state"] == "checked" or entry["elsewhere"]:
             continue
+        if entry["attributes_only"] and entry["state"] == "model created":
+            continue
         table = entry["table"]
         onboarding = Path("outputs/mosaic") / (name + ONBOARDING_SUFFIX)
         commands = []
@@ -305,6 +309,9 @@ def steps(result, source):
                     ["--source", source, "--table", table, "--output", onboarding],
                 )
             )
+        if entry["attributes_only"]:
+            yield entry, commands
+            continue
         group_args = [x for g in entry["groups"] for x in ("--group", g)]
         commands.append(
             (
@@ -368,10 +375,22 @@ def preview_lines(result, apply=False):
                 f"(outputs/mosaic/{entry['elsewhere']}); nothing to create."
             )
             continue
+        if entry["attributes_only"] and entry["state"] == "model created":
+            state = "done: model created with attributes only; no metric converts yet"
         lines.append(f"{entry['table']}: {state}")
         if entry["problem"]:
             lines.append(f"  ✗ Cannot create: {entry['problem']}")
             lines += _review_lines(entry)
+            continue
+        if entry["attributes_only"]:
+            lines.append(
+                f"  {entry['attributes']} columns become attributes. No metrics yet: "
+                + entry["attributes_only"][0].lower()
+                + entry["attributes_only"][1:].rstrip(".")
+                + "."
+            )
+            lines += _review_lines(entry)
+            lines.append("")
             continue
         lines.append(
             f"  {entry['attributes']} columns become attributes. Numbers are compared by "
@@ -398,7 +417,10 @@ def preview_lines(result, apply=False):
     todo = [
         e
         for e in result["tables"]
-        if not e["problem"] and e["state"] != "checked" and not e["elsewhere"]
+        if not e["problem"]
+        and e["state"] != "checked"
+        and not e["elsewhere"]
+        and not (e["attributes_only"] and e["state"] == "model created")
     ]
     if apply:
         return lines

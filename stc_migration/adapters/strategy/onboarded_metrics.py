@@ -275,7 +275,7 @@ def migrate_metrics(conn, warehouse, source, base_dir, groups, output):
                     "Model already contains calculated metrics without this revision journal"
                 )
         worker = apply_extension(conn, plan, base_dir, base_plan, base_state, output)
-        worker.publish(timeout=300)
+        worker.publish()
         checks, errors = {}, {}
         for group in groups:
             try:

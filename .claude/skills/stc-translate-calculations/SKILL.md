@@ -15,7 +15,7 @@ Read `docs/operations.md#translate-a-calculation-yourself` for the mechanics. Th
    ```bash
    ./migrate models --source "inputs/WORKBOOK.twbx"
    ```
-   Work through the `!` lines. Skip the calculated dimensions it lists separately, and anything using `RUNNING_*`, `WINDOW_*`, `LOOKUP`, `INDEX`, `RANK` or `{FIXED …}`: record them as not migrated.
+   Calculations already covered by a rule or a saved translation show as `✓` and need nothing: `./migrate translations` lists what is saved, so never translate one twice. Work through the `!` lines. Skip the calculated dimensions it lists separately, and anything using `RUNNING_*`, `WINDOW_*`, `LOOKUP`, `INDEX`, `RANK` or `{FIXED …}`: record them as not migrated.
 
 2. **Order the work:** calculations that other calculations read first (a formula reading `[Calculation_…]` or `[LinPack_…]` depends on another field; translations cannot read other calculations yet, so translate the inner one into plain columns, or record the outer one as not migrated). Then those the dashboards use most (`./migrate assess --source …`).
 

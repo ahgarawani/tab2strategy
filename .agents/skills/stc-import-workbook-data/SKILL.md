@@ -17,6 +17,8 @@ Almost all of it is deterministic code: `./migrate import-extract`. Your job is 
 
 ## Steps
 
+0. **Check what is done.** `outputs/warehouse/databases.json` lists imported databases. The commands skip finished work on their own: `--apply` on the same workbook reports "Already imported … skipped" (and rewrites only a missing copy), `--datasource` skips an existing datasource. If the workbook changed since its import, `--apply` stops: ask before `--replace`.
+
 1. **Preview** (reads only the workbook):
    ```bash
    ./migrate import-extract --source "inputs/NAME.twbx"
@@ -26,6 +28,7 @@ Almost all of it is deterministic code: `./migrate import-extract`. Your job is 
 2. **Check the preview** for what the tool cannot decide alone:
    - `! It joins its tables`: the extract has several related tables. Each is imported, but the pipeline reads one table per data source. Tell the user, and use the `stc-model-schema-in-mosaic` skill afterwards for the relationships.
    - `holds geography values, copied as text`: maps are not migrated; note it.
+   - Both extract layouts are handled: an extract that is the connection itself, and a classic extract of another source (Excel, a file, a database) stored beside it; the copy then reads one PostgreSQL table in place of the original source. Fields the workbook hides are not in the extract, and the model skips them.
    - A type the import cannot copy stops the preview. Report the column and type; do not edit the code to skip it without the user's agreement.
    - Name clashes are resolved with `_2`, `_3`. Mention them.
 

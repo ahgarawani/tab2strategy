@@ -51,6 +51,21 @@ PG_TYPES = {
     "TIMESTAMP_TZ": "timestamptz",
     "INTERVAL": "interval",
     "GEOGRAPHY": "text",
+    "TABGEOGRAPHY": "text",
+}
+GEOGRAPHY = ("GEOGRAPHY", "TABGEOGRAPHY")
+LOCAL_TYPES = {
+    "BOOL": "boolean",
+    "BIG_INT": "integer",
+    "SMALL_INT": "integer",
+    "INT": "integer",
+    "OID": "integer",
+    "DOUBLE": "real",
+    "FLOAT": "real",
+    "NUMERIC": "real",
+    "DATE": "date",
+    "TIMESTAMP": "datetime",
+    "TIMESTAMP_TZ": "datetime",
 }
 TABLE_REF = re.compile(r"\[((?:[^\]]|\]\])*)\]\.\[((?:[^\]]|\]\])*)\]")
 
@@ -98,6 +113,55 @@ def extract_sources(text):
         connection = datasource.find("./connection")
         if connection is None or connection.get("class") != "federated":
             continue
+        records = [
+            {
+                "remote": record.findtext("remote-name"),
+                "local": record.findtext("local-name"),
+                "parent": (record.findtext("parent-name") or "").strip("[]"),
+                "datatype": record.findtext("local-type"),
+            }
+            for record in connection.iter("metadata-record")
+            if record.get("class") == "column"
+        ]
+        declared = {c.get("name") for c in datasource.findall("./column")}
+        extract = datasource.find("./extract[@enabled='true']/connection[@class='hyper']")
+        if extract is not None:
+            tables = []
+            for relation in extract.iter():
+                if not relation.tag.endswith("relation") or relation.get("type") != "table":
+                    continue
+                match = TABLE_REF.fullmatch(relation.get("table") or "")
+                if match:
+                    schema, table = (part.replace("]]", "]") for part in match.groups())
+                    tables.append(
+                        {
+                            "relation": relation.get("name") or table,
+                            "schema": schema,
+                            "table": table,
+                        }
+                    )
+            named = connection.find("./named-connections/named-connection")
+            sources.append(
+                {
+                    "kind": "classic",
+                    "datasource": datasource.get("name"),
+                    "caption": datasource.get("caption")
+                    or (named.get("caption") if named is not None else None)
+                    or datasource.get("name"),
+                    "connection": None,
+                    "connection_caption": datasource.get("caption")
+                    or (named.get("caption") if named is not None else None)
+                    or "extract",
+                    "file": extract.get("dbname"),
+                    "tables": tables[:1],
+                    "records": records,
+                    "declared": sorted(n for n in declared if n),
+                    "notes": ["has more than one extract table; only the first is imported"]
+                    if len(tables) > 1
+                    else [],
+                }
+            )
+            continue
         for named in connection.findall("./named-connections/named-connection"):
             inner = named.find("./connection")
             if inner is None or inner.get("class") != "hyper":
@@ -117,19 +181,9 @@ def extract_sources(text):
                 tables.append(
                     {"relation": relation.get("name") or table, "schema": schema, "table": table}
                 )
-            records = [
-                {
-                    "remote": record.findtext("remote-name"),
-                    "local": record.findtext("local-name"),
-                    "parent": (record.findtext("parent-name") or "").strip("[]"),
-                    "datatype": record.findtext("local-type"),
-                }
-                for record in connection.iter("metadata-record")
-                if record.get("class") == "column"
-            ]
-            declared = {c.get("name") for c in datasource.findall("./column")}
             sources.append(
                 {
+                    "kind": "live",
                     "datasource": datasource.get("name"),
                     "caption": datasource.get("caption") or named.get("caption") or name,
                     "connection": name,
@@ -144,6 +198,34 @@ def extract_sources(text):
     return sources
 
 
+def resolve_member(names, file, workbook_member=""):
+    """The archive member for an extract path the workbook recorded.
+
+    Tableau keeps the path it saw when the workbook was packaged, sometimes absolute
+    (C:/Users/.../TableauTemp/... or /var/folders/...). Inside a .twbx it finds the file
+    under Data/, by its path relative to the archive or by its name."""
+    if not file:
+        raise ValueError("An extract has no file name")
+    path = file.replace("\\", "/")
+    if path in names:
+        return path
+    base = PurePosixPath(workbook_member).parent
+    joined = str(base / path) if str(base) != "." else path
+    if joined in names:
+        return joined
+    hypers = [n for n in names if n.lower().endswith(".hyper")]
+    tail = PurePosixPath(path).name
+    same = [n for n in hypers if PurePosixPath(n).name == tail]
+    if len(same) == 1:
+        return same[0]
+    for depth in range(len(PurePosixPath(path).parts), 0, -1):
+        suffix = "/".join(PurePosixPath(path).parts[-depth:])
+        found = [n for n in hypers if n.endswith("/" + suffix) or n == suffix]
+        if len(found) == 1:
+            return found[0]
+    raise ValueError(f"The extract {file} is not inside the workbook")
+
+
 def plan(source, describe, database=None):
     """What importing would create. describe(file, schema, table) gives the extract's
     columns as (name, type tag, precision, scale) and its row count."""
@@ -151,6 +233,10 @@ def plan(source, describe, database=None):
     sources = extract_sources(text)
     if not sources:
         raise ValueError("This workbook has no extract data to import.")
+    with zipfile.ZipFile(source) as archive:
+        names = archive.namelist()
+    for item in sources:
+        item["file"] = resolve_member(names, item["file"], member)
     database = database or database_name(source)
     tables, used = [], set()
     for item in sources:
@@ -171,6 +257,7 @@ def plan(source, describe, database=None):
                 for r in item["records"]
                 if r["parent"] in (entry["relation"], entry["table"]) or len(item["tables"]) == 1
             }
+            by_local = {(r["local"] or "").strip("[]"): r for r in item["records"] if r["local"]}
             planned, taken = [], set()
             for column, tag, precision, scale in columns:
                 new = identifier(column)
@@ -183,7 +270,7 @@ def plan(source, describe, database=None):
                     pg = f"numeric({precision},{scale})" if precision else "numeric"
                 if pg is None:
                     raise ValueError(f"Column {column!r} has a type the import cannot copy: {tag}")
-                record = records.get(column, {})
+                record = records.get(column) or by_local.get(column, {})
                 planned.append(
                     {
                         "remote": column,
@@ -191,12 +278,13 @@ def plan(source, describe, database=None):
                         "name": candidate,
                         "hyper_type": tag,
                         "pg_type": pg,
-                        "datatype": record.get("datatype"),
+                        "datatype": record.get("datatype") or LOCAL_TYPES.get(tag, "string"),
                     }
                 )
             tables.append(
                 {
                     "datasource": item["datasource"],
+                    "kind": item["kind"],
                     "connection": item["connection"],
                     "file": item["file"],
                     "hyper_schema": entry["schema"],
@@ -209,7 +297,7 @@ def plan(source, describe, database=None):
                     "notes": item["notes"]
                     + (
                         ["holds geography values, copied as text"]
-                        if any(c["hyper_type"] == "GEOGRAPHY" for c in planned)
+                        if any(c["hyper_type"] in GEOGRAPHY for c in planned)
                         else []
                     ),
                 }
@@ -267,6 +355,67 @@ def _role(datatype):
     return "dimension", "nominal"
 
 
+def _element_end(text, start, tag):
+    """Index just past the element that opens at text[start]."""
+    opening = re.compile(r"<" + tag + r"\b[^>]*?(/?)>|</" + tag + r">")
+    depth = 0
+    for match in opening.finditer(text, start):
+        if match.group(0).startswith("</"):
+            depth -= 1
+        elif not match.group(1):
+            depth += 1
+        if depth == 0:
+            return match.end()
+    raise ValueError(f"Unclosed <{tag}>")
+
+
+def _classic_connection(block, table, connection_tag, database):
+    """Replace the original source (Excel, a file, a database) by the imported table.
+
+    In a classic extract the workbook's connection still names the original source, and
+    the extract holds Tableau's copy of it, flattened into one table; the copy of the
+    workbook reads that table from PostgreSQL instead."""
+    block = re.sub(r"<extract\b[^>]*/>", "", block)
+    block = re.sub(r"<extract\b.*?</extract>", "", block, flags=re.S)
+    match = re.search(r"<connection\b[^>]*\bclass='federated'[^>]*>", block)
+    if not match:
+        raise ValueError(f"No connection in the datasource {table['datasource']}")
+    end = _element_end(block, match.start(), "connection")
+    name = "postgres.stc_import"
+    records = "".join(
+        "\n          <metadata-record class='column'>"
+        f"<remote-name>{_attr(c['name'])}</remote-name>"
+        f"<local-name>[{_attr(c['name'])}]</local-name>"
+        f"<parent-name>[{_attr(table['table'])}]</parent-name>"
+        f"<remote-alias>{_attr(c['name'])}</remote-alias>"
+        f"<local-type>{c['datatype']}</local-type>"
+        "<contains-null>true</contains-null></metadata-record>"
+        for c in table["columns"]
+    )
+    connection = (
+        "<connection class='federated'>\n"
+        "        <named-connections>\n"
+        f"          <named-connection caption='{_attr(database)}' name='{name}'>"
+        + connection_tag.replace("<connection ", "<connection ", 1)
+        + "</named-connection>\n"
+        "        </named-connections>\n"
+        f"        <relation connection='{name}' name='{_attr(table['table'])}' "
+        f"table='[{table['schema']}].[{table['table']}]' type='table' />\n"
+        f"        <metadata-records>{records}\n        </metadata-records>\n"
+        "      </connection>"
+    )
+    block = block[: match.start()] + connection + block[end:]
+    # Object-graph metadata names the original relations; Tableau rebuilds it.
+    block = re.sub(
+        r"<_\.fcp\.ObjectModelEncapsulateLegacy\.true\.\.\.object-graph>.*?</_\.fcp\.ObjectModelEncapsulateLegacy\.true\.\.\.object-graph>",
+        "",
+        block,
+        flags=re.S,
+    )
+    block = re.sub(r"<object-graph>.*?</object-graph>", "", block, flags=re.S)
+    return block
+
+
 def rewrite(text, planned, settings):
     """The workbook text, reading planned["database"] instead of its extracts."""
     port = settings.get("PGHOST_PORT") or "54329"
@@ -283,13 +432,19 @@ def rewrite(text, planned, settings):
     for table in planned["tables"]:
         start, end = _datasource_block(text, table["datasource"])
         block = text[start:end]
+        if table.get("kind") == "classic":
+            block = _classic_connection(block, table, connection_tag, planned["database"])
         # The extract connection becomes the database connection.
-        block = re.sub(
-            r"(<named-connection\b[^>]*\bname='"
-            + re.escape(_attr(table["connection"]))
-            + r"'[^>]*>\s*)<connection\b[^>]*/>",
-            lambda m: m.group(1) + connection_tag,
-            block,
+        block = (
+            block
+            if table["connection"] is None
+            else re.sub(
+                r"(<named-connection\b[^>]*\bname='"
+                + re.escape(_attr(table["connection"]))
+                + r"'[^>]*>\s*)<connection\b[^>]*/>",
+                lambda m: m.group(1) + connection_tag,
+                block,
+            )
         )
         old_ref = (
             "["

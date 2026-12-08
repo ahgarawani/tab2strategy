@@ -111,9 +111,14 @@ class OnboardingPlanTests(TestCase):
             connection={"class": "postgres", "dbname": "stc_poc"},
         )
 
-        def field(name):
+        def field(name, hidden=False):
             return SimpleNamespace(
-                id=name, source_name=name, datatype="string", datasource_id="ds", formula=None
+                id=name,
+                source_name=name,
+                datatype="string",
+                datasource_id="ds",
+                formula=None,
+                hidden=hidden,
             )
 
         workbook = SimpleNamespace(
@@ -121,8 +126,12 @@ class OnboardingPlanTests(TestCase):
             fields=[
                 field("[agency]"),
                 field("[__tableau_internal_object_id__].[t_0123456789ABCDEF]"),
+                field("[:Measure Names]"),
+                # Hidden fields Tableau left out of an extract; a hidden real column stays.
+                field("[Created Date]", hidden=True),
+                field("[borough]", hidden=True),
             ],
             source_sha256="x",
         )
         plan = make_plan(workbook, "s.t", "A" * 32, "folder", "stc_poc", "Test")
-        self.assertEqual([a["column"] for a in plan["attributes"]], ["agency"])
+        self.assertEqual([a["column"] for a in plan["attributes"]], ["agency", "borough"])

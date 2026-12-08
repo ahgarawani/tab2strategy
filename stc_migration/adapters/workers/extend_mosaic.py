@@ -36,7 +36,7 @@ def extend_mosaic(*, existing, previous_extension, source, replace, output, comm
                         output,
                         previous_extension,
                     )
-                    worker.publish(timeout=300)
+                    worker.publish()
                 finally:
                     conn.close()
             write(output / "source_ir.json", ir)

@@ -14,21 +14,26 @@ from pathlib import Path
 
 CHECKED = "checked"
 PREVIEW = "preview"
+OPERATOR = "operator"
 
 STATUS_LABELS = {
     CHECKED: "✓ Checked in Strategy",
     PREVIEW: "○ Preview only",
+    OPERATOR: "◇ Operator translation",
 }
-STATUS_SHORT = {CHECKED: "✓ Checked", PREVIEW: "○ Preview"}
+STATUS_SHORT = {CHECKED: "✓ Checked", PREVIEW: "○ Preview", OPERATOR: "◇ Operator"}
 STATUS_EXPLAINED = {
     CHECKED: "Done in a real Strategy environment, and the numbers matched the warehouse.",
     PREVIEW: "The tool shows it in a plan preview, but a run cannot do it yet. It needs a "
     "one-time check in Strategy first.",
+    OPERATOR: "A person's translation of this exact calculation. Its SQL reproduced values "
+    "read from Tableau, but no checked model in this project uses it yet.",
 }
 AREAS = {
     "mosaic-new": "Mosaic, new model",
     "mosaic-add": "Mosaic, add to a model",
     "mosaic-preview": "Mosaic, preview",
+    "mosaic-operator": "Mosaic, operator translations",
     "chart": "Chart",
     "dashboard": "Dashboard",
 }
@@ -36,6 +41,7 @@ AREA_SHORT = {
     "mosaic-new": "Mosaic, new",
     "mosaic-add": "Mosaic, add",
     "mosaic-preview": "Mosaic, preview",
+    "mosaic-operator": "Mosaic, yours",
     "chart": "Chart",
     "dashboard": "Dashboard",
 }
@@ -46,6 +52,10 @@ AREA_EXPLAINED = {
     "does not have yet; the tool adds it to that model. Text columns only.",
     "mosaic-preview": "Rules the tool can plan, shown in a plan preview, but cannot add to a "
     "model in a run yet.",
+    "mosaic-operator": "Translations people recorded for one exact calculation each, with "
+    "./migrate translate. They are shared in rules/metric_translations.json and listed by "
+    "./migrate translations. A model created with one is checked against the warehouse "
+    "like any other.",
     "chart": "Recipes for rebuilding one Tableau chart as a Strategy visualization on the "
     "Mosaic model. Every chart needs: one mark type, no sorting, and a measure that is "
     "a metric in the Mosaic model.",
@@ -331,13 +341,18 @@ def usage(root):
     whose latest successful run used them. Every clone starts at zero.
     """
     from stc_migration.adapters.strategy.onboarded_metrics import rule_name
+    from stc_migration.adapters.strategy.operator_translations import key as translation_key
+    from stc_migration.adapters.strategy.operator_translations import load as load_translations
     from stc_migration.interfaces.dashboard_progress import mosaic_metrics
 
     root = Path(root)
     used = Counter()
+    translations = load_translations()
     for _, formula in mosaic_metrics(root):
         if formula and (rule := rule_name(formula.strip())):
             used["mosaic-new", rule] += 1
+        elif formula and (mine := translations.get(translation_key(formula))):
+            used["mosaic-operator", mine["id"]] += 1
     latest = {}
     results = sorted(
         (root / "outputs/zoned_runs").glob("*/result.json"), key=lambda p: p.stat().st_mtime
@@ -362,9 +377,27 @@ def usage(root):
 
 def supported(root, area=None):
     """Every rule and recipe, with how often this project's checked work uses it."""
+    from stc_migration.adapters.strategy.operator_translations import load
+
     used = usage(root)
     rows = []
-    for item in ITEMS:
+    mine = [
+        _item(
+            "mosaic-operator",
+            t["id"],
+            t["name"],
+            t["tableau_formula"],
+            t["strategy"],
+            "Columns: "
+            + ", ".join(f"{c} ({d})" for c, d in t["columns"].items())
+            + f". Matched {len(t['examples'])} value(s) read from Tableau. "
+            + f"Reviewed by {t['reviewed_by']}: {t['reason']}",
+            CHECKED if used["mosaic-operator", t["id"]] else OPERATOR,
+            "rules/metric_translations.json",
+        )
+        for t in sorted(load().values(), key=lambda t: t["id"])
+    ]
+    for item in (*ITEMS, *mine):
         if area and not item["area"].startswith(area):
             continue
         count = used[item["area"], item["key"]]
@@ -430,6 +463,7 @@ def markdown():
         "",
         f"- **{STATUS_LABELS[CHECKED]}**: {STATUS_EXPLAINED[CHECKED]}",
         f"- **{STATUS_LABELS[PREVIEW]}**: {STATUS_EXPLAINED[PREVIEW]}",
+        f"- **{STATUS_LABELS[OPERATOR]}**: {STATUS_EXPLAINED[OPERATOR]}",
         "",
         "The same list is on the TUI's **Supported** tab and from `./migrate supported`. "
         "Both also show how often your own checked models and dashboards use each item.",
@@ -443,6 +477,17 @@ def markdown():
         "[Add a chart type](how-to/add-a-chart-type.md).",
     ]
     for area, label in AREAS.items():
+        if area == "mosaic-operator":
+            lines += [
+                "",
+                f"## {label}",
+                "",
+                AREA_EXPLAINED[area] + " They are not listed on this page, because each "
+                "project has its own; see the **Supported** tab or `./migrate translations`, "
+                "and [Translate a calculation yourself]"
+                "(operations.md#translate-a-calculation-yourself).",
+            ]
+            continue
         lines += [
             "",
             f"## {label}",

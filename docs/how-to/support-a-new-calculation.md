@@ -4,6 +4,8 @@ When a Tableau calculation has no rule, the tool marks it `manual_review` with *
 
 Read [Concepts](../concepts.md) and the [development guide](../development.md) first.
 
+An operator who needs one calculation converted now, without changing the code, can [translate it](../operations.md#translate-a-calculation-yourself) instead. A calculation that many workbooks use, with different columns, deserves a rule.
+
 ## Where a calculation is handled
 
 A formula passes through three places. All three must accept it before a dashboard can be migrated.

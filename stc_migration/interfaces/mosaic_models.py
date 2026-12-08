@@ -97,6 +97,7 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
     that column, or raises OSError when the warehouse cannot be reached.
     """
     from stc_migration.adapters.strategy.onboarded_metrics import plan_metrics, rule_name
+    from stc_migration.adapters.strategy.operator_translations import find
     from stc_migration.adapters.tableau.workbook_xml import parse_workbook
     from stc_migration.adapters.workers.onboard_mosaic_table import make_plan
     from stc_migration.domain.workbook import normalize
@@ -195,7 +196,8 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
                 "name": m["name"],
                 "tableau": m["source_formula"],
                 "strategy": m["formula"],
-                "rule": rule_name(m["source_formula"].strip()),
+                "rule": rule_name(m["source_formula"].strip())
+                or "translation " + find(m["source_formula"])["id"],
             }
             for m in plan["metrics"]
         ]
@@ -236,6 +238,31 @@ def warehouse_probe(settings):
             raise OSError(str(error)) from error
 
     return empty_rows
+
+
+def warehouse_evaluator(settings):
+    """A function running one read-only query that returns one value."""
+    try:
+        import psycopg
+    except ImportError as error:
+        raise OSError("psycopg is not installed (./dev setup)") from error
+
+    def evaluate(query, params):
+        try:
+            with psycopg.connect(
+                host="127.0.0.1",
+                port=settings.get("PGHOST_PORT") or "54329",
+                dbname=settings.get("PGDATABASE") or "stc_poc",
+                user="poc_tableau_ro",
+                password=settings.get("TABLEAU_READER_PASSWORD", ""),
+                connect_timeout=3,
+            ) as conn:
+                conn.execute("SET TRANSACTION READ ONLY")
+                return conn.execute(query, params).fetchone()[0]
+        except psycopg.Error as error:
+            raise OSError(str(error).strip().splitlines()[0]) from error
+
+    return evaluate
 
 
 def steps(result, source):
@@ -303,9 +330,14 @@ def preview_lines(result, apply=False):
         )
         lines += ["  " + n for n in entry["notes"]]
         for m in entry["metrics"]:
-            lines.append(f"  ✓ {m['name']}: {m['tableau']}")
+            mine = f" (your {m['rule']})" if m["rule"].startswith("translation ") else ""
+            lines.append(f"  ✓ {m['name']}: {m['tableau']}{mine}")
         for r in entry["review"]:
             lines.append(f"  ! {r['name']}: {r['tableau']} — not converted: {r['reason']}")
+        if entry["review"]:
+            lines.append(
+                "  To convert one yourself: ./migrate translate --source WORKBOOK --metric NAME"
+            )
         lines.append("")
     if not result["warehouse_checked"]:
         lines.append(

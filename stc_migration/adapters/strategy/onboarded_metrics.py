@@ -106,6 +106,11 @@ def lower(formula, attributes):
         )
     if rule in ("count", "sum_average"):
         return (*aggregate(*re.fullmatch(AGG, formula, re.I).groups()), ())
+    from stc_migration.adapters.strategy import operator_translations
+
+    translation = operator_translations.find(formula)
+    if translation:
+        return operator_translations.render(translation, attributes)
     raise ValueError("No supported expression rule for this formula")
 
 

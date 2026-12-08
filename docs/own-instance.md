@@ -53,7 +53,7 @@ Preview first. This reads the workbook, `.env` and your warehouse, and contacts 
 In the TUI, select the workbook on the **Workbooks** tab and press **M**. For each warehouse table the workbook reads, the preview lists:
 
 - the columns that become attributes;
-- each calculation that becomes a metric (✓), and each one that cannot be converted yet (!). See [What the tool supports so far](supported.md);
+- each calculation that becomes a metric (✓), and each one that cannot be converted yet (!). See [What the tool supports so far](supported.md). You can [translate](operations.md#translate-a-calculation-yourself) a calculation marked ! yourself;
 - the two columns the numbers will be compared by. These are the columns the dashboards group by, skipping any with empty values. Choose others with `--table SCHEMA.TABLE --group COLUMN --group COLUMN`.
 
 Then create them:

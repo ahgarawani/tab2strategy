@@ -4,6 +4,7 @@ This is the list of what the tool can rebuild on its own today: the rules that t
 
 - **✓ Checked in Strategy**: Done in a real Strategy environment, and the numbers matched the warehouse.
 - **○ Preview only**: The tool shows it in a plan preview, but a run cannot do it yet. It needs a one-time check in Strategy first.
+- **◇ Operator translation**: A person's translation of this exact calculation. Its SQL reproduced values read from Tableau, but no checked model in this project uses it yet.
 
 The same list is on the TUI's **Supported** tab and from `./migrate supported`. Both also show how often your own checked models and dashboards use each item.
 
@@ -48,6 +49,10 @@ Rules the tool can plan, shown in a plan preview, but cannot add to a model in a
 | **Share done within an hour limit** (`fraction_within_hour_limit_v1`) | `AVG(IF NOT ISNULL([resolved_at]) THEN IF DATEDIFF('hour', [opened_at], [resolved_at]) <= [Parameters].[Target hours] THEN 1 ELSE 0 END END)` | Planned as SQL with the parameter's chosen value; not yet added to a model. | Two date-and-time columns and a whole-number list parameter. | ○ Preview only |
 
 Code: `stc_migration/domain/metric_rules.py (hour_metric_reference)`
+
+## Mosaic, operator translations
+
+Translations people recorded for one exact calculation each, with ./migrate translate. They are shared in rules/metric_translations.json and listed by ./migrate translations. A model created with one is checked against the warehouse like any other. They are not listed on this page, because each project has its own; see the **Supported** tab or `./migrate translations`, and [Translate a calculation yourself](operations.md#translate-a-calculation-yourself).
 
 ## Chart
 

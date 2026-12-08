@@ -18,13 +18,26 @@ flowchart LR
 | Area | Today | Missing |
 | --- | --- | --- |
 | Sources | One direct PostgreSQL `schema.table` | Joins, custom SQL, several data sources per workbook, extracts, other databases |
-| Calculations | Mosaic metrics: `COUNT`, `COUNTD`, `SUM`, `AVG`, totals divided or subtracted, a total divided by a number, rows with one text value ([list](supported.md)) | Nested expressions, `IF`/`CASE` in general, date functions, level-of-detail (`{FIXED …}`), table calculations; the two hour rules need a check in Strategy |
+| Calculations | Mosaic metrics: `COUNT`, `COUNTD`, `SUM`, `AVG`, totals divided or subtracted, a total divided by a number, rows with one text value ([list](supported.md)) | Nested expressions, `IF`/`CASE` in general, date functions, level-of-detail (`{FIXED …}`), table calculations; the two hour rules need a check in Strategy. Operators can [translate one exact calculation](operations.md#translate-a-calculation-yourself) meanwhile; [reusable rules](#reusable-calculation-rules) are next |
 | Default route | One unfiltered horizontal bar with `COUNT` of a text column, on an existing Mosaic model | Other aggregates on Mosaic (blocked by vendor behaviour, [decision 8](decisions.md#8-a-deliberately-narrow-default-route-count-on-one-horizontal-bar)), filters, sorts, colours, several charts per dashboard |
 | Charts | Seven recipes on the dashboard-layout route: single number, table, horizontal and vertical bar, line, area and pie, in a fixed layout, with click-to-filter and saved selections ([list](supported.md)) | Sorted or combined charts, other mark types and maps, other filters and actions; parameter controls are preview only |
 | Security | None | Permissions and row-level security |
 | Scale | One dashboard per run, local files | Reading workbooks from Tableau Server in bulk, estate batches, scheduling |
 
 The [support-a-new-calculation](how-to/support-a-new-calculation.md) and [add-a-chart-type](how-to/add-a-chart-type.md) how-tos show how coverage grows.
+
+### Reusable calculation rules
+
+**Next to clear.** Operators can record the translation of one exact calculation ([Translate a calculation yourself](operations.md#translate-a-calculation-yourself)). A translation matches only the same text: `AVG(DATEDIFF('hour', [opened_at], [resolved_at]))` on other columns, or with other spacing inside a string, needs another one. The next step is rules with typed placeholders, such as `AVG(DATEDIFF('hour', {start:datetime}, {end:datetime}))`, that match any columns of the right type. It needs:
+
+- **A Tableau formula parser.** Today calculations are matched with regular expressions over their text (`onboarded_metrics.py`, `metric_rules.py`, `domain/formulas.py`). A parser that turns a formula into a tree lets a rule match structure, not spelling. This is most of the work.
+- **One rule registry.** The Mosaic rules (`onboarded_metrics.lower`), the dashboard planner's rules (`metric_rules.py`) and operator translations are three separate lists today. Built-in and operator rules should share one format and one lookup, and the Supported list should read from it.
+- **Typed placeholders and safe substitution.** A rule's text reaches Strategy formulas and warehouse SQL. Placeholders must bind only to columns of the declared type, and substitution must not let a rule name other tables or run statements.
+- **Rule identity in the plan.** A plan records which rule and which rule version produced each metric, so that editing a rule changes the identity of the plans that used it ([decision 6](decisions.md#6-the-plan-digest-is-the-identity-of-target-objects)), and models checked with the old version are reported, not silently reused.
+- **Tableau values for each rule.** As with translations, a rule needs values read from Tableau, for at least one workbook, before it is trusted; otherwise the SQL and the Strategy formula can share a mistake.
+- **Parameters.** Calculations that read a Tableau parameter (such as *Within target*) need a Strategy value the dashboard can change, and its control; dashboard parameter controls are preview only today.
+
+Operator translations already recorded should convert into such rules without being written again.
 
 ### Independent Tableau reference capture
 
@@ -74,7 +87,7 @@ The IR (`extraction/workbook_ir.json`, built in `domain/workbook.py`) is sound f
 
 1. **Foundations:** CI, the small TUI safety fixes, stable workbook IDs, version checks on read.
 2. **IR:** make it the single source of truth with typed, schema-checked parts.
-3. **Rules:** a formula parser and one rule registry.
+3. **Rules:** a formula parser and one rule registry, for [reusable calculation rules](#reusable-calculation-rules).
 4. **Coverage:** `SUM`/`AVG` on Mosaic (once the vendor behaviour allows), filters, vertical bar and grid, several charts per dashboard.
 5. **Scale:** read workbooks from Tableau Server, run batches across the estate, report coverage.
 

@@ -330,6 +330,41 @@ def build_parser():
         action="store_true",
         help="Create and check the models in the configured Strategy project (writes)",
     )
+    translate = sub.add_parser(
+        "translate",
+        help="Check, then save, your own translation of a calculation the tool cannot convert",
+    )
+    translate.add_argument("--source", required=True, help="The workbook (.twb or .twbx)")
+    translate.add_argument(
+        "--metric", required=True, help="The calculation's name in Tableau, as the preview shows it"
+    )
+    translate.add_argument(
+        "--strategy", help="The Strategy metric formula; write {column} for each column"
+    )
+    translate.add_argument(
+        "--sql",
+        help="A PostgreSQL expression giving the same number; write {column} for each column",
+    )
+    translate.add_argument(
+        "--example",
+        action="append",
+        help="A value Tableau shows: :NUMBER for the whole table, or COLUMN=VALUE:NUMBER "
+        "for one group (join conditions with &). Repeat for more",
+    )
+    translate.add_argument(
+        "--type", choices=("decimal", "integer"), default="decimal", help="The metric's type"
+    )
+    translate.add_argument("--reviewed-by", help="Your name, recorded with the translation")
+    translate.add_argument("--reason", help="Why this translation is right, in a sentence")
+    translate.add_argument(
+        "--save",
+        action="store_true",
+        help="Save it to rules/metric_translations.json when every example matches",
+    )
+    translations = sub.add_parser(
+        "translations", help="List the saved operator translations, or remove one"
+    )
+    translations.add_argument("--remove", metavar="ID", help="Remove this translation")
     supported = sub.add_parser(
         "supported",
         help="List the Mosaic metric rules and chart recipes the tool supports so far",
@@ -716,17 +751,198 @@ def doctor(root, console, pipeline, live):
     return 0 if passed and not any(w["severity"] == BLOCKING for w in warnings) else 2
 
 
+def workbook_path(root, given):
+    source = Path(given).expanduser()
+    if not source.is_absolute():
+        source = (Path.cwd() / source) if (Path.cwd() / source).is_file() else root / source
+    if not source.is_file():
+        raise PipelineError(f"No workbook at {given}.")
+    return source
+
+
+def translate_command(root, console, args):
+    """Check an operator's translation of one calculation; with --save, record it."""
+    from stc_migration.adapters.environment import settings_file
+    from stc_migration.adapters.strategy import operator_translations as ot
+    from stc_migration.adapters.strategy.onboarded_metrics import rule_name
+    from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+    from stc_migration.domain.workbook import normalize
+    from stc_migration.interfaces.mosaic_models import warehouse_evaluator
+
+    source = workbook_path(root, args.source)
+    workbook = normalize(parse_workbook(source))
+    tables = {s.id: s.table for s in workbook.sources if s.table}
+    calculations = [f for f in workbook.fields if f.formula and f.datasource_id in tables]
+    found = [f for f in calculations if f.caption == args.metric]
+    if len(found) != 1:
+        names = ", ".join(sorted({f.caption for f in calculations})) or "none"
+        what = "Several calculations are" if found else "No calculation on a warehouse table is"
+        raise PipelineError(f"{what} named {args.metric!r}. Calculations: {names}.")
+    field = found[0]
+    table = tables[field.datasource_id]
+    formula = field.formula.strip()
+    report = {"metric": field.caption, "table": table, "tableau": ot.normalized(formula)}
+    lines = [f"{field.caption} on {table}", f"Tableau: {report['tableau']}"]
+
+    def finish(code, *more):
+        if console.json_mode:
+            console.emit({**report, "messages": [*lines[2:], *more]})
+        else:
+            for line in (*lines, *more):
+                console.say(line)
+        return code
+
+    rule = rule_name(formula)
+    if rule:
+        return finish(0, f"The built-in rule {rule} already converts it; nothing to translate.")
+    saved = ot.load()
+    existing = saved.get(ot.key(formula))
+    if existing:
+        report["existing"] = existing["id"]
+        lines.append(
+            f"Already translated as {existing['id']} by {existing['reviewed_by']}. To replace "
+            f"it, remove it first: ./migrate translations --remove {existing['id']}"
+        )
+    try:
+        columns = ot.columns_of(field, workbook)
+    except ValueError as error:
+        raise PipelineError(f"{field.caption} cannot be translated yet: {error}") from None
+    report["columns"] = columns
+    lines.append("Columns it reads: " + ", ".join(f"{{{c}}} ({t})" for c, t in columns.items()))
+    if not (args.strategy or args.sql):
+        return finish(
+            0,
+            "",
+            "Write the same number twice, with {column} for each column:",
+            "  --strategy  the Strategy metric formula. The built-in rules write, for example,",
+            '              Sum({amount}) / Sum({billed}) or Avg(Case({state} = "Open", 1, 0)).',
+            "  --sql       a PostgreSQL expression for the same number, for example",
+            "              SUM({amount}::numeric) / NULLIF(SUM({billed}::numeric), 0).",
+            "  --example   a value read from Tableau: :NUMBER for the whole table, or",
+            "              COLUMN=VALUE:NUMBER for one group. Give at least one; two is better.",
+            "Then add --reviewed-by, --reason and --save.",
+        )
+    problems = ot.check_text(args.strategy, args.sql, columns)
+    if problems:
+        raise PipelineError(" ".join(problems))
+    physical = {
+        f.source_name.strip("[]"): f.datatype
+        for f in workbook.fields
+        if f.datasource_id == field.datasource_id and not f.formula
+    }
+    try:
+        examples = [ot.parse_example(text, physical) for text in args.example or ()]
+    except ValueError as error:
+        raise PipelineError(str(error)) from None
+    results = []
+    if examples:
+        settings = settings_file.read(settings_path(root))
+        try:
+            results = ot.check_examples(warehouse_evaluator(settings), table, args.sql, examples)
+        except OSError as error:
+            raise PipelineError(f"The warehouse could not check the examples: {error}") from None
+    report["examples"] = results
+    lines.append("")
+    for result in results:
+        where = " & ".join(f"{k}={v}" for k, v in result["where"].items()) or "whole table"
+        mark = "✓" if result["passed"] else "✗"
+        lines.append(
+            f"{mark} {where}: Tableau {result['tableau']}, warehouse {result['warehouse']}"
+        )
+    passed = bool(results) and all(r["passed"] for r in results)
+    if not args.save:
+        if not results:
+            return finish(0, "Checked the text only. Add --example with values read from Tableau.")
+        return finish(
+            0 if passed else 1,
+            "Nothing saved. Add --reviewed-by, --reason and --save to keep it."
+            if passed
+            else "The SQL does not give Tableau's numbers; nothing saved.",
+        )
+    missing = [
+        flag
+        for flag, value in (("--reviewed-by", args.reviewed_by), ("--reason", args.reason))
+        if not (value or "").strip()
+    ]
+    if existing or missing or not passed:
+        reason = (
+            "it is already translated"
+            if existing
+            else f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing"
+            if missing
+            else "every --example must match Tableau"
+        )
+        return finish(1, f"Not saved: {reason}.")
+    new = ot.entry(
+        field,
+        source.name,
+        columns,
+        args.strategy,
+        args.sql,
+        args.type,
+        results,
+        args.reviewed_by,
+        args.reason,
+        {t["id"] for t in saved.values()},
+    )
+    saved[new["formula_sha256"]] = new
+    ot.save(saved)
+    report["saved"] = new["id"]
+    return finish(
+        0,
+        f"Saved as {new['id']} in rules/metric_translations.json; commit it to share it.",
+        "./migrate models now converts this calculation. Strategy's numbers are checked "
+        "against the warehouse when the model is created (--apply).",
+    )
+
+
+def translations_command(root, console, args):
+    """List the saved operator translations, or remove one."""
+    from stc_migration.adapters.strategy import operator_translations as ot
+    from stc_migration.interfaces.supported import usage
+
+    saved = ot.load()
+    if args.remove:
+        match = [k for k, t in saved.items() if t["id"] == args.remove]
+        if not match:
+            raise PipelineError(f"No translation {args.remove}. See ./migrate translations.")
+        del saved[match[0]]
+        ot.save(saved)
+        console.say(
+            f"Removed {args.remove}. Models already created with it keep their metric.", "good"
+        )
+        return 0
+    used = usage(root)
+    rows = sorted(saved.values(), key=lambda t: t["id"])
+    if console.json_mode:
+        console.emit([{**t, "used": used["mosaic-operator", t["id"]]} for t in rows])
+        return 0
+    if not rows:
+        console.say("No operator translations yet. Add one with ./migrate translate.", "muted")
+        return 0
+    console.table(
+        ["ID", "NAME", "TABLEAU", "REVIEWED BY", "IN YOUR WORK"],
+        [
+            (
+                t["id"],
+                t["name"],
+                t["tableau_formula"],
+                t["reviewed_by"],
+                str(used["mosaic-operator", t["id"]] or "—"),
+            )
+            for t in rows
+        ],
+    )
+    return 0
+
+
 def models_command(root, console, pipeline, args):
     """Preview the Mosaic models a workbook needs; with --apply, create and check them."""
     from stc_migration.adapters.environment import settings_file
     from stc_migration.interfaces import mosaic_models
 
     settings = settings_file.read(settings_path(root))
-    source = Path(args.source).expanduser()
-    if not source.is_absolute():
-        source = (Path.cwd() / source) if (Path.cwd() / source).is_file() else root / source
-    if not source.is_file():
-        raise PipelineError(f"No workbook at {args.source}.")
+    source = workbook_path(root, args.source)
 
     def look():
         return mosaic_models.preview(
@@ -1371,6 +1587,10 @@ def main(argv=None, root=None):
             console.emit(data) if json_mode else console.document(data)
         elif args.command == "models":
             return models_command(root, console, pipeline, args)
+        elif args.command == "translate":
+            return translate_command(root, console, args)
+        elif args.command == "translations":
+            return translations_command(root, console, args)
         elif args.command == "supported":
             return supported_command(root, console, args)
         elif args.command == "settings":

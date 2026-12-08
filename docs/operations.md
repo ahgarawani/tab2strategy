@@ -64,6 +64,37 @@ When Tableau saves one text member consistently across the targets of a chart ac
 
 Record expected and actual group keys and values per visual, along with the selected controls. Keep Tableau parity pending until the same cases can be compared against a genuine Tableau reference. [Deferred reference capture](roadmap.md#independent-tableau-reference-capture)
 
+## Translate a calculation yourself
+
+When `./migrate models` lists a calculation with **!** (*not converted*), no built-in rule covers it. You can record your own translation of that exact calculation. The tool then converts it wherever the same calculation appears, in any workbook, and checks its numbers like any other metric.
+
+A translation has three parts, written with `{column}` for each warehouse column the calculation reads:
+
+- **The Strategy formula**, as Mosaic should compute it.
+- **A PostgreSQL expression** that computes the same number. It must be one expression over the table, not a query: no `SELECT`, semicolons, comments or quoted names.
+- **Values read from Tableau**, at least one, so that the tool knows the SQL gives what Tableau shows, not just what you meant. `:60.5` is the value for the whole table, as a single-number sheet shows it. `priority=P1:59.4` is the value for one group. The SQL must give each value at the precision you typed it.
+
+Start with the calculation's name. The tool lists the columns you may use:
+
+```bash
+./migrate translate --source WORKBOOK --metric "Mean resolution (hrs)"
+```
+
+Check your translation against the warehouse. This reads the warehouse and writes nothing:
+
+```bash
+./migrate translate --source WORKBOOK --metric "Mean resolution (hrs)" \
+  --strategy "STRATEGY FORMULA" --sql "SQL EXPRESSION" --example ":60.5" --example "priority=P1:59.4"
+```
+
+When every example shows ✓, add `--reviewed-by "Your name" --reason "Why it is right" --save`. The translation goes into `rules/metric_translations.json`; commit that file to share it with the team. `./migrate models --apply` then creates the metric, and its numbers are compared with the warehouse group by group before the model counts as checked. `./migrate translations` lists the saved translations and `--remove ID` deletes one. In the TUI, press **F2** and choose *Translate a calculation yourself*.
+
+Limits today:
+
+- A translation matches only the same calculation text. A copy with other columns needs its own; reusable rules with placeholders are [the next step](roadmap.md#reusable-calculation-rules).
+- Calculations that use a Tableau parameter, or read another calculation, cannot be translated yet.
+- The examples are the only link to Tableau. Read them from Tableau itself, not from the warehouse: if the SQL and the Strategy formula share a mistake, only Tableau's values reveal it.
+
 ## Diagnose, resume or revise
 
 | Situation | Action |

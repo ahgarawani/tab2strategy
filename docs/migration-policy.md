@@ -26,6 +26,8 @@ Unsupported cases go to review.
 
 Migration runs are deterministic: the same inputs always give the same result. An AI assistant may help a developer *design* and qualify a new recipe, but nothing in a migration run calls an AI model or infers missing information.
 
+An operator may supply the translation of one exact calculation, with values read from Tableau that its SQL must reproduce ([decision 1](decisions.md#1-fixed-rules-no-ai-no-guessing)). It is a recorded human decision, reviewed and committed like code, and its numbers are checked like a built-in rule's.
+
 ## 4. Prove before accepting
 
 Full Tableau parity requires the saved Strategy objects to return the same numbers as the warehouse and a genuine Tableau reference within the profile's tolerances.

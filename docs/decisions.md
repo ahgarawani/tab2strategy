@@ -27,6 +27,8 @@ flowchart TD
 
 **Cost.** Coverage grows only as fast as rules are written and verified. Many real dashboards produce review items today.
 
+**Operator translations (stated: the project owner's decision, December 2026).** An operator may record the translation of one exact calculation: a Strategy formula, a PostgreSQL expression, and values read from Tableau that the expression must reproduce ([Translate a calculation yourself](operations.md#translate-a-calculation-yourself)). This keeps the decision: the tool still guesses nothing, a person who can explain the number supplies it, and the same inputs and rules file always give the same plan. A translation is tied to the calculation's text by digest, and its formula and SQL are part of the model plan, so editing one changes the plan's identity ([decision 6](#6-the-plan-digest-is-the-identity-of-target-objects)). Translations are shared in `rules/metric_translations.json` and reviewed like code.
+
 ## 2. Prove the numbers three ways, with a genuine Tableau export
 
 **Decision.** A run compares what Strategy returns with both the warehouse (reference SQL) and an export taken from Tableau itself. A validation profile without a Tableau export is refused.

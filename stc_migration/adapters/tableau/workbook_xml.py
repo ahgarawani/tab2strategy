@@ -100,6 +100,20 @@ def _styles(node):
     ]
 
 
+def _relations(node):
+    """Relations under a connection. Newer Tableau versions write the same relation
+    twice, as <_.fcp.ObjectModelEncapsulateLegacy.false...relation> and
+    <_.fcp.ObjectModelEncapsulateLegacy.true...relation>; each counts once."""
+    seen, found = set(), []
+    for element in node.iter():
+        if element.tag == "relation" or element.tag.endswith("...relation"):
+            key = tuple(sorted(element.attrib.items()))
+            if key not in seen:
+                seen.add(key)
+                found.append(element)
+    return found
+
+
 def _zone(node):
     allowed = ("id", "name", "type-v2", "x", "y", "w", "h", "is-fixed", "param", "mode")
     return {
@@ -155,7 +169,8 @@ def parse_workbook(path: str | Path) -> dict:
         # Tableau repeats physical relations in object-graph metadata. Only
         # the datasource connection tree defines this physical mapping; do not
         # count the object-graph copy as a second source table.
-        relations = ds.findall("./connection//relation")
+        connection_node = ds.find("./connection")
+        relations = _relations(connection_node) if connection_node is not None else []
         if not relations:
             relations = ds.findall("./relation")
         physical = [r for r in relations if r.get("type") == "table"]

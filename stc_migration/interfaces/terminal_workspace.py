@@ -699,7 +699,7 @@ class Workspace:
             else (
                 "Enter: its charts | W: preview and migrate | Esc: back"
                 if scope or kind == "dashboard"
-                else "Enter: its dashboards | W: migrate the whole workbook | M: Mosaic models"
+                else "Enter: its dashboards | W: migrate | M: Mosaic models | I: import its data"
             )
         )
         kinds = {"workbook": "Workbook", "dashboard": "Dashboard", "worksheet": "Chart"}
@@ -2280,6 +2280,18 @@ def run_workspace(screen, terminal, app):
                         prepare_selected_dashboard(screen, terminal, app, item, worksheet=True)
                     else:
                         app.message = "Open the worksheet from its dashboard, then press W."
+            elif key in (ord("i"), ord("I")) and app.page == "Inventory" and app.selected():
+                item = app.selected()
+                path = item.data.get("path") or ""
+                if item.data.get("kind") == "workbook" and path.lower().endswith(".twbx"):
+                    operation = next(a for a in app.actions if a.command == "import-extract")
+                    values = app.forms.setdefault("import-extract", operation.defaults())
+                    values["source"] = path
+                    action_form(screen, terminal, app, "import-extract")
+                else:
+                    app.message = (
+                        "Select a packaged workbook (.twbx), then press I to import its data."
+                    )
             elif key in (ord("m"), ord("M")) and app.page == "Inventory" and app.selected():
                 item = app.selected()
                 if item.data.get("kind") == "workbook":

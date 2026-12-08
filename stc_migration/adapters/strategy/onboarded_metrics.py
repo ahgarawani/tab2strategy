@@ -159,6 +159,16 @@ def plan_metrics(source, base_plan, base_state, groups):
         if field.datasource_id != datasource.id or not field.formula:
             continue
         identity = {"name": field.caption, "source_id": field.id, "source_formula": field.formula}
+        if field.role == "dimension":
+            exceptions.append(
+                {
+                    **identity,
+                    "reason": "A calculated dimension, not a metric; models do not add "
+                    "calculated attributes yet",
+                    "dimension": True,
+                }
+            )
+            continue
         try:
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 _()-]{0,127}", field.caption):
                 raise ValueError("Metric caption needs a reviewed target name")
@@ -177,7 +187,13 @@ def plan_metrics(source, base_plan, base_state, groups):
                 "id": None,
             }
         )
-    if not metrics or len(metrics) != len({m["name"].casefold() for m in metrics}):
+    if not metrics:
+        error = ValueError(
+            "None of the table's calculations has a supported rule or translation yet"
+        )
+        error.exceptions = exceptions
+        raise error
+    if len(metrics) != len({m["name"].casefold() for m in metrics}):
         raise ValueError("Require unique supported metric names")
     plan = {
         **base_plan,

@@ -330,6 +330,27 @@ def build_parser():
         action="store_true",
         help="Create and check the models in the configured Strategy project (writes)",
     )
+    imported = sub.add_parser(
+        "import-extract",
+        help="Copy a packaged workbook's extract data into a PostgreSQL database of its own",
+    )
+    imported.add_argument("--source", required=True, help="The packaged workbook (.twbx)")
+    imported.add_argument(
+        "--database", help="Database name. Default: wb_ and the workbook's file name"
+    )
+    imported.add_argument(
+        "--apply",
+        action="store_true",
+        help="Create the database in the local warehouse and write the workbook copy",
+    )
+    imported.add_argument(
+        "--replace", action="store_true", help="With --apply: drop and reload an imported database"
+    )
+    imported.add_argument(
+        "--datasource",
+        action="store_true",
+        help="Create the database's Strategy datasource through SDS (writes to Strategy)",
+    )
     translate = sub.add_parser(
         "translate",
         help="Check, then save, your own translation of a calculation the tool cannot convert",
@@ -760,6 +781,174 @@ def workbook_path(root, given):
     return source
 
 
+def import_extract_command(root, console, args):
+    """Preview, then create, a database holding a packaged workbook's extract data."""
+    from datetime import date
+    import re
+
+    from stc_migration.adapters.tableau import extract_import
+    from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+    from stc_migration.adapters.warehouse import databases
+
+    source = workbook_path(root, args.source)
+    if source.suffix.lower() != ".twbx":
+        raise PipelineError("Only a packaged workbook (.twbx) carries extract data.")
+    if args.database and not re.fullmatch(r"[a-z][a-z0-9_]{0,47}", args.database):
+        raise PipelineError("A database name is lower-case letters, digits and _, up to 48.")
+    try:
+        import tableauhyperapi  # noqa: F401
+    except ImportError:
+        raise PipelineError("The extract reader is not installed: run ./dev setup.") from None
+    settings = credentials(root)
+    lines = []
+    say = lines.append
+    with extract_import.opened_extracts(source) as get:
+        try:
+            planned = extract_import.plan(source, extract_import.describer(get), args.database)
+        except ValueError as error:
+            raise PipelineError(str(error)) from None
+        database = planned["database"]
+        entry = databases.registry(root).get(database, {})
+        copy = Path(planned["workbook_copy"])
+        say(f"{source.name} → PostgreSQL database {database}")
+        for table in planned["tables"]:
+            say("")
+            say(
+                f"{table['schema']}.{table['table']}: {table['rows']:,} rows from "
+                f"{table['hyper_schema']}.{table['hyper_table']} in {table['file']}"
+            )
+            for column in table["columns"]:
+                renamed = (
+                    f"{column['remote']} → {column['name']}"
+                    if column["remote"] != column["name"]
+                    else column["name"]
+                )
+                say(f"  {renamed} ({column['pg_type']})")
+            for note in table["notes"]:
+                say(f"  ! It {note}.")
+        say("")
+        say(
+            f"Workbook copy that reads the database: {copy.relative_to(root) if copy.is_relative_to(root) else copy}"
+        )
+        if entry.get("loaded"):
+            say(f"Imported {entry['loaded']}.")
+        if entry.get("datasource_id"):
+            say(f"Strategy datasource: {entry['datasource_name']} ({entry['datasource_id']}).")
+        result = {"plan": planned, "registry": entry}
+        if args.apply:
+            if entry.get("loaded") and not args.replace:
+                say("Already imported; nothing reloaded. Add --replace to load it again.")
+            else:
+                if not entry and databases.exists(settings, database):
+                    raise PipelineError(
+                        f"A database named {database} exists but was not made by this tool. "
+                        "Choose another name with --database."
+                    )
+                console.say(f"Copying the data into {database}…", progress=True)
+                checks = databases.create(
+                    settings,
+                    planned,
+                    get,
+                    lambda message: console.say(message, progress=True),
+                    replace=args.replace,
+                )
+                text = extract_import.workbook_member(source)[1]
+                rewritten = extract_import.rewrite(text, planned, settings)
+                extract_import.write_copy(
+                    source,
+                    planned["member"],
+                    rewritten,
+                    copy,
+                    {t["file"] for t in planned["tables"]},
+                )
+                read_back = parse_workbook(copy)
+                bound = {
+                    s["table"]
+                    for s in read_back["datasources"]
+                    if s["connection"].get("class") == "postgres"
+                    and s["connection"].get("dbname") == database
+                }
+                wanted = {f"{t['schema']}.{t['table']}" for t in planned["tables"]}
+                databases.record(
+                    root,
+                    database,
+                    source=str(source),
+                    workbook_copy=str(copy),
+                    tables=sorted(wanted),
+                    loaded=date.today().isoformat(),
+                    checks=checks["tables"],
+                )
+                entry = databases.registry(root)[database]
+                for check in checks["tables"]:
+                    mark = "✓" if check["matches_extract"] else "✗"
+                    say(
+                        f"{mark} {check['table']}: {check['rows']:,} rows"
+                        + (
+                            ""
+                            if check["matches_extract"]
+                            else "; value counts differ in " + ", ".join(check["differences"])
+                        )
+                    )
+                say(
+                    f"{'✓' if wanted <= bound else '✗'} The workbook copy reads "
+                    + (", ".join(sorted(bound)) or "no table of the database")
+                    + "."
+                )
+                if not checks["readers"]:
+                    say("! No read-only users exist yet; run ./init to create them.")
+        if args.datasource:
+            if not entry.get("loaded"):
+                raise PipelineError("Import the data first (--apply), then add --datasource.")
+            from stc_migration.adapters.strategy.datasource import SDSPostgres, provision
+            from stc_migration.adapters.strategy.sdk import connect
+
+            for key in ("STRATEGY_SDS_AGENT_ID", "STRATEGY_SDS_AGENT_NAME"):
+                if not settings.get(key):
+                    raise PipelineError(f"Set {key} on the Settings tab first (docs/sds-setup.md).")
+            config = SDSPostgres(
+                agent_id=settings["STRATEGY_SDS_AGENT_ID"],
+                agent_name=settings["STRATEGY_SDS_AGENT_NAME"],
+                database=database,
+                name=f"STC_{database}_SDS",
+            )
+            conn = connect(settings)
+            try:
+                created = provision(conn, config)
+            finally:
+                conn.close()
+            databases.record(
+                root,
+                database,
+                datasource_id=created["datasource_id"],
+                datasource_name=config.name,
+            )
+            entry = databases.registry(root)[database]
+            say(
+                ("Created" if created["created"] else "Reusing")
+                + f" the Strategy datasource {config.name} ({created['datasource_id']})."
+            )
+        if not args.apply and not args.datasource:
+            say(
+                "This was a preview. --apply creates the database in the local warehouse and "
+                "writes the workbook copy; --datasource then creates its Strategy datasource "
+                "(writes to Strategy)."
+            )
+        elif entry.get("loaded") and not entry.get("datasource_id"):
+            say("Next: --datasource, so that Strategy can read the database through SDS.")
+        elif entry.get("datasource_id"):
+            say(
+                "Next: ./migrate models --source "
+                f'"{Path(entry["workbook_copy"]).name}" (from inputs/), then migrate its '
+                "dashboards from the copy."
+            )
+    if console.json_mode:
+        console.emit({**result, "registry": entry, "messages": lines})
+    else:
+        for line in lines:
+            console.say(line)
+    return 0
+
+
 def translate_command(root, console, args):
     """Check an operator's translation of one calculation; with --save, record it."""
     from stc_migration.adapters.environment import settings_file
@@ -836,7 +1025,7 @@ def translate_command(root, console, args):
         raise PipelineError(str(error)) from None
     results = []
     if examples:
-        settings = settings_file.read(settings_path(root))
+        settings = credentials(root)
         try:
             results = ot.check_examples(warehouse_evaluator(settings), table, args.sql, examples)
         except OSError as error:
@@ -938,10 +1127,9 @@ def translations_command(root, console, args):
 
 def models_command(root, console, pipeline, args):
     """Preview the Mosaic models a workbook needs; with --apply, create and check them."""
-    from stc_migration.adapters.environment import settings_file
     from stc_migration.interfaces import mosaic_models
 
-    settings = settings_file.read(settings_path(root))
+    settings = credentials(root)
     source = workbook_path(root, args.source)
 
     def look():
@@ -1162,6 +1350,38 @@ def assessment_view(result, console):
 
 
 def main(argv=None, root=None):
+    """Run one command. A workbook that reads an imported database switches the database
+    settings for this command only (adapters/warehouse/databases.py)."""
+    from stc_migration.adapters.warehouse.databases import SWITCHED
+
+    saved = {key: os.environ.get(key) for key in SWITCHED}
+    try:
+        return _main(argv, root)
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def _command_workbook(root, args):
+    """The workbook a command works on, if it names one."""
+    given = getattr(args, "source", None)
+    if args.command == "run-zoned" and getattr(args, "run", None):
+        try:
+            given = read(root / "outputs/zoned_runs" / args.run / "plan.json").get("source")
+        except (OSError, ValueError):
+            given = None
+    if not given or args.command == "import-extract":
+        return None
+    for candidate in (Path(given).expanduser(), Path.cwd() / given, root / given):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _main(argv=None, root=None):
     root = Path(root or ROOT).resolve()
     argv = list(sys.argv[1:] if argv is None else argv)
     # Output flags work before or after the subcommand; JSON is always ANSI-free.
@@ -1201,6 +1421,12 @@ def main(argv=None, root=None):
         )
         return 2
     pipeline = Pipeline(root, console)
+    workbook = _command_workbook(root, args)
+    if workbook:
+        from stc_migration.adapters.strategy.settings import credentials as current
+        from stc_migration.adapters.warehouse.databases import activate
+
+        activate(root, workbook, current(root))
     if args.command is None:
         from stc_migration.interfaces.interface_catalog import catalog
 
@@ -1274,6 +1500,7 @@ def main(argv=None, root=None):
         writes = (
             args.command in ("run", "resume", "run-workbook", "run-zoned")
             or (args.command == "models" and args.apply)
+            or (args.command == "import-extract" and args.datasource)
             or (
                 args.command == "debug"
                 and getattr(args, "action", None) in ("step", "continue", "rerun")
@@ -1587,6 +1814,8 @@ def main(argv=None, root=None):
             console.emit(data) if json_mode else console.document(data)
         elif args.command == "models":
             return models_command(root, console, pipeline, args)
+        elif args.command == "import-extract":
+            return import_extract_command(root, console, args)
         elif args.command == "translate":
             return translate_command(root, console, args)
         elif args.command == "translations":

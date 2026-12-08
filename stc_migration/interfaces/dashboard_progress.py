@@ -154,6 +154,9 @@ def mosaic_metrics(root):
         datasource = credentials(root).get("STRATEGY_WAREHOUSE_DATASOURCE_ID")
     except OSError:
         datasource = None
+    from stc_migration.adapters.warehouse.databases import datasource_ids
+
+    imported = datasource_ids(root)
     found = set()
     for path in (root / "outputs/mosaic").glob("**/deployment.json"):
         deployed, plan = _read(path), _read(path.with_name("plan.json"))
@@ -163,7 +166,7 @@ def mosaic_metrics(root):
             continue
         if deployed.get("plan_sha256") != plan.get("plan_sha256"):
             continue
-        if datasource and plan.get("datasource_id") != datasource:
+        if datasource and plan.get("datasource_id") not in {datasource} | imported:
             continue
         formulas = {m.get("source_id"): m.get("source_formula") for m in plan.get("metrics", [])}
         for metric in deployed.get("metrics", []):

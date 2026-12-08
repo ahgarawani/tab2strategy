@@ -99,6 +99,7 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
     from stc_migration.adapters.strategy.onboarded_metrics import plan_metrics, rule_name
     from stc_migration.adapters.strategy.operator_translations import find
     from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+    from stc_migration.adapters.warehouse.databases import registry
     from stc_migration.adapters.workers.onboard_mosaic_table import make_plan
     from stc_migration.domain.workbook import normalize
 
@@ -128,6 +129,8 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
         "source": str(source),
         "datasource_id": datasource,
         "warehouse_checked": warehouse is not None,
+        "database": database,
+        "imported": database in registry(root),
         "tables": [],
     }
     for table in wanted:
@@ -190,6 +193,15 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
             plan = plan_metrics(source, base, fake_state, chosen)
         except ValueError as error:
             entry["problem"] = str(error)
+            entry["review"] = [
+                {
+                    "name": e["name"],
+                    "tableau": e["source_formula"],
+                    "reason": e["reason"],
+                    "dimension": e.get("dimension", False),
+                }
+                for e in getattr(error, "exceptions", ())
+            ]
             continue
         entry["metrics"] = [
             {
@@ -202,7 +214,12 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
             for m in plan["metrics"]
         ]
         entry["review"] = [
-            {"name": e["name"], "tableau": e["source_formula"], "reason": e["reason"]}
+            {
+                "name": e["name"],
+                "tableau": e["source_formula"],
+                "reason": e["reason"],
+                "dimension": e.get("dimension", False),
+            }
             for e in plan["exceptions"]
         ]
     return result
@@ -299,6 +316,31 @@ def steps(result, source):
         yield entry, commands
 
 
+def _short(formula, limit=110):
+    text = " ".join((formula or "").split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _review_lines(entry):
+    lines = []
+    dimensions = [r for r in entry["review"] if r.get("dimension")]
+    for r in entry["review"]:
+        if not r.get("dimension"):
+            lines.append(f"  ! {r['name']}: {_short(r['tableau'])} — {r['reason']}")
+    if [r for r in entry["review"] if not r.get("dimension")]:
+        lines.append(
+            "  To convert one yourself: ./migrate translate --source WORKBOOK --metric NAME"
+        )
+    if dimensions:
+        lines.append(
+            f"  {len(dimensions)} calculated dimension(s), such as labels and buckets, are not "
+            "added yet: "
+            + ", ".join(r["name"] for r in dimensions[:6])
+            + (" …" if len(dimensions) > 6 else "")
+        )
+    return lines
+
+
 def preview_lines(result, apply=False):
     """Plain text for the terminal."""
     lines = [
@@ -322,6 +364,7 @@ def preview_lines(result, apply=False):
         lines.append(f"{entry['table']}: {state}")
         if entry["problem"]:
             lines.append(f"  ✗ Cannot create: {entry['problem']}")
+            lines += _review_lines(entry)
             continue
         lines.append(
             f"  {entry['attributes']} columns become attributes. Numbers are compared by "
@@ -331,19 +374,19 @@ def preview_lines(result, apply=False):
         lines += ["  " + n for n in entry["notes"]]
         for m in entry["metrics"]:
             mine = f" (your {m['rule']})" if m["rule"].startswith("translation ") else ""
-            lines.append(f"  ✓ {m['name']}: {m['tableau']}{mine}")
-        for r in entry["review"]:
-            lines.append(f"  ! {r['name']}: {r['tableau']} — not converted: {r['reason']}")
-        if entry["review"]:
-            lines.append(
-                "  To convert one yourself: ./migrate translate --source WORKBOOK --metric NAME"
-            )
+            lines.append(f"  ✓ {m['name']}: {_short(m['tableau'])}{mine}")
+        lines += _review_lines(entry)
         lines.append("")
     if not result["warehouse_checked"]:
         lines.append(
             "The warehouse did not answer, so the columns were not checked for empty values."
         )
-    if not result["datasource_id"]:
+    if not result["datasource_id"] and result.get("imported"):
+        lines.append(
+            f"The database {result['database']} has no Strategy datasource yet: run "
+            "./migrate import-extract --source ORIGINAL.twbx --datasource first."
+        )
+    elif not result["datasource_id"]:
         lines.append("STRATEGY_WAREHOUSE_DATASOURCE_ID is not set; set it before applying.")
     todo = [
         e

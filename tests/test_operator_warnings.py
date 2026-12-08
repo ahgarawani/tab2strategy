@@ -31,6 +31,7 @@ class OperatorWarningTests(TestCase):
                 patch.object(ow, "_browser_installed", return_value=True),
                 patch.object(ow, "_ready_models", return_value=1 if model else 0),
                 patch.object(ow.shutil, "which", return_value="/usr/bin/docker"),
+                patch.object(ow, "find_spec", return_value=object()),
             ):
                 return {w["key"]: w for w in ow.operator_warnings(root, environ or {})}
 

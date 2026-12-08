@@ -114,4 +114,22 @@ Offline work needs none of this. For live runs, enter the details the project ow
 
 The sign-in check is read-only and creates nothing. Repeat it any time with `./migrate doctor --live`.
 
+## Join a team that is already set up
+
+When your team already migrates into a Strategy project, the project owner gives you three things besides the Strategy settings above:
+
+1. **The Strategy IDs:** project, warehouse datasource and blank dashboard template. Set them with `./dev env --only strategy`, or one at a time with `./migrate settings` (see [Change settings](operations.md#change-settings)). You don't need the SDS settings: one maintainer runs the SDS agent for everyone ([SDS setup](sds-setup.md)).
+2. **The Mosaic model records:** the `outputs/mosaic/` folder of whoever created and checked the Mosaic models. Copy it into your `outputs/mosaic/`. Without it, every metric shows as not yet in Mosaic, and the Checks tab says so.
+3. **The Tableau workbooks** to migrate. Copy them into `inputs/`, then press **R** on the Workbooks tab, or run `./migrate sync`.
+
+Your own warehouse is enough for checking numbers: it is loaded from the same files, so it holds exactly the same data as the team's.
+
+Run records are not shared. Every clone starts with its own empty `outputs/`, so dashboards a teammate has already migrated show as **Not started** on your screen. Agree with the team who migrates which dashboard before you start a run, or you will create a second copy in Strategy.
+
+### Two copies on one machine
+
+Each copy of the project runs its own warehouse under its own Docker project name (`STC_DOCKER_PROJECT` in `.env`) and port. A new `.env` gets a name of its own and a free port, so a second copy never touches the first copy's warehouse. If a copy would take over another's warehouse, `./dev warehouse` stops and says so.
+
+To share one warehouse between two copies on the same machine instead, copy the warehouse settings of the copy that started it, including `STC_DOCKER_PROJECT`, into the other copy's `.env` with `./dev env --review`. Then set up the other copy with `./init --no-warehouse`.
+
 Next: work through the [tutorial](tutorial.md).

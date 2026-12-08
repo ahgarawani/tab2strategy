@@ -91,5 +91,6 @@ def strategy_preflight():
     finally:
         conn.close()
     out = ROOT / "outputs/strategy_discovery/preflight.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))

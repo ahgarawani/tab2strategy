@@ -29,7 +29,7 @@ networks:
   outbound: {}
   warehouse:
     external: true
-    name: stc-real-platform-poc_warehouse_private
+    name: ${STC_DOCKER_PROJECT:-stc-real-platform-poc}_warehouse_private
 volumes:
   dgs_data: {}
   dgs_logs: {}

@@ -1,4 +1,4 @@
-name: stc-real-platform-poc
+name: ${STC_DOCKER_PROJECT:-stc-real-platform-poc}
 services:
   warehouse:
     image: postgres:16-alpine

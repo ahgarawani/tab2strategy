@@ -38,6 +38,15 @@ Docker found no `PGADMIN_PASSWORD` value: `.env` is missing or the line is empty
 
 Provisioning found a reader password that is still a placeholder. Run `./dev env` to generate it, then run `./dev warehouse` again.
 
+### A warehouse with the Docker project name … already exists
+
+`./dev warehouse` found a warehouse started by another copy of the project on this machine, with other passwords. Starting this copy's warehouse would take it over and reset its passwords, so it stopped. Choose one:
+
+- Use that warehouse: copy its warehouse settings into this copy's `.env` with `./dev env --review`, then run `./init --no-warehouse`.
+- Give this copy its own warehouse: set `STC_DOCKER_PROJECT` to a new name and `PGHOST_PORT` to a free port with `./dev env --review`, then run `./dev warehouse`.
+
+See [Two copies on one machine](setup-windows.md#two-copies-on-one-machine).
+
 ### Login failures after changing passwords in `.env`
 
 The warehouse keeps the admin password it was **first** started with. Editing `PGADMIN_PASSWORD` later doesn't change it. Reader passwords are different: provisioning resets them every time. If the warehouse holds nothing you need, reset it:

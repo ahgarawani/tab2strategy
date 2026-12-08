@@ -82,6 +82,7 @@ case "${1:-help}" in
       echo "Complete the warehouse settings first: ./dev env" >&2
       exit 2
     fi
+    "$PY" -m stc_migration.interfaces.warehouse_guard || exit 2
     echo "Starting the warehouse (the first start downloads PostgreSQL and loads the demo data)..."
     docker compose up -d --wait warehouse
     echo "Creating the read-only users (the first time builds a small Docker image)..."

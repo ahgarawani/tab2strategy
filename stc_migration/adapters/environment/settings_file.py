@@ -70,6 +70,15 @@ SETTINGS = (
         True,
     ),
     Setting(
+        "STC_DOCKER_PROJECT",
+        "warehouse",
+        "Docker project name of this copy's warehouse. Two copies of the project on one "
+        "machine need different names, or one would take over the other's warehouse. A new "
+        ".env gets a name of its own; empty means stc-real-platform-poc.",
+        "docker",
+        "stc-real-platform-poc",
+    ),
+    Setting(
         "TABLEAU_READER_PASSWORD",
         "warehouse",
         "Password of the read-only user poc_tableau_ro. Type it into Tableau Desktop to open "
@@ -178,6 +187,7 @@ LABELS = {
     "PGADMIN_USER": "Administrator name",
     "PGADMIN_PASSWORD": "Administrator password",
     "PGHOST_PORT": "Port on this machine",
+    "STC_DOCKER_PROJECT": "Docker project name",
     "TABLEAU_READER_PASSWORD": "Tableau reader password",
     "STRATEGY_READER_PASSWORD": "Strategy reader password",
     "POC_READER_PASSWORD": "Tool reader password",
@@ -266,6 +276,8 @@ def check(setting, value):
         return "must be a number between 1024 and 65535"
     elif setting.kind == "choice" and value not in setting.choices:
         return "must be one of " + ", ".join(setting.choices)
+    elif setting.kind == "docker" and not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", value):
+        return "must be lower-case letters, digits, - and _, starting with a letter or digit"
     elif setting.kind == "generated" and len(value) < 12:
         return "must be at least 12 characters"
     return None
@@ -306,6 +318,11 @@ def fill_generated(values):
     Existing real values are never changed. Returns the keys that were filled.
     """
     filled = []
+    # A warehouse whose administrator password is new has never been started. Give it
+    # its own Docker project name and a free port, so it cannot take over the warehouse
+    # of another copy of the project on this machine.
+    admin = values.get("PGADMIN_PASSWORD", "")
+    fresh = not admin or is_placeholder(admin)
     for s in SETTINGS:
         current = values.get(s.key, "")
         if current and not is_placeholder(current):
@@ -313,9 +330,27 @@ def fill_generated(values):
         if s.kind == "generated":
             values[s.key] = generate_password()
             filled.append(s.key)
+        elif fresh and s.key == "STC_DOCKER_PROJECT":
+            values[s.key] = "stc-warehouse-" + secrets.token_hex(3)
+        elif fresh and s.key == "PGHOST_PORT":
+            values[s.key] = str(free_port(int(s.default)))
         elif s.default:
             values[s.key] = s.default
     return filled
+
+
+def free_port(start):
+    """The first port from start upward that nothing on this machine listens on."""
+    import socket
+
+    for port in range(start, start + 100):
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    return start
 
 
 def _wrap(text, prefix="# ", width=88):

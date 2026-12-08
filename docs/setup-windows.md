@@ -43,11 +43,11 @@ Clone the repository **inside Ubuntu's own file system**, for example under your
 
 ```bash
 mkdir -p ~/projects && cd ~/projects
-git clone <repository URL> stc-tableau-strategy-migration
+git clone https://github.com/ahgarawani/stc-tableau-strategy-migration.git
 cd stc-tableau-strategy-migration
 ```
 
-Ask the project owner for the repository URL and access.
+The repository is private: ask the project owner to add your GitHub account as a collaborator first. The first clone asks you to sign in to GitHub; the simplest way is to install the GitHub CLI (`sudo apt install gh`) and run `gh auth login`.
 
 ## 5. Install VS Code (recommended)
 

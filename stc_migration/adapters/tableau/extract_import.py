@@ -434,6 +434,17 @@ def rewrite(text, planned, settings):
         block = text[start:end]
         if table.get("kind") == "classic":
             block = _classic_connection(block, table, connection_tag, planned["database"])
+        # Tableau leaves hidden fields out of an extract; the copy cannot read them either.
+        present = {c["local"] for c in table["columns"]}
+
+        def keep(match):
+            tag = match.group(0)
+            name = re.search(r"\bname='\[([^']*)\]'", tag)
+            if " hidden='true'" in tag and name and html.unescape(name.group(1)) not in present:
+                return ""
+            return tag
+
+        block = re.sub(r"\s*<column\b[^>]*/>", keep, block)
         # The extract connection becomes the database connection.
         block = (
             block

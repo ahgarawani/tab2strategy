@@ -270,6 +270,7 @@ class ClassicExtractTests(TestCase):
             rewritten = extract_import.rewrite(text, planned, {"PGHOST_PORT": "54329"})
             self.assertNotIn("excel-direct", rewritten)
             self.assertNotIn("<extract", rewritten)
+            self.assertNotIn("Not extracted", rewritten)
             copy = folder / "copy.twbx"
             extract_import.write_copy(
                 source, planned["member"], rewritten, copy, {"Data/Extracts/grid.hyper"}

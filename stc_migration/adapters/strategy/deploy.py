@@ -201,6 +201,7 @@ def plan_model(
 # publishing while this waits, so the wait is generous.
 PUBLISH_TIMEOUT = 3600
 
+
 class Deployment:
     """Journal every completed action; clean up temporary changesets/workspaces."""
 
@@ -501,22 +502,42 @@ class Deployment:
         mid = self.state["model_id"]
         if self.state.get("published"):
             return
-        response = self.request("post", f"/api/dataModels/{mid}/instances", {204})
-        instance = response.headers["X-MSTR-DataModelInstanceId"]
-        self.state["publication_instance_id"] = instance
-        self.checkpoint()
-        try:
-            self.request(
-                "post",
-                f"/api/dataModels/{mid}/publish",
-                {204},
-                headers={"X-MSTR-DataModelInstanceId": instance},
-                json={"tables": [{"id": self.state["table_id"], "refreshPolicy": "replace"}]},
-                timeout=180,
+        # A load that outlived the last wait may still be running in Strategy: wait on
+        # it again rather than starting over (a large table takes hours through SDS).
+        instance = None
+        if self.state.get("publication_status") == "timed_out_outcome_unknown" and self.state.get(
+            "publication_instance_id"
+        ):
+            probe = self.conn.get(
+                endpoint=f"/api/dataModels/{mid}/publishStatus",
+                headers={"X-MSTR-DataModelInstanceId": self.state["publication_instance_id"]},
             )
-            self.state["publish_requested"] = True
-            self.state["publication_status"] = "requested_not_verified"
+            if probe.status_code == 200:
+                instance = self.state["publication_instance_id"]
+                self.state["publication_resumed"] = self.state.get("publication_resumed", 0) + 1
+                self.checkpoint()
+        if instance is None:
+            response = self.request("post", f"/api/dataModels/{mid}/instances", {204})
+            instance = response.headers["X-MSTR-DataModelInstanceId"]
+            self.state["publication_instance_id"] = instance
             self.checkpoint()
+            request_publish = True
+        else:
+            request_publish = False
+        keep_instance = False
+        try:
+            if request_publish:
+                self.request(
+                    "post",
+                    f"/api/dataModels/{mid}/publish",
+                    {204},
+                    headers={"X-MSTR-DataModelInstanceId": instance},
+                    json={"tables": [{"id": self.state["table_id"], "refreshPolicy": "replace"}]},
+                    timeout=180,
+                )
+                self.state["publish_requested"] = True
+                self.state["publication_status"] = "requested_not_verified"
+                self.checkpoint()
             deadline = time.monotonic() + (timeout or PUBLISH_TIMEOUT)
             while True:
                 result = self.request(
@@ -542,14 +563,17 @@ class Deployment:
                 if time.monotonic() >= deadline:
                     self.state["publication_status"] = "timed_out_outcome_unknown"
                     self.checkpoint()
+                    keep_instance = True
                     raise TimeoutError(
-                        "Model publication timed out; inspect status before retrying"
+                        "Model publication is still running in Strategy; apply again to "
+                        "keep waiting for it"
                     )
                 time.sleep(poll_interval)
         finally:
-            response = self.conn.delete(endpoint=f"/api/dataModels/{mid}/instances/{instance}")
-            self.state["publication_instance_cleanup_http"] = response.status_code
-            self.checkpoint()
+            if not keep_instance:
+                response = self.conn.delete(endpoint=f"/api/dataModels/{mid}/instances/{instance}")
+                self.state["publication_instance_cleanup_http"] = response.status_code
+                self.checkpoint()
 
 
 def verify_existing(conn, plan, state, output):

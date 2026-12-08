@@ -306,6 +306,30 @@ def build_parser():
         "--stdin", action="store_true", help="Read the new value from standard input"
     )
     settings.add_argument("--clear", action="store_true", help="Empty the setting")
+    models = sub.add_parser(
+        "models",
+        help="Preview, then create, the Mosaic models a workbook's dashboards need",
+    )
+    models.add_argument("--source", required=True, help="The workbook (.twb or .twbx)")
+    models.add_argument(
+        "--table",
+        action="append",
+        help="Only this warehouse table, as schema.table; repeat for more. Default: all",
+    )
+    models.add_argument(
+        "--group",
+        action="append",
+        help="A column to compare numbers by; give two, with one --table. "
+        "Default: the dashboards' own category columns",
+    )
+    models.add_argument(
+        "--folder", help="Folder under outputs/mosaic/. Default: from the workbook's file name"
+    )
+    models.add_argument(
+        "--apply",
+        action="store_true",
+        help="Create and check the models in the configured Strategy project (writes)",
+    )
     supported = sub.add_parser(
         "supported",
         help="List the Mosaic metric rules and chart recipes the tool supports so far",
@@ -692,6 +716,83 @@ def doctor(root, console, pipeline, live):
     return 0 if passed and not any(w["severity"] == BLOCKING for w in warnings) else 2
 
 
+def models_command(root, console, pipeline, args):
+    """Preview the Mosaic models a workbook needs; with --apply, create and check them."""
+    from stc_migration.adapters.environment import settings_file
+    from stc_migration.interfaces import mosaic_models
+
+    settings = settings_file.read(settings_path(root))
+    source = Path(args.source).expanduser()
+    if not source.is_absolute():
+        source = (Path.cwd() / source) if (Path.cwd() / source).is_file() else root / source
+    if not source.is_file():
+        raise PipelineError(f"No workbook at {args.source}.")
+
+    def look():
+        return mosaic_models.preview(
+            root,
+            source,
+            tables=args.table,
+            groups=args.group,
+            name=args.folder,
+            settings=settings,
+            warehouse=mosaic_models.warehouse_probe(settings),
+        )
+
+    try:
+        result = look()
+    except ValueError as error:
+        raise PipelineError(str(error)) from None
+    if not args.apply:
+        if console.json_mode:
+            console.emit(result)
+        else:
+            for line in mosaic_models.preview_lines(result):
+                console.say(line)
+        return 0
+    if not result["datasource_id"]:
+        raise PipelineError("Set the warehouse datasource ID on the Settings tab first.")
+    outcomes = []
+    logs = root / "outputs/mosaic" / result["name"] / "logs"
+    for entry, commands in mosaic_models.steps(result, source):
+        table = entry["table"]
+        for worker, arguments in commands:
+            what = (
+                "creating the model"
+                if worker == "onboard_mosaic_table"
+                else ("adding the metrics and checking their numbers")
+            )
+            console.say(f"{table}: {what}…", progress=True)
+            log = logs / f"{table}-{worker}.log"
+            code = pipeline.execute(
+                worker_command(worker, *arguments),
+                log,
+                lambda message: console.say(message, progress=True),
+            )
+            if code:
+                outcomes.append({"table": table, "status": "failed", "log": str(log)})
+                break
+        else:
+            outcomes.append({"table": table, "status": "succeeded"})
+    engine = Control(root)
+    engine.sync()
+    engine.close()
+    after = look()
+    failed = [o for o in outcomes if o["status"] == "failed"]
+    if console.json_mode:
+        console.emit({**after, "outcomes": outcomes})
+    else:
+        for line in mosaic_models.preview_lines(after, apply=True):
+            console.say(line)
+        for outcome in failed:
+            console.say(f"{outcome['table']} stopped. Why: {outcome['log']}", "warning")
+        if not outcomes:
+            console.say("Nothing to create.", "good")
+        elif not failed:
+            console.say("Every model was created and its numbers matched the warehouse.", "good")
+    return 1 if failed else 0
+
+
 def supported_command(root, console, args):
     """What the tool can rebuild so far, and how often this project's checked work uses it."""
     from stc_migration.interfaces.supported import markdown, supported
@@ -954,9 +1055,13 @@ def main(argv=None, root=None):
             return 0
         if args.command == "doctor":
             return doctor(root, console, pipeline, args.live)
-        writes = args.command in ("run", "resume", "run-workbook", "run-zoned") or (
-            args.command == "debug"
-            and getattr(args, "action", None) in ("step", "continue", "rerun")
+        writes = (
+            args.command in ("run", "resume", "run-workbook", "run-zoned")
+            or (args.command == "models" and args.apply)
+            or (
+                args.command == "debug"
+                and getattr(args, "action", None) in ("step", "continue", "rerun")
+            )
         )
         if writes:
             from stc_migration.interfaces.operator_warnings import BLOCKING, operator_warnings
@@ -1264,6 +1369,8 @@ def main(argv=None, root=None):
                     "Unknown object ID. Refresh with ./migrate sync and copy an ID from ./migrate list --json."
                 )
             console.emit(data) if json_mode else console.document(data)
+        elif args.command == "models":
+            return models_command(root, console, pipeline, args)
         elif args.command == "supported":
             return supported_command(root, console, args)
         elif args.command == "settings":

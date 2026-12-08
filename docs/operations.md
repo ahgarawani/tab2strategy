@@ -88,7 +88,7 @@ All settings live in one file, `.env`, created by `./init` or `./dev env`. There
 
 To migrate into a different Strategy project, change the project ID, warehouse datasource ID and blank dashboard template ID on the Settings tab. Get the IDs from the project owner. A running operation keeps the values it started with, so the Settings tab refuses changes while one runs.
 
-For the zoned route, the selected project must already contain the published Mosaic model with the exact table binding. Place the corresponding reconciled model journals under `outputs/mosaic/`, with each model's `plan.json`, `deployment.json` and retained metric definitions together. Obtain them from the operator who onboarded and reconciled the model for this datasource. The blank template must be in the same project and contain one Grid and zero datasets.
+For the zoned route, the selected project must already contain the published Mosaic model with the exact table binding. Create the models with `./migrate models --source WORKBOOK`: it previews the models, metrics and comparison columns, and `--apply` creates, publishes and checks them, recording them under `outputs/mosaic/` ([Set up your own Strategy instance](own-instance.md#5-create-the-mosaic-models)). For models someone else created, copy their records (each model's `plan.json`, `deployment.json` and retained metric definitions) into `outputs/mosaic/` instead. The blank template must be in the same project and contain one Grid and zero datasets.
 
 ## Using the terminal screen
 
@@ -108,6 +108,7 @@ Select a dashboard on the Workbooks tab, and the details pane shows the [seven m
 | R | Refresh the current tab. On Workbooks, sync local workbooks and evidence |
 | T | On Workbooks, show only one status |
 | W | On a dashboard row in Workbooks, preview a zoned plan. On a workbook row, open the form to run eligible dashboards using native zoned plans |
+| M | On a workbook row in Workbooks, open the form to preview, then create, its Mosaic models (`./migrate models`) |
 | G | Run or resume the selected run. **Writes to Strategy**; a confirmation screen comes first |
 | F2 | All operations, including debugging and tools |
 | F3 | Output of the last operation |

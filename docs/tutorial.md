@@ -138,7 +138,7 @@ You should get the same nine agencies and counts. During a live run, the tool do
 
 You also need a published Mosaic model on that datasource that contains `migration_contract.nyc311_100`. The default route reuses an existing model; it never creates one.
 
-Ask the project owner whether such a model exists in your development project. Adding a table to a model is a deliberate operator step. It is done in Strategy's Mosaic Studio, or with the onboarding worker `python -m stc_migration.interfaces.commands.onboard_mosaic_table --source WORKBOOK --table SCHEMA.TABLE --output FOLDER`, which creates objects in Strategy. It is not part of the tutorial.
+Ask the project owner whether such a model exists in your development project. Adding a table to a model is a deliberate operator step, because it creates objects in Strategy. In your own project, `./migrate models --source examples/requests/requests.twb` previews the model, and `--apply` creates and checks it; see [Set up your own Strategy instance](own-instance.md). It is not part of the tutorial.
 
 ```bash
 ./init --live

@@ -116,6 +116,8 @@ The sign-in check is read-only and creates nothing. Repeat it any time with `./m
 
 ## Join a team that is already set up
 
+To start on a Strategy project of your own instead, follow [Set up your own Strategy instance](own-instance.md).
+
 When your team already migrates into a Strategy project, the project owner gives you three things besides the Strategy settings above:
 
 1. **The Strategy IDs:** project, warehouse datasource and blank dashboard template. Set them with `./dev env --only strategy`, or one at a time with `./migrate settings` (see [Change settings](operations.md#change-settings)). You don't need the SDS settings: one maintainer runs the SDS agent for everyone ([SDS setup](sds-setup.md)).

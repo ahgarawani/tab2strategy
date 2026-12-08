@@ -206,8 +206,8 @@ def operator_warnings(root, environ=None):
                 LIMITING,
                 "No checked Mosaic model is recorded for the configured warehouse datasource.",
                 "Migrating dashboards: each one needs a Mosaic model that holds its data.",
-                "Put the model records from whoever set up the model under outputs/mosaic/ "
-                "(docs/operations.md, Change settings).",
+                "Create them with ./migrate models --source WORKBOOK (M on the Workbooks "
+                "tab), or copy the records of whoever set them up into outputs/mosaic/.",
             )
         )
 

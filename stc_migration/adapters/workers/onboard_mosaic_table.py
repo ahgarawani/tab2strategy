@@ -22,6 +22,10 @@ from stc_migration.adapters.strategy.settings import worker_settings as load_set
 from stc_migration.adapters.strategy.sdk import connect as connection
 
 
+# Columns Tableau adds itself (newer versions); they are not warehouse columns.
+TABLEAU_INTERNAL = "[__tableau_internal"
+
+
 def make_plan(workbook, table, datasource, folder, database, label):
     sources = [source for source in workbook.sources if source.table == table]
     if len(sources) != 1:
@@ -45,7 +49,9 @@ def make_plan(workbook, table, datasource, folder, database, label):
             "datatype": field.datatype,
         }
         for field in workbook.fields
-        if field.datasource_id == source.id and not field.formula
+        if field.datasource_id == source.id
+        and not field.formula
+        and not field.source_name.startswith(TABLEAU_INTERNAL)
     ]
     if not fields or any(not IDENTIFIER.fullmatch(field["column"]) for field in fields):
         raise ValueError("Onboarding requires directly bound physical fields")

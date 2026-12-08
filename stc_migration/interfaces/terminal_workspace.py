@@ -699,7 +699,7 @@ class Workspace:
             else (
                 "Enter: its charts | W: preview and migrate | Esc: back"
                 if scope or kind == "dashboard"
-                else "Enter: its dashboards | W: migrate the whole workbook | F: other kinds"
+                else "Enter: its dashboards | W: migrate the whole workbook | M: Mosaic models"
             )
         )
         kinds = {"workbook": "Workbook", "dashboard": "Dashboard", "worksheet": "Chart"}
@@ -947,7 +947,11 @@ class Workspace:
                 for dashboard in dashboards:
                     status = STATUSES[dashboard["plain"]]
                     lines.append(f"{status.mark} {dashboard['name']}: {status.label}")
-                lines += ["", "Enter: its dashboards | W: migrate the whole workbook | D: raw"]
+                lines += [
+                    "",
+                    "Enter: its dashboards | W: migrate the whole workbook | M: Mosaic models "
+                    "| D: raw",
+                ]
                 return "\n".join(lines)
             if kind == "dashboard":
                 body = render_lines(progress) if not problem else [str(item.cells[0]), *problem]
@@ -1605,6 +1609,37 @@ def prepare_selected_dashboard(screen, terminal, app, item, *, worksheet=False):
         screen.timeout(150)
 
 
+def models_apply_text(app, argv):
+    """Where models --apply writes, and what it creates there."""
+    from urllib.parse import urlparse
+
+    from stc_migration.adapters.strategy.settings import credentials
+    from stc_migration.interfaces.mosaic_models import preview_lines
+
+    try:
+        settings = credentials(app.root)
+    except OSError as error:
+        settings = {"STRATEGY_LIBRARY_URL": str(error)}
+    url = settings.get("STRATEGY_LIBRARY_URL") or ""
+    lines = [
+        "Enter, then typing create, creates and publishes these Mosaic models and checks",
+        "their numbers against the warehouse.",
+        "",
+        f"Strategy host        {urlparse(url).hostname or url or 'not set'}",
+        f"Strategy project     {settings.get('STRATEGY_PROJECT_ID') or 'not set'}",
+        f"Warehouse datasource {settings.get('STRATEGY_WAREHOUSE_DATASOURCE_ID') or 'not set'}",
+        "",
+    ]
+    try:
+        result = app.query(argv)
+        if "tables" not in result:
+            raise ValueError(result.get("message") or "No preview.")
+        lines += preview_lines(result, apply=True)
+    except Exception as error:
+        lines.append(f"The preview failed: {error}")
+    return "\n".join(lines)
+
+
 def workbook_run_text(root, values, command):
     """Say where a workbook run writes and which dashboards it will try."""
     from urllib.parse import urlparse
@@ -1670,6 +1705,24 @@ def action_form(screen, terminal, app, command, advanced=False):
                 zoned_plan_text(plan),
                 execute=True,
             )
+            screen.timeout(150)
+            if not confirmed:
+                return
+        elif command == "models" and "--apply" in argv:
+            # Creating models writes to Strategy: show what and where, then ask for a word.
+            screen.timeout(-1)
+            confirmed = document(
+                screen,
+                terminal,
+                "Create Mosaic models",
+                models_apply_text(app, [a for a in argv if a != "--apply"]),
+                execute=True,
+            )
+            if confirmed:
+                typed = edit_text(screen, terminal, "Type create to start writing to Strategy", "")
+                confirmed = typed == "create"
+                if typed and not confirmed:
+                    app.message = "Nothing was created."
             screen.timeout(150)
             if not confirmed:
                 return
@@ -2227,6 +2280,15 @@ def run_workspace(screen, terminal, app):
                         prepare_selected_dashboard(screen, terminal, app, item, worksheet=True)
                     else:
                         app.message = "Open the worksheet from its dashboard, then press W."
+            elif key in (ord("m"), ord("M")) and app.page == "Inventory" and app.selected():
+                item = app.selected()
+                if item.data.get("kind") == "workbook":
+                    operation = next(a for a in app.actions if a.command == "models")
+                    values = app.forms.setdefault("models", operation.defaults())
+                    values["source"] = item.data["path"]
+                    action_form(screen, terminal, app, "models")
+                else:
+                    app.message = "Select a workbook, then press M for its Mosaic models."
             elif (
                 key in (ord("f"), ord("F")) and app.page == "Inventory" and not app.inventory_scope
             ):

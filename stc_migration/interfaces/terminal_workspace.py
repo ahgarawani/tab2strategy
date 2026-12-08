@@ -58,9 +58,32 @@ STATUS_EXPLAINED = {
     "done": "Saved in Strategy, and every chart's numbers matched the warehouse database.",
     "running": "A run is working on these, or paused between steps.",
     "ready": "Planned and ready to start. Nothing has been written to Strategy yet.",
-    "attention": "Something stopped these. Select one on the Workbooks tab to see which "
-    "step and why.",
+    "attention": "These cannot finish on their own yet: a run stopped, or some metrics, "
+    "charts or objects need a person. Select one to see which step and why.",
     "not_started": "Found in the workbooks, but no run has tried them yet.",
+}
+SHORT_GROUPS = {
+    "warehouse": "Warehouse",
+    "strategy": "Strategy",
+    "sds": "SDS",
+    "tableau": "Tableau",
+}
+REVIEW_TYPES = {
+    "CALCULATION_REVIEW": "Calculation to check",
+    "TARGET_NOT_MIGRATED": "Not migrated yet",
+    "VISUAL_PARITY_REQUIRED": "Compare the look",
+    "SOURCE_EXECUTION_REQUIRED": "Needs a Tableau export",
+    "DASHBOARD_MIGRATION_PENDING": "Migration pending",
+    "METRIC_DEFINITION_CONFLICT": "Same name, two formulas",
+    "PLAN_REJECTED": "Plan refused",
+}
+CHECK_NAMES = {
+    "psycopg": "Database driver (psycopg)",
+    "yaml": "YAML reader (PyYAML)",
+    "jsonschema": "Schema checker (jsonschema)",
+    "mstrio": "Strategy library (mstrio)",
+    "playwright": "Browser automation (Playwright)",
+    "Docker executable": "Docker",
 }
 TONE_COLORS = {"good": 2, "busy": 1, "attention": 4, "idle": 0}
 MARK_COLORS = {"✓": 2, "▶": 1, "○": 1, "!": 4, "✗": 3}
@@ -276,11 +299,12 @@ class Workspace:
         self.detail = None
         self.scroll = 0
         self.job = None
-        self.message = "Ready. Browsing is local; execution starts only from an explicit action."
+        self.message = "Browsing never changes anything in Strategy. ? shows the keys."
         self.history = []
         self.replay_snapshot = None
         self.forms = {}
         self.progress = None
+        self.developer_help = False
         self._detail_key = None
         self.back_stack = []
         self.reload()
@@ -310,6 +334,20 @@ class Workspace:
         return [
             {**obj, "plain": statuses.get(obj.get("id")) or plain_status(obj.get("state")).key}
             for obj in objects
+        ]
+
+    def with_chart_status(self, dashboard, charts):
+        """A chart that needs a new recipe needs attention, like its dashboard."""
+        try:
+            ready = (self.query(["progress", dashboard]) or {}).get("readiness") or {}
+        except Exception:
+            return charts
+        manual = {c["worksheet"] for c in ready.get("charts", []) if c["state"] == "manual"}
+        return [
+            {**c, "plain": "attention"}
+            if c.get("name") in manual and c["plain"] in ("ready", "not_started")
+            else c
+            for c in charts
         ]
 
     def matches_filter(self, obj):
@@ -387,7 +425,7 @@ class Workspace:
                             r["name"],
                             ("Retired · " if r.get("target_lifecycle") == "retired" else "")
                             + self.status_cell(r["status"]),
-                            r.get("route", ""),
+                            r.get("dashboard") or r.get("target_name") or "",
                         ),
                         r,
                         ["status", r["name"]],
@@ -400,10 +438,13 @@ class Workspace:
                 }
                 self.view = View(
                     "Runs",
-                    ("RUN", "STATUS", "ROUTE"),
+                    ("RUN", "STATUS", "DASHBOARD"),
                     rows,
                     "  ".join(
-                        f"{STATUSES[key].mark} {counts[key]} {STATUSES[key].label.lower()}"
+                        f"{STATUSES[key].mark} {counts[key]} "
+                        + STATUSES[key]
+                        .label.lower()
+                        .replace("needs", "need" if counts[key] != 1 else "needs")
                         for key in STATUS_ORDER
                         if counts[key]
                     ),
@@ -413,19 +454,27 @@ class Workspace:
                 self.reload_inventory()
             elif page == "Reviews":
                 reviews = self.query(["reviews"])
+                names = {o["id"]: o["name"] for o in self.query(["list", "--limit", "0"])}
+                counts = Counter(REVIEW_TYPES.get(r["code"], r["code"]) for r in reviews)
                 self.view = View(
-                    "Human review queue",
-                    ("REASON", "STATE", "DETAIL"),
+                    "Reviews",
+                    ("ITEM", "WHAT TO DO", "WHY"),
                     [
                         Row(
                             r["review_id"],
-                            (r["code"], self.state_label(r["status"]), r["detail"]),
+                            (
+                                r.get("caption")
+                                or names.get(r.get("object_id"), r.get("object_id", "")),
+                                REVIEW_TYPES.get(r["code"], r["code"]),
+                                plain_reason(r["detail"]),
+                            ),
                             r,
                         )
                         for r in reviews
                     ],
-                    "Review decisions stay with a human. T: decision template | A: apply a supplied decision",
-                    "No recorded review items. An empty queue alone does not establish migration equivalence.",
+                    " · ".join(f"{count} {name}" for name, count in counts.most_common())
+                    or "Nothing waiting.",
+                    "Nothing is waiting for a decision.",
                 )
             elif page in ("Debug", "Artifacts"):
                 runs = self.refresh_runs()
@@ -436,26 +485,26 @@ class Workspace:
                         page,
                         (),
                         [],
-                        empty="No planned runs. Open Migration runs and press N to create an offline plan.",
+                        empty="No runs yet, so no files. Migrate a dashboard from the Workbooks tab first.",
                     )
                     return
                 if page == "Artifacts":
                     subject = self.subject or self.run
                     data = self.query(["artifacts", subject])
                     self.view = View(
-                        "Files & evidence / " + subject,
-                        ("FILE", "BYTES"),
+                        "Files / " + subject,
+                        ("FILE", "SIZE"),
                         [
                             Row(
                                 a["path"],
-                                (a["path"], a["bytes"]),
+                                (a["path"], file_size(a["bytes"])),
                                 a,
                                 ["inspect", subject, a["path"]],
                             )
                             for a in data["artifacts"]
                             if not a["path"].startswith("debug/blobs/")
                         ],
-                        "Select an artifact to read it immediately | O: choose run | Enter: readable details | D: raw data",
+                        "Files a run saved. Select one to read it | O: another run | D: raw",
                     )
                 else:
                     data = self.query(["debug", self.run])
@@ -496,7 +545,9 @@ class Workspace:
                         else (value or "not set")
                     )
                     check = f"! {problem}" if problem else "✓ set" if value else "· empty"
-                    group = settings_file.GROUPS[setting.group][0]
+                    if setting.choices and value:
+                        shown = {"1": "1 Strategy account", "16": "16 LDAP"}.get(value, value)
+                    group = SHORT_GROUPS.get(setting.group, setting.group)
                     rows.append(
                         Row(
                             setting.key,
@@ -514,27 +565,31 @@ class Workspace:
                 )
             elif page == "Tools":
                 self.view = View(
-                    "Environment checks",
-                    ("CHECK", "STATE", "DETAIL"),
+                    "Checks",
+                    ("CHECK", "RESULT", "DETAIL"),
                     [],
-                    "Local checks | L: explicitly run read-only live discovery | F2: all tools",
+                    "Checks on this computer. L also checks the connection to Strategy (read-only).",
                 )
                 data = self.query(["doctor"])
                 self.view.rows = [
                     Row(
                         c["check"],
-                        (c["check"], "Available" if c["available"] else "Missing", c["detail"]),
-                        c,
+                        (
+                            CHECK_NAMES.get(c["check"])
+                            or settings_file.LABELS.get(c["check"], c["check"]),
+                            "✓ OK" if c["available"] else "✗ Missing",
+                            c["detail"],
+                        ),
+                        {**c, "check_mark": "✓" if c["available"] else "✗"},
                     )
                     for c in data["checks"]
                 ]
             elif page == "Learn":
-                data = self.query(["glossary"])
                 self.view = View(
-                    "Terminology and states",
-                    ("TERM", "SECTION"),
-                    [Row(d["key"], (d["title"], d["section"]), d) for d in data],
-                    "Type / to search concepts, states and acceptance gates. Enter opens the full explanation.",
+                    "Help",
+                    ("TOPIC", "GROUP"),
+                    help_rows(self.query(["glossary"]), self.developer_help),
+                    "Start with the guides at the top. / searches every topic.",
                 )
             rows = self.visible_rows()
             if old and any(r.key == old.key for r in rows):
@@ -568,6 +623,14 @@ class Workspace:
                 objects = [obj for obj in objects if obj.get("parent") == scope[-1][0]]
         statuses = self.dashboard_statuses() if kind in ("dashboard", None, "") else {}
         objects = self.with_status(objects, statuses)
+        if len(scope) == 2:
+            objects = self.with_chart_status(scope[-1][0], objects)
+        workbooks = {}
+        if kind == "dashboard" and not scope:
+            workbooks = {
+                w["id"]: w["name"]
+                for w in self.query(["list", "--kind", "workbook", "--limit", "0"])
+            }
         objects = [obj for obj in objects if self.matches_filter(obj)]
         shown_filter = (
             STATUSES[self.state_filter[6:]].label
@@ -598,13 +661,15 @@ class Workspace:
         kinds = {"workbook": "Workbook", "dashboard": "Dashboard", "worksheet": "Chart"}
         self.view = View(
             title,
-            ("NAME", "KIND", "STATUS"),
+            ("NAME", "WORKBOOK" if workbooks else "KIND", "STATUS"),
             [
                 Row(
                     obj["id"],
                     (
                         obj["name"],
-                        kinds.get(obj["kind"], obj["kind"].replace("_", " ")),
+                        workbooks.get(obj.get("parent"), "")
+                        if workbooks
+                        else kinds.get(obj["kind"], obj["kind"].replace("_", " ")),
                         f"{STATUSES[obj['plain']].mark} {STATUSES[obj['plain']].label}",
                     ),
                     obj,
@@ -692,6 +757,7 @@ class Workspace:
             )
         else:
             self.back_stack = []
+            self.developer_help = False
             if page == "Inventory":
                 self.kind = "workbook"
         self.inventory_scope = inventory_scope
@@ -766,7 +832,11 @@ class Workspace:
                 STATUS_EXPLAINED[key],
             ]
             reasons = Counter(
-                plain_reason(d.get("reason")) for d in items if d.get("reason")
+                plain_reason(d.get("reason"))
+                if plain_status(d.get("state")).key == "attention"
+                else "Some items need a person (marked ✗)."
+                for d in items
+                if d.get("reason") or plain_status(d.get("state")).key != "attention"
             ).most_common(5)
             if key == "attention" and reasons:
                 lines += ["", "MOST COMMON REASONS"]
@@ -828,13 +898,44 @@ class Workspace:
                     [*body, "", "W: preview and migrate | Enter: its charts | D: raw record"]
                 )
             if kind == "worksheet":
-                lines = [str(item.cells[0]), self.status_cell(data.get("state")), *problem]
+                status = STATUSES[data.get("plain") or plain_status(data.get("state")).key]
+                lines = [str(item.cells[0]), f"{status.mark} {status.label}", *problem]
                 if plain_status(data.get("state")).key == "attention" and data.get("reason"):
                     lines.append(plain_reason(data["reason"]))
                 if progress.get("readiness"):
                     lines += ["", *readiness_lines(progress["readiness"], worksheet=data["name"])]
                 lines += ["", "W: migrate only this chart | D: raw record"]
                 return "\n".join(lines)
+        if self.page == "Reviews" and data.get("review_id"):
+            lines = [
+                str(item.cells[0]),
+                REVIEW_TYPES.get(data["code"], data["code"]),
+                "",
+                plain_reason(data["detail"]),
+                "",
+                "Decisions so far: "
+                + (str(len(data["decisions"])) if data.get("decisions") else "none"),
+                "",
+                "T: a decision form to fill in | A: record a filled-in decision",
+                "",
+                "TECHNICAL DETAILS",
+                f"  Code {data['code']}",
+                f"  Review {data['review_id']}",
+                f"  Object {data.get('object_id')}",
+            ]
+            if data["detail"] != plain_reason(data["detail"]):
+                lines.append(f"  Recorded reason: {data['detail']}")
+            return "\n".join(lines)
+        if self.page == "Tools" and "check_mark" in data:
+            return "\n".join(
+                [
+                    f"{data['check_mark']} {item.cells[0]}",
+                    "",
+                    str(data.get("detail") or ""),
+                ]
+            )
+        if self.page == "Learn" and data.get("text"):
+            return "\n".join([data["title"], "", data["text"]])
         if self.page == "Settings" and data.get("setting"):
             key = data["setting"]
             setting = settings_file.BY_KEY[key]
@@ -978,6 +1079,57 @@ class Workspace:
         self.message = "Breakpoints updated."
 
 
+def file_size(size):
+    """1234567 -> '1.2 MB'."""
+    for unit in ("bytes", "KB", "MB", "GB"):
+        if size < 1000 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "bytes" else f"{size:.1f} {unit}"
+        size /= 1000
+
+
+def help_rows(glossary, developers=False):
+    """Guides first, then the words a user meets, then (on request) developer reference."""
+    from stc_migration.interfaces.help_topics import GUIDES, USER_TERMS
+
+    rows = [
+        Row(key, (title, "Start here"), {"title": title, "text": text})
+        for key, title, text in GUIDES
+    ]
+    terms = {d["key"]: d for d in glossary if d["section"] == "terms"}
+    for key in sorted(USER_TERMS, key=lambda k: terms[k]["title"].lower() if k in terms else k):
+        if key in terms:
+            d = terms[key]
+            rows.append(
+                Row(
+                    d["key"], (d["title"], "Words"), {"title": d["title"], "text": d["description"]}
+                )
+            )
+    reference = [d for d in glossary if not (d["section"] == "terms" and d["key"] in USER_TERMS)]
+    if not developers:
+        rows.append(
+            Row(
+                "help:developers",
+                (f"More: {len(reference)} topics for developers", "Enter shows them"),
+                {
+                    "title": "Topics for developers",
+                    "text": "Internal terms (plans, journals, fingerprints) and every state "
+                    "code the tool records, with the plain status each is shown as. "
+                    "Press Enter to list them.",
+                },
+            )
+        )
+        return rows
+    for d in sorted(reference, key=lambda d: (d["section"] != "terms", d["title"].lower())):
+        text = d["description"]
+        title = d["title"]
+        if d["section"] == "states":
+            status = plain_status(d["key"])
+            title = "State: " + d["key"]
+            text += f"\n\nShown on screen as: {status.mark} {status.label}"
+        rows.append(Row(d["key"], (title, "For developers"), {"title": title, "text": text}))
+    return rows
+
+
 def result_message(argv, code, result):
     """One plain sentence about what a finished operation did."""
     from stc_migration.domain.progress import BY_KEY, ZONED_STAGES
@@ -1020,15 +1172,20 @@ def lines_for(value, width):
     lines = []
     for line in text.splitlines():
         indent = len(line) - len(line.lstrip())
+        # Marked, numbered and indented lines hang under their first word; prose does not.
+        hanging = indent or re.match(r"(\S \S|\d+\.? )", line.lstrip()[:3])
+        prefix = " " * min(indent + 2, max(0, width // 3)) if hanging else ""
+        wrapped = textwrap.wrap(
+            line,
+            max(8, width),
+            replace_whitespace=False,
+            drop_whitespace=False,
+            subsequent_indent=prefix,
+        )
         lines.extend(
-            textwrap.wrap(
-                line,
-                max(8, width),
-                replace_whitespace=False,
-                drop_whitespace=False,
-                subsequent_indent=" " * min(indent + 2, max(0, width // 3)),
-            )
-            or [""]
+            [wrapped[0].rstrip(), *(prefix + w[len(prefix) :].strip() for w in wrapped[1:])]
+            if wrapped
+            else [""]
         )
     return lines
 
@@ -1295,11 +1452,18 @@ def edit_setting(screen, terminal, app, key):
             )
         elif setting.is_secret:
             value = edit_text(
-                screen, terminal, f"{label} (leave empty to keep the current one)", "", True
+                screen,
+                terminal,
+                f"{label} (leave empty to keep the current one)",
+                "",
+                True,
+                setting.help,
             )
             value = value or None
         else:
-            value = edit_text(screen, terminal, f"{label} (empty clears it)", current)
+            value = edit_text(
+                screen, terminal, f"{label} (empty clears it)", current, note=setting.help
+            )
     finally:
         screen.timeout(150)
     if value is None or value == current:
@@ -1322,7 +1486,10 @@ def prepare_selected_dashboard(screen, terminal, app, item, *, worksheet=False):
     screen.timeout(-1)
     try:
         name = edit_text(
-            screen, terminal, "Native dashboard run name", slug + "-" + time.strftime("%m%d-%H%M%S")
+            screen,
+            terminal,
+            "Name for this run (letters, digits and dashes)",
+            slug + "-" + time.strftime("%m%d-%H%M%S"),
         )
         if not name:
             return
@@ -1347,15 +1514,13 @@ def prepare_selected_dashboard(screen, terminal, app, item, *, worksheet=False):
             execute=ready,
         )
         if not ready:
-            app.message = plan["reason"]
+            app.message = plain_reason(plan["reason"])
         elif confirmed:
             app.start(["run-zoned", name])
         else:
-            app.message = (
-                f"Saved plan {name}. Choose Execute native dashboard plan to use it later."
-            )
+            app.message = f"Plan saved as {name}. Nothing was written to Strategy."
     except ValueError as error:
-        app.message = str(error)
+        app.message = plain_reason(str(error))
     finally:
         screen.timeout(150)
 
@@ -1684,7 +1849,7 @@ def render(screen, terminal, app, tick):
     badge = (
         ("◐◓◑◒"[tick % 4] + " RUNNING " + str(int(time.monotonic() - job.started)) + "s")
         if running
-        else "LOCAL EVIDENCE"
+        else "READ-ONLY UNTIL YOU START A RUN"
     )
     put(screen, 0, 1, "STC / Tableau → Strategy", accent)
     put(screen, 0, w - len(badge) - 2, badge, accent)
@@ -1729,8 +1894,10 @@ def render(screen, terminal, app, tick):
     space = left - 2 - 2 * max(0, len(cols) - 1)
     if len(cols) == 3:
         ratios = {
-            "Inventory": (0.52, 0.16, 0.32),
-            "Reviews": (0.27, 0.25, 0.48),
+            "Inventory": (0.42, 0.30, 0.28) if cols[1] == "WORKBOOK" else (0.52, 0.16, 0.32),
+            "Reviews": (0.36, 0.24, 0.40),
+            "Tools": (0.40, 0.14, 0.46),
+            "Learn": (0.62, 0.38, 0.0),
             "Overview": (0.40, 0.18, 0.42),
             "Settings": (0.46, 0.30, 0.24),
             "Pipeline": (0.50, 0.30, 0.20),
@@ -1786,6 +1953,8 @@ def render(screen, terminal, app, tick):
 
 
 def run_workspace(screen, terminal, app):
+    if hasattr(terminal, "set_escdelay"):
+        terminal.set_escdelay(25)
     screen.keypad(True)
     screen.timeout(150)
     try:
@@ -1913,6 +2082,9 @@ def run_workspace(screen, terminal, app):
                     app.open_status(item.data["plain"])
                 elif app.page == "Settings" and item:
                     edit_setting(screen, terminal, app, item.key)
+                elif app.page == "Learn" and item and item.key == "help:developers":
+                    app.developer_help = True
+                    app.reload()
                 elif app.page == "Inventory" and item and app.drill_inventory(item):
                     pass
                 elif app.page == "Pipeline" and item:

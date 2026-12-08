@@ -93,7 +93,7 @@ For the zoned route, the selected project must already contain the published Mos
 
 `./migrate` with no arguments opens a terminal screen with the same operations as the commands. Each form shows the equivalent command (F6), so you can repeat it in a script.
 
-The tabs are **Overview**, **Workbooks**, **Runs**, **Reviews**, **Files**, **Settings**, **Checks** and **Help**. The Overview counts dashboards by status: Done, In progress, Ready to run, Needs attention and Not started. Press **Enter** on a status to list those dashboards.
+The tabs are **Overview**, **Workbooks**, **Runs**, **Reviews**, **Files**, **Settings**, **Checks** and **Help**. The Overview counts dashboards by status: Done, In progress, Ready to run, Needs attention and Not started. Press **Enter** on a status to list those dashboards. The **Help** tab starts with short guides and the words you will meet; topics for developers are folded into its last row.
 
 Select a dashboard on the Workbooks tab, and the details pane shows the [seven migration steps](concepts.md#the-migration-steps) as a checklist: which are done, which one holds it up and why, and what to do next. Below the steps it lists the dashboard's metrics and charts, and says which the tool can rebuild on its own and which need a person. `./migrate progress "<dashboard>"` prints the same checklist, and `./migrate progress` lists every dashboard's status. Both read local files only.
 

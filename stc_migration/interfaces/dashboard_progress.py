@@ -26,7 +26,8 @@ from stc_migration.domain.progress import (
 PLAIN_REASONS = (
     (
         "Select a page whose physical fields and Tableau formulas match one reconciled Mosaic model",
-        "No Mosaic model in Strategy has every field and calculation this dashboard uses.",
+        "No single Mosaic model has every field and calculation this dashboard uses: "
+        "either none has them all, or more than one could be used.",
     ),
     (
         "No verified existing Mosaic table binding for",
@@ -44,6 +45,32 @@ PLAIN_REASONS = (
     (
         "Configure a blank Grid Strategy template",
         "No blank Strategy dashboard template is set. Add it on the Settings tab.",
+    ),
+    (
+        "Requires one direct PostgreSQL schema.table source",
+        "Its data does not come straight from one warehouse table, which the tool needs.",
+    ),
+    (
+        "No saved matching full dashboard deployment",
+        "No run has saved this dashboard in Strategy yet.",
+    ),
+    (
+        "No matching saved target or workbook run",
+        "No run has saved this dashboard in Strategy yet.",
+    ),
+    (
+        "Compare genuine source and target renderings",
+        "Compare the Strategy dashboard with Tableau by eye: correct numbers and a "
+        "successful save do not prove they look the same.",
+    ),
+    (
+        "Execute the exact source revision and retain genuine Tableau exports",
+        "Export this data from Tableau so its numbers can be compared.",
+    ),
+    ("Expression has no supported conversion rule", "No rule converts this calculation yet."),
+    (
+        "Same caption has different formulas",
+        "Two calculations have the same name but different formulas.",
     ),
     (
         "Empty business key",
@@ -115,11 +142,53 @@ def _readiness(path, mtime, size, dashboard):
     return dashboard_readiness(Path(path), dashboard)
 
 
-def readiness(path, dashboard):
+def mosaic_metrics(root):
+    """(name, Tableau formula) of metrics already in a published, reconciled Mosaic model.
+
+    Only models on the configured warehouse datasource count, when one is configured.
+    """
+    from stc_migration.adapters.strategy.settings import credentials
+
+    root = Path(root)
+    try:
+        datasource = credentials(root).get("STRATEGY_WAREHOUSE_DATASOURCE_ID")
+    except OSError:
+        datasource = None
+    found = set()
+    for path in (root / "outputs/mosaic").glob("**/deployment.json"):
+        deployed, plan = _read(path), _read(path.with_name("plan.json"))
+        if not deployed or not plan:
+            continue
+        if not (deployed.get("published") and deployed.get("reconciliation_passed")):
+            continue
+        if deployed.get("plan_sha256") != plan.get("plan_sha256"):
+            continue
+        if datasource and plan.get("datasource_id") != datasource:
+            continue
+        formulas = {m.get("source_id"): m.get("source_formula") for m in plan.get("metrics", [])}
+        for metric in deployed.get("metrics", []):
+            found.add((metric.get("name"), formulas.get(metric.get("source_id"))))
+    return found
+
+
+def with_mosaic(ready, known):
+    """Readiness where metrics Mosaic already has are ready, without changing the cache."""
+    if not ready or not known:
+        return ready
+    metrics = [
+        {**m, "state": "ready", "kind": "Already in the Mosaic model", "reason": None}
+        if (m["name"], m["formula"]) in known
+        else m
+        for m in ready["metrics"]
+    ]
+    return {**ready, "metrics": metrics}
+
+
+def readiness(path, dashboard, known=None):
     """Readiness for one dashboard, cached until its workbook file changes."""
     path = Path(path)
     stat = path.stat()
-    return _readiness(str(path), stat.st_mtime_ns, stat.st_size, dashboard)
+    return with_mosaic(_readiness(str(path), stat.st_mtime_ns, stat.st_size, dashboard), known)
 
 
 PERSON_NEEDED = "Some metrics, charts or objects marked ✗ below need a person first."
@@ -147,7 +216,7 @@ def dashboard_statuses(root, objects):
     """{dashboard ID: plain status key} for every dashboard in the inventory."""
     root = Path(root)
     paths = {o["id"]: o.get("path") for o in objects if o["kind"] == "workbook"}
-    result = {}
+    result, known = {}, mosaic_metrics(root)
     for record in objects:
         if record["kind"] != "dashboard":
             continue
@@ -155,7 +224,7 @@ def dashboard_statuses(root, objects):
         path = paths.get(record.get("parent"))
         if path and plain_status(record.get("state")).key in ("ready", "not_started"):
             try:
-                ready = readiness(root / path, record["name"])
+                ready = readiness(root / path, record["name"], known)
             except (OSError, ValueError, SyntaxError):
                 ready = None
         result[record["id"]] = effective_status(record.get("state"), ready).key
@@ -168,7 +237,11 @@ def dashboard_progress(root, record, workbook_path):
     attempt = latest_attempt(root, record)
     ready, ready_error = None, None
     try:
-        ready = readiness(root / workbook_path, record["name"]) if workbook_path else None
+        ready = (
+            readiness(root / workbook_path, record["name"], mosaic_metrics(root))
+            if workbook_path
+            else None
+        )
     except (OSError, ValueError, SyntaxError) as error:
         ready_error = str(error)
     reason, status_state = record.get("reason"), record.get("state")
@@ -201,9 +274,15 @@ def dashboard_progress(root, record, workbook_path):
         status_state, reason = row.get("status"), row.get("reason")
 
     status = effective_status(status_state, ready)
+    later_attempt = None
+    if plain_status(record.get("state")).key == "done" and status.key != "done":
+        # The saved, verified dashboard stays done; a later attempt that did not finish
+        # (for example a re-test) is a note, not the dashboard's status.
+        later_attempt = plain_reason(reason) or status.label + "."
+        status, reason, current = STATUSES["done"], None, None
     if status.key == "attention" and not reason and needs_a_person(ready):
         reason = PERSON_NEEDED
-    older_run = attempt is None and status.key == "done"
+    older_run = status.key == "done" and (attempt is None or later_attempt)
     if older_run:
         checklist = [step_entry(key, DONE) for key in steps.STEP_KEYS]
     if current and status.key == "running":
@@ -211,7 +290,7 @@ def dashboard_progress(root, record, workbook_path):
             index = steps.STEP_KEYS.index(stage_step)
             if checklist[index]["state"] == WAITING:
                 checklist[index] = step_entry(stage_step, RUNNING)
-    if ready:
+    if ready and status.key != "done":
         _mark_readiness(checklist, ready)
     if status.key == "attention" and not steps.holding_step(checklist):
         # The run stopped before any step recorded it: put the reason on the next step.
@@ -238,7 +317,16 @@ def dashboard_progress(root, record, workbook_path):
             "at": datetime.fromtimestamp(attempt["at"]).strftime("%d %b %H:%M"),
         }
         result["saved_dashboard_id"] = attempt["data"].get("dashboard_id")
-    if older_run:
+    if later_attempt:
+        run = attempt["run"]
+        if attempt["kind"] == "zoned-plan":
+            note = f"A later plan, {run}, was made but not run."
+        elif attempt["kind"] == "zoned-review":
+            note = f"A later plan, {run}, needs a one-time check before it can run."
+        else:
+            note = f"A later run, {run}, did not finish: {later_attempt}"
+        result["notes"].append(note + " The dashboard saved earlier is not affected.")
+    elif older_run:
         result["notes"].append(
             "An older run migrated this dashboard; its step-by-step record was not kept."
         )
@@ -321,7 +409,7 @@ def render_lines(result):
     lines = [result["name"], f"{status['mark']} {status['label']}"]
     if result["attempt"]:
         attempt = result["attempt"]
-        lines.append(f"  Last run {attempt['run']} · {attempt['at']}")
+        lines.append(f"  Last attempt {attempt['run']} · {attempt['at']}")
     if result["saved_dashboard_id"]:
         lines.append(f"  Saved in Strategy as dashboard {result['saved_dashboard_id']}")
     lines += ["", "STEPS"]
@@ -349,10 +437,17 @@ def render_lines(result):
 
 def _count(items, word_ready, word_check, word_manual):
     counts = {s: sum(i["state"] == s for i in items) for s in READINESS_MARKS}
+
+    def phrase(count, words):
+        # "1 needs a check", "2 need a check"; "1 has a recipe", "2 have a recipe".
+        if count == 1:
+            words = words.replace("need ", "needs ", 1).replace("have ", "has ", 1)
+        return f"{count} {words}"
+
     parts = [
-        f"{counts['ready']} {word_ready}",
-        f"{counts['check']} {word_check}" if counts["check"] else None,
-        f"{counts['manual']} {word_manual}" if counts["manual"] else None,
+        phrase(counts["ready"], word_ready),
+        phrase(counts["check"], word_check) if counts["check"] else None,
+        phrase(counts["manual"], word_manual) if counts["manual"] else None,
     ]
     return " · ".join(p for p in parts if p)
 
@@ -369,7 +464,12 @@ def readiness_lines(ready, worksheet=None):
         lines.append(f"{READINESS_MARKS[metric['state']]} {metric['name']}: {detail}")
     if not metrics:
         lines.append("· No calculated measures found on these charts.")
-    lines += ["", f"CHARTS  {_count(charts, 'have a recipe', 'need a check', 'need a new recipe')}"]
+    lines += [
+        "",
+        "THIS CHART"
+        if worksheet
+        else f"CHARTS  {_count(charts, 'have a recipe', 'need a check', 'need a new recipe')}",
+    ]
     for chart in charts:
         detail = chart["chart"] + (f": {chart['reason']}" if chart["reason"] else "")
         lines.append(f"{READINESS_MARKS[chart['state']]} {chart['name']}: {detail}")

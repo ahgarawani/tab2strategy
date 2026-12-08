@@ -212,3 +212,139 @@ class MessageTests(TestCase):
         self.assertTrue(text.splitlines()[2].startswith("! Needs a one-time check"))
         self.assertIn("! New metric Rate", text)
         self.assertLess(text.index("NEEDS A ONE-TIME CHECK"), text.index("TECHNICAL DETAILS"))
+
+
+class UserTestFindingsTests(TestCase):
+    """Problems found by using the screen on the real inventory."""
+
+    def _with_filter_card(self, tmp):
+        import xml.etree.ElementTree as ET
+
+        source = EXAMPLES / "exercises/categorized_requests.twb"
+        tree = ET.parse(source)
+        dashboard = next(
+            d
+            for d in tree.getroot().iter("dashboard")
+            if d.get("name") == "Pipeline Categorized Requests"
+        )
+        container = dashboard.find("./zones/zone")
+        chart = next(z for z in container.iter("zone") if z.get("name"))
+        card = ET.Element(
+            "zone",
+            {
+                "name": chart.get("name"),
+                "type-v2": "filter",
+                "x": "0",
+                "y": "0",
+                "w": "10",
+                "h": "10",
+                "id": "99",
+            },
+        )
+        container.insert(0, card)
+        path = Path(tmp) / "card.twb"
+        tree.write(path)
+        return path
+
+    def test_a_filter_card_is_not_another_copy_of_its_chart(self):
+        from stc_migration.adapters.translation.zoned_dashboard import compile_zones
+
+        with TemporaryDirectory() as tmp:
+            path = self._with_filter_card(tmp)
+            ready = dashboard_readiness(path, "Pipeline Categorized Requests")
+            self.assertEqual(len(ready["charts"]), 1)
+            self.assertIn("Filter card", [item["name"] for item in ready["other"]])
+            from dataclasses import asdict
+
+            from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+            from stc_migration.domain.workbook import normalize
+
+            ir = asdict(normalize(parse_workbook(path)))
+            model = {
+                "published": True,
+                "reconciliation_passed": True,
+                "source_sha256": ir["source_sha256"],
+                "model_id": "B" * 32,
+                "attributes": [],
+                "metrics": [],
+            }
+            with self.assertRaisesRegex(ValueError, "zone: filter"):
+                compile_zones(path, model, "Pipeline Categorized Requests", "A" * 32)
+
+    def test_metrics_already_in_mosaic_count_as_ready(self):
+        from stc_migration.interfaces.dashboard_progress import mosaic_metrics, with_mosaic
+
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "outputs/mosaic/m/t"
+            folder.mkdir(parents=True)
+            (folder / "plan.json").write_text(
+                json.dumps(
+                    {
+                        "plan_sha256": "p",
+                        "datasource_id": "D",
+                        "metrics": [
+                            {"source_id": "s", "source_formula": "COUNT([unique_key]) * 2"}
+                        ],
+                    }
+                )
+            )
+            (folder / "deployment.json").write_text(
+                json.dumps(
+                    {
+                        "plan_sha256": "p",
+                        "published": True,
+                        "reconciliation_passed": True,
+                        "metrics": [{"source_id": "s", "name": "Double Requests"}],
+                    }
+                )
+            )
+            (Path(tmp) / ".env").write_text("STRATEGY_WAREHOUSE_DATASOURCE_ID=D\n")
+            known = mosaic_metrics(tmp)
+            (Path(tmp) / ".env").write_text("STRATEGY_WAREHOUSE_DATASOURCE_ID=OTHER\n")
+            self.assertEqual(mosaic_metrics(tmp), set())
+        ready = dashboard_readiness(
+            EXAMPLES / "exercises/double_requests.twb", "Manual Double Requests"
+        )
+        metric = with_mosaic(ready, known)["metrics"][0]
+        self.assertEqual(
+            (metric["state"], metric["kind"]), ("ready", "Already in the Mosaic model")
+        )
+        # The cached readiness itself is unchanged.
+        self.assertEqual(ready["metrics"][0]["state"], "manual")
+
+    def test_a_done_dashboard_stays_done_after_a_later_plan(self):
+        with TemporaryDirectory() as tmp:
+            run = Path(tmp) / "outputs/zoned_runs/retest"
+            run.mkdir(parents=True)
+            spec = {"dashboard": "Manual Double Requests", "source_sha256": "abc"}
+            (run / "plan.json").write_text(json.dumps(spec))
+            record = {"name": spec["dashboard"], "state": "migrated", "source_sha256": "abc"}
+            result = dashboard_progress(tmp, record, EXAMPLES / "exercises/double_requests.twb")
+        self.assertEqual(result["status"]["label"], "Done")
+        self.assertTrue(all(step["mark"] == "✓" for step in result["steps"]))
+        self.assertIn("A later plan, retest, was made but not run.", result["notes"][0])
+
+    def test_help_puts_guides_first_and_folds_developer_topics(self):
+        from stc_migration.interfaces.terminal_workspace import help_rows
+
+        glossary = [
+            {"key": "grain", "section": "terms", "title": "Grain", "description": "Rows."},
+            {"key": "ir", "section": "terms", "title": "IR", "description": "Internal."},
+            {"key": "failed", "section": "states", "title": "failed", "description": "Stopped."},
+        ]
+        rows = help_rows(glossary)
+        self.assertEqual(rows[0].cells, ("What this tool does", "Start here"))
+        self.assertEqual(rows[-2].cells, ("Grain", "Words"))
+        self.assertEqual(rows[-1].key, "help:developers")
+        expanded = help_rows(glossary, developers=True)
+        state = next(r for r in expanded if r.key == "failed")
+        self.assertIn("Shown on screen as: ! Needs attention", state.data["text"])
+
+    def test_wrapped_prose_does_not_gain_stray_indents(self):
+        from stc_migration.interfaces.terminal_workspace import lines_for
+
+        prose = lines_for("word " * 30, 40)
+        self.assertTrue(all(not line.startswith(" ") for line in prose))
+        marked = lines_for("✗ " + "word " * 20, 40)
+        self.assertTrue(all(line.startswith("  ") for line in marked[1:]))
+        self.assertTrue(all(not line.startswith("   ") for line in marked[1:]))

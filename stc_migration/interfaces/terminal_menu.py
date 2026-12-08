@@ -68,7 +68,7 @@ def read_key(screen, terminal):
         screen.timeout(delay)
 
 
-def edit_text(screen, terminal, label, value, secret=False):
+def edit_text(screen, terminal, label, value, secret=False, note=""):
     """Edit one line of text. A secret is shown as dots while typing."""
     value = str(value or "")
     cursor = len(value)
@@ -81,7 +81,9 @@ def edit_text(screen, terminal, label, value, secret=False):
             h, w = screen.getmaxyx()
             screen.erase()
             put(screen, 1, 2, label, terminal.A_BOLD)
-            put(screen, 3, 2, "Enter: accept   Esc: cancel   Backspace/Delete: edit")
+            put(screen, 3, 2, "Enter: accept   Esc: cancel   Ctrl+U: clear")
+            for i, line in enumerate(textwrap.wrap(note, max(20, w - 6))[:4]):
+                put(screen, 8 + i, 2, line)
             offset = max(0, cursor - max(10, w - 8))
             shown = "•" * len(value) if secret else value
             visible = shown[offset : offset + max(1, w - 5)]
@@ -96,6 +98,9 @@ def edit_text(screen, terminal, label, value, secret=False):
                 return value.strip()
             if key in ("\x1b",):
                 return None
+            if key == "\x15":
+                value, cursor = "", 0
+                continue
             if key in (terminal.KEY_BACKSPACE, "\b", "\x7f"):
                 if cursor:
                     value = value[: cursor - 1] + value[cursor:]

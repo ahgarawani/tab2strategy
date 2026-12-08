@@ -96,11 +96,11 @@ Each step shows one mark: ✓ done, ▶ running, ✗ stopped or needs a person, 
 
 Before any run, the tool also checks each metric and chart offline:
 
-- **✓ Automatic.** A rule rebuilds the metric, or a recipe draws the chart.
+- **✓ Automatic.** The metric is already in a reconciled Mosaic model, or a rule rebuilds it; a recipe draws the chart.
 - **! One-time check.** A rule exists, but a developer checks it once in Strategy first (for example, an average of hours between two dates).
-- **✗ Needs a person.** No rule or recipe yet. Create the metric in Mosaic by hand, or add a chart recipe.
+- **✗ Needs a person.** No rule or recipe yet. Create the metric in Mosaic by hand, or add a chart recipe. Dashboard objects no recipe recreates, such as filter cards, legends and layout containers, are marked the same way.
 
-A dashboard has one of five statuses: **Done**, **In progress**, **Ready to run**, **Needs attention** and **Not started**. A dashboard that is not done and has an item marked ✗ counts as **Needs attention**: it cannot migrate on its own until a person deals with that item. A comparison with Tableau itself is not a step yet. It will be added when a Tableau Server is connected ([roadmap](roadmap.md#independent-tableau-reference-capture)).
+A dashboard has one of five statuses: **Done**, **In progress**, **Ready to run**, **Needs attention** and **Not started**. A dashboard that is not done and has an item marked ✗ counts as **Needs attention**: it cannot migrate on its own until a person deals with that item. A dashboard that is done stays done: if a later run or plan for it does not finish, the checklist notes that instead. A comparison with Tableau itself is not a step yet. It will be added when a Tableau Server is connected ([roadmap](roadmap.md#independent-tableau-reference-capture)).
 
 ## Stages and their keys
 

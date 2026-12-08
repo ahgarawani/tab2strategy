@@ -140,7 +140,33 @@ ZONE_NAMES = {
     "empty": "Blank space",
     "button": "Button",
     "extension": "Extension",
+    "highlighter": "Highlighter",
+    "paramctrl": "Parameter control",
 }
+MARK_NAMES = {
+    "Bar": "bar",
+    "Line": "line",
+    "Area": "area",
+    "Circle": "circle",
+    "Square": "square",
+    "Shape": "shape",
+    "Text": "text",
+    "Map": "map",
+    "Pie": "pie",
+    "GanttBar": "Gantt bar",
+    "Polygon": "polygon",
+    "Multipolygon": "map",
+}
+
+
+def mark_name(marks):
+    """A plain name for a chart no recipe covers, from its Tableau mark types."""
+    names = list(dict.fromkeys(MARK_NAMES.get(m, m.lower()) for m in marks if m != "Automatic"))
+    if not names:
+        return "Chart (type chosen by Tableau)"
+    if len(names) == 1:
+        return names[0].capitalize() + " chart"
+    return "Combined chart (" + " and ".join(names) + ")"
 
 
 def dashboard_readiness(source, dashboard):
@@ -175,8 +201,14 @@ def dashboard_readiness(source, dashboard):
         for axis in ("width", "height")
     ):
         note("Dashboard size", "manual", "Only fixed-size dashboards have a layout recipe.")
+    seen = set()
     for zone in page.findall("./zones/zone//zone"):
         sheet = worksheets.get(zone.get("name"))
+        if sheet and zone.get("type-v2"):
+            # Filter cards and legends carry their chart's name; they are not the chart.
+            sheet = None
+        if sheet and sheet["name"] in seen:
+            continue
         if not sheet:
             kind = zone.get("type-v2") or "unknown"
             if kind == "text":
@@ -190,6 +222,7 @@ def dashboard_readiness(source, dashboard):
             else:
                 note(ZONE_NAMES.get(kind, kind), "manual", "No recipe covers this object yet.")
             continue
+        seen.add(sheet["name"])
         sources.update(parsed_sheets.get(sheet["name"], {}).get("datasource_ids", ()))
         problem, visual = None, None
         if sheet["filters"]:
@@ -243,7 +276,7 @@ def dashboard_readiness(source, dashboard):
             {
                 "name": sheet["name"].removeprefix(dashboard + " - "),
                 "worksheet": sheet["name"],
-                "chart": CHART_NAMES.get(visual, ", ".join(sheet["mark_types"]) or "Chart"),
+                "chart": CHART_NAMES.get(visual) or mark_name(sheet["mark_types"]),
                 "state": "manual" if problem else "ready",
                 "reason": problem,
                 "metrics": [metrics[key]["name"] for key in dict.fromkeys(used)],
@@ -289,6 +322,8 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
         if worksheet is not None and zone.get("name") != worksheet:
             continue
         sheet = worksheets.get(zone.get("name"))
+        if sheet and zone.get("type-v2"):
+            raise ValueError(f"Unsupported Tableau dashboard zone: {zone.get('type-v2')}")
         box = {key: int(zone.attrib[key]) for key in ("x", "y", "w", "h")}
         if worksheet is not None:
             box = {"x": 0, "y": 0, "w": 100000, "h": 100000}

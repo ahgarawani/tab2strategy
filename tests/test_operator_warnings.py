@@ -78,11 +78,9 @@ class OperatorWarningTests(TestCase):
         self.assertIn("Project ID", found["exported"]["problem"])
 
     def test_a_leftover_profile_that_disagrees_is_reported(self):
-        other = "STRATEGY_PROJECT_ID=" + "D" * 32 + "
-"
+        other = "STRATEGY_PROJECT_ID=" + "D" * 32 + "\n"
         found = self.check(files={".env.migration": other})
         self.assertEqual(found["legacy-profile"]["severity"], "blocking")
         self.assertIn("Project ID", found["legacy-profile"]["problem"])
-        same = "STRATEGY_PROJECT_ID=" + "A" * 32 + "
-"
+        same = "STRATEGY_PROJECT_ID=" + "A" * 32 + "\n"
         self.assertNotIn("legacy-profile", self.check(files={".env.migration": same}))

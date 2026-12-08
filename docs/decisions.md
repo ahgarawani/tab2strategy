@@ -135,6 +135,18 @@ flowchart TD
 
 **Why (stated).** The team works from the repository. A package added a second way to run the tool (with a separate "workspace" concept) that nobody needed yet. It can be reintroduced when the tool is distributed beyond the team.
 
+## 16. One settings file, `.env`
+
+**Decision.** Every setting lives in `.env`. The terminal screen's Settings tab and `./dev env` both edit it, through one list of settings in `settings_file.py`. A separate per-target profile file (`.env.migration`) was removed in December 2026.
+
+**Why (stated).** Settings must live in one place. With two files, it was not clear which value a run would use.
+
+## 17. Seven fixed migration steps
+
+**Decision.** Progress is shown as seven fixed, plainly named steps (see [concepts](concepts.md#the-migration-steps)). Each route's stages map onto them in `domain/progress.py`.
+
+**Why (stated).** People compare dashboards against each other; changing names would be disorienting. The steps can change as the tool develops, in the same change as this page. The Tableau comparison step is left out until a Tableau Server can be queried.
+
 ## Changing a decision
 
 Discuss it with the project owner first. Then update this page in the same change as the code, saying what replaced the old decision and why.

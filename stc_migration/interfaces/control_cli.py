@@ -1,7 +1,7 @@
 """Human-facing CLI for inventory, planned execution, evidence inspection and review."""
 
 from stc_migration.workspace import DEFAULT_WORKSPACE
-from stc_migration.adapters.strategy.settings import describe_sources, sources
+from stc_migration.adapters.strategy.settings import settings_path
 import argparse
 from stc_migration.adapters.execution.stage_plans import worker_command
 import importlib.util
@@ -290,6 +290,15 @@ def build_parser():
     inventory.add_argument("--state")
     show = sub.add_parser("show", help="Read full inventory object details")
     show.add_argument("id", help="Framework object ID printed by ./migrate list --json")
+    progress = sub.add_parser(
+        "progress", help="Show a dashboard's migration steps and what can be automated"
+    )
+    progress.add_argument(
+        "dashboard",
+        nargs="?",
+        help="Dashboard name or ID from ./migrate list --kind dashboard; "
+        "leave it out for the status of every dashboard",
+    )
     sub.add_parser("reviews", help="Show pending review reasons and decision history")
     t = sub.add_parser("review-template", help="Generate a revision-bound decision template")
     t.add_argument("id", help="Review ID printed by ./migrate reviews")
@@ -541,11 +550,10 @@ def doctor(root, console, pipeline, live):
         )
     checks.append(
         {
-            "check": "Settings files",
-            "available": sources(root)[0].is_file(),
-            "detail": "Read in order: "
-            + "; ".join(describe_sources(root))
-            + ". Values are never displayed. Create .env with ./dev env",
+            "check": "Settings file (.env)",
+            "available": settings_path(root).is_file(),
+            "detail": "Values are never displayed. Change them on the TUI's Settings tab "
+            "or with ./dev env",
         }
     )
     for key in [
@@ -1085,6 +1093,44 @@ def main(argv=None, root=None):
                     "Unknown object ID. Refresh with ./migrate sync and copy an ID from ./migrate list --json."
                 )
             console.emit(data) if json_mode else console.document(data)
+        elif args.command == "progress":
+            from stc_migration.interfaces.dashboard_progress import (
+                dashboard_progress,
+                dashboard_statuses,
+                render_lines,
+            )
+            from stc_migration.domain.progress import STATUSES
+
+            objects = engine.objects()
+            if not args.dashboard:
+                statuses = dashboard_statuses(root, objects)
+                if json_mode:
+                    console.emit(statuses)
+                else:
+                    names = {o["id"]: o["name"] for o in objects}
+                    console.table(
+                        ["DASHBOARD", "STATUS"],
+                        [
+                            (names[key], f"{STATUSES[value].mark} {STATUSES[value].label}")
+                            for key, value in statuses.items()
+                        ],
+                    )
+                return 0
+            matches = [
+                o
+                for o in objects
+                if o["kind"] == "dashboard" and args.dashboard in (o["id"], o["name"])
+            ]
+            if len(matches) != 1:
+                raise PipelineError(
+                    "Several dashboards have that name; use its ID from ./migrate list --kind dashboard --json."
+                    if matches
+                    else "Unknown dashboard. Use a name or ID from ./migrate list --kind dashboard."
+                )
+            record = matches[0]
+            workbook = next((o for o in objects if o["id"] == record.get("parent")), {})
+            data = dashboard_progress(root, record, workbook.get("path"))
+            console.emit(data) if json_mode else console.document("\n".join(render_lines(data)))
         elif args.command == "reviews":
             rows = engine.reviews()
             if json_mode:

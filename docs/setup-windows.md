@@ -95,7 +95,7 @@ Run `./dev env` whenever you need to add or change a setting. It explains each s
 | `./dev env --check` | Show which parts are ready, without changing anything. |
 | `./dev env --review` | Also show the warehouse settings, for example to change the port. |
 
-To migrate into more than one Strategy project, keep each project's IDs in a separate profile file instead of editing `.env` each time: see [Configure a Strategy target profile](operations.md#configure-a-strategy-target-profile). `./dev env --check` and `./migrate doctor` say when a profile overrides settings in `.env`.
+Later, change a setting on the Settings tab of `./migrate`, or run `./dev env` again: see [Change settings](operations.md#change-settings).
 
 Leave `PGADMIN_PASSWORD` alone once the warehouse has started. The warehouse keeps the admin password it was first started with ([troubleshooting](troubleshooting.md#login-failures-after-changing-passwords-in-env)).
 

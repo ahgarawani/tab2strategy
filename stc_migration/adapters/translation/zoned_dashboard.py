@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from stc_migration.domain.workbook import normalize
 from stc_migration.domain.metric_rules import compile_dashboard_metric, integer_list_parameter
@@ -57,6 +58,200 @@ def page_fingerprints(source):
         ]
         result[name] = sha256(json.dumps([root.attrib, parts], sort_keys=True).encode()).hexdigest()
     return result
+
+
+def chart_shape(sheet):
+    """Return (visual, category field, measure field) for a worksheet a chart recipe covers.
+
+    Raises ValueError naming what no recipe covers yet. The zoned compiler and the
+    readiness check both use this, so the prediction matches what a run does.
+    """
+    if sheet["sorts"] or len(sheet["mark_types"]) != 1:
+        raise ValueError(f"Sorts or composite marks require a qualified rule on {sheet['name']}")
+    expressions = [sheet[key] or "" for key in ("rows_expression", "columns_expression")]
+    row, col = (FIELD.fullmatch(expression) for expression in expressions)
+    if any(raw and not field for raw, field in zip(expressions, (row, col), strict=True)):
+        raise ValueError("Worksheet shelf expression requires a qualified rule")
+    encoding = {e["channel"]: FIELD.fullmatch(e.get("column", "")) for e in sheet["encodings"]}
+    if len(encoding) != len(sheet["encodings"]):
+        raise ValueError("Duplicate mark channels require a qualified rule")
+    mark = sheet["mark_types"][0]
+    attr = None
+    if mark == "Text" and set(encoding) == {"text"} and not col:
+        visual, attr, measure = ("grid" if row else "kpi"), row, encoding["text"]
+    elif mark in ("Bar", "Line", "Area") and row and col and not encoding:
+        attr, measure = (row, col) if row[2] == "none" else (col, row)
+        visual = (
+            ("horizontal_bar" if attr is row else "vertical_bar") if mark == "Bar" else mark.lower()
+        )
+    elif mark == "Pie" and not row and not col and set(encoding) == {"color", "wedge-size"}:
+        visual, attr, measure = "pie", encoding["color"], encoding["wedge-size"]
+        if not attr:
+            raise ValueError("Pie slices require a qualified category")
+    else:
+        raise ValueError(f"Unsupported visual binding on {sheet['name']}")
+    if (
+        not measure
+        or measure[2] != "usr"
+        or (attr and (attr[1] != measure[1] or attr[2] not in ("none", "tmn")))
+    ):
+        raise ValueError(f"Unqualified worksheet field binding on {sheet['name']}")
+    return visual, attr, measure
+
+
+CHART_NAMES = {
+    "horizontal_bar": "Bar chart (horizontal)",
+    "vertical_bar": "Bar chart",
+    "line": "Line chart",
+    "area": "Area chart",
+    "kpi": "Single number",
+    "grid": "Table",
+    "pie": "Pie chart",
+}
+# What each verified metric rule rebuilds, and whether it is fully automatic ("ready")
+# or still needs a one-time check in Strategy before runs can rely on it ("check").
+METRIC_RULES = {
+    "physical_count_v1": ("Count of a column", "ready"),
+    "physical_numeric_aggregate_v1": ("Total, average, minimum or maximum of a column", "ready"),
+    "avg_guarded_minute_duration_v1": ("Average time between two dates", "ready"),
+    "avg_hour_boundaries_v1": ("Average hours between two dates", "check"),
+    "fraction_within_hour_limit_v1": ("Share within a target", "check"),
+}
+CHART_PROBLEMS = (
+    (
+        "Sorts or composite marks",
+        "It is sorted or combines chart types; no recipe covers that yet.",
+    ),
+    ("Worksheet shelf expression", "Its rows or columns use a calculation no recipe places yet."),
+    ("Duplicate mark channels", "It uses the same mark setting twice."),
+    ("Unsupported visual binding", "No recipe covers this kind of chart yet."),
+    ("Pie slices require", "The pie chart has no category for its slices."),
+    ("Unqualified worksheet field binding", "Its fields are arranged in a way no recipe covers."),
+)
+ZONE_NAMES = {
+    "filter": "Filter card",
+    "color": "Colour legend",
+    "legend": "Legend",
+    "bitmap": "Image",
+    "web": "Web page",
+    "layout-basic": "Layout container",
+    "layout-flow": "Layout container",
+    "title": "Dashboard title",
+    "empty": "Blank space",
+    "button": "Button",
+    "extension": "Extension",
+}
+
+
+def dashboard_readiness(source, dashboard):
+    """Say, chart by chart and metric by metric, what the tool can rebuild on its own.
+
+    Offline and read-only. Each item is "ready" (automatic), "check" (automatic once a
+    one-time check in Strategy is done) or "manual" (needs a person or a new recipe).
+    This predicts the dashboard-layout (zoned) route; a run remains the authority.
+    """
+    source = Path(source)
+    inventory = parse_workbook(source)
+    ir = asdict(normalize(inventory))
+    root = ET.fromstring(_xml_content(source))
+    page = next(
+        (d for d in root.findall("./dashboards/dashboard") if d.get("name") == dashboard), None
+    )
+    if page is None:
+        raise ValueError("The dashboard is not in its workbook any more. Refresh the inventory.")
+    worksheets = {s["name"]: s for s in ir["worksheets"]}
+    fields = {(f["datasource_id"], f["source_name"].strip("[]")): f for f in ir["fields"]}
+    raw_sheets = {node.get("name"): node for node in root.findall("./worksheets/worksheet")}
+    parsed_sheets = {sheet["name"]: sheet for sheet in inventory["worksheets"]}
+    charts, metrics, other, sources = [], {}, {}, set()
+
+    def note(name, state, reason):
+        entry = other.setdefault(name, {"name": name, "count": 0, "state": state, "reason": reason})
+        entry["count"] += 1
+
+    size = page.find("size")
+    if size is None or any(
+        size.get("max" + axis) != size.get("min" + axis) or not size.get("max" + axis)
+        for axis in ("width", "height")
+    ):
+        note("Dashboard size", "manual", "Only fixed-size dashboards have a layout recipe.")
+    for zone in page.findall("./zones/zone//zone"):
+        sheet = worksheets.get(zone.get("name"))
+        if not sheet:
+            kind = zone.get("type-v2") or "unknown"
+            if kind == "text":
+                continue
+            if kind == "paramctrl":
+                note(
+                    "Parameter control",
+                    "check",
+                    "Becomes a selector in Strategy after a one-time check.",
+                )
+            else:
+                note(ZONE_NAMES.get(kind, kind), "manual", "No recipe covers this object yet.")
+            continue
+        sources.update(parsed_sheets.get(sheet["name"], {}).get("datasource_ids", ()))
+        problem, visual = None, None
+        if sheet["filters"]:
+            nodes = raw_sheets[sheet["name"]].findall(".//filter")
+            if len(nodes) != 1 or saved_action_filter(nodes[0]) is None:
+                problem = "It has a filter no recipe recreates yet."
+        try:
+            visual, _, _ = chart_shape(sheet)
+        except ValueError as error:
+            problem = problem or next(
+                (plain for prefix, plain in CHART_PROBLEMS if str(error).startswith(prefix)),
+                str(error),
+            )
+        used = []
+        expressions = [
+            sheet["rows_expression"] or "",
+            sheet["columns_expression"] or "",
+            *(e.get("column", "") for e in sheet["encodings"]),
+        ]
+        for match in (FIELD.search(text) for text in expressions):
+            if not match or match[2] != "usr":
+                continue
+            field = fields.get((match[1], match[3]))
+            if field is None:
+                continue
+            used.append(field["id"])
+            if field["id"] in metrics:
+                continue
+            try:
+                rule = compile_dashboard_metric(ir, field["id"])
+            except (ValueError, KeyError):
+                metrics[field["id"]] = {
+                    "name": field["caption"] or match[3],
+                    "formula": field["formula"],
+                    "kind": None,
+                    "state": "manual",
+                    "reason": "No rule rebuilds this calculation yet; create it in Mosaic by hand.",
+                }
+            else:
+                kind, state = METRIC_RULES.get(rule["rule"], (rule["rule"], "ready"))
+                metrics[field["id"]] = {
+                    "name": rule["name"] or match[3],
+                    "formula": field["formula"],
+                    "kind": kind,
+                    "state": state,
+                    "reason": None
+                    if state == "ready"
+                    else "Needs a one-time check in Strategy before runs can rely on it.",
+                }
+        charts.append(
+            {
+                "name": sheet["name"].removeprefix(dashboard + " - "),
+                "worksheet": sheet["name"],
+                "chart": CHART_NAMES.get(visual, ", ".join(sheet["mark_types"]) or "Chart"),
+                "state": "manual" if problem else "ready",
+                "reason": problem,
+                "metrics": [metrics[key]["name"] for key in dict.fromkeys(used)],
+            }
+        )
+    if len(sources) > 1:
+        note("Data sources", "manual", "The charts use more than one data source.")
+    return {"charts": charts, "metrics": list(metrics.values()), "other": list(other.values())}
 
 
 def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_only=False):
@@ -122,40 +317,7 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
             if worksheet is not None or saved is None:
                 raise ValueError(f"Worksheet filter requires a qualified rule on {sheet['name']}")
             saved_filters[sheet["name"]] = saved
-        if sheet["sorts"] or len(sheet["mark_types"]) != 1:
-            raise ValueError(
-                f"Sorts or composite marks require a qualified rule on {sheet['name']}"
-            )
-        expressions = [sheet[key] or "" for key in ("rows_expression", "columns_expression")]
-        row, col = (FIELD.fullmatch(expression) for expression in expressions)
-        if any(raw and not field for raw, field in zip(expressions, (row, col), strict=True)):
-            raise ValueError("Worksheet shelf expression requires a qualified rule")
-        encoding = {e["channel"]: FIELD.fullmatch(e.get("column", "")) for e in sheet["encodings"]}
-        if len(encoding) != len(sheet["encodings"]):
-            raise ValueError("Duplicate mark channels require a qualified rule")
-        mark = sheet["mark_types"][0]
-        attr = None
-        if mark == "Text" and set(encoding) == {"text"} and not col:
-            visual, attr, measure = ("grid" if row else "kpi"), row, encoding["text"]
-        elif mark in ("Bar", "Line", "Area") and row and col and not encoding:
-            attr, measure = (row, col) if row[2] == "none" else (col, row)
-            visual = (
-                ("horizontal_bar" if attr is row else "vertical_bar")
-                if mark == "Bar"
-                else mark.lower()
-            )
-        elif mark == "Pie" and not row and not col and set(encoding) == {"color", "wedge-size"}:
-            visual, attr, measure = "pie", encoding["color"], encoding["wedge-size"]
-            if not attr:
-                raise ValueError("Pie slices require a qualified category")
-        else:
-            raise ValueError(f"Unsupported visual binding on {sheet['name']}")
-        if (
-            not measure
-            or measure[2] != "usr"
-            or (attr and (attr[1] != measure[1] or attr[2] not in ("none", "tmn")))
-        ):
-            raise ValueError(f"Unqualified worksheet field binding on {sheet['name']}")
+        visual, attr, measure = chart_shape(sheet)
         source_id = measure[1]
         dependencies.add(source_id)
         metric_id = fields[source_id, measure[3]]["id"]

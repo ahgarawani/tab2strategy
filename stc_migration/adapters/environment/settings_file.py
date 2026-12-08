@@ -172,6 +172,35 @@ SETTINGS = (
 BY_KEY = {s.key: s for s in SETTINGS}
 _PLAIN = re.compile(r"[A-Za-z0-9_./:@+,=-]*\Z")
 
+# The name people see for each setting in the TUI's Settings tab.
+LABELS = {
+    "PGDATABASE": "Database name",
+    "PGADMIN_USER": "Administrator name",
+    "PGADMIN_PASSWORD": "Administrator password",
+    "PGHOST_PORT": "Port on this machine",
+    "TABLEAU_READER_PASSWORD": "Tableau reader password",
+    "STRATEGY_READER_PASSWORD": "Strategy reader password",
+    "POC_READER_PASSWORD": "Tool reader password",
+    "STRATEGY_LIBRARY_URL": "Library address",
+    "STRATEGY_PROJECT_ID": "Project ID",
+    "STRATEGY_USERNAME": "User name",
+    "STRATEGY_PASSWORD": "Password",
+    "STRATEGY_LOGIN_MODE": "Sign-in type",
+    "STRATEGY_API_TOKEN": "API token",
+    "STRATEGY_WAREHOUSE_DATASOURCE_ID": "Warehouse datasource ID",
+    "STRATEGY_DASHBOARD_TEMPLATE_ID": "Blank dashboard template ID",
+    "STRATEGY_EXPECTED_BUILD": "Expected Strategy version",
+    "STRATEGY_SDS_AGENT_ID": "Agent ID",
+    "STRATEGY_SDS_AGENT_NAME": "Agent name",
+    "TABLEAU_SERVER_URL": "Server address",
+    "TABLEAU_SITE_ID": "Site name",
+    "TABLEAU_PAT_NAME": "Access token name",
+    "TABLEAU_PAT_SECRET": "Access token secret",
+}
+# The warehouse settings must match the database Docker created with them, so they are
+# changed only with ./dev env --review, which explains how to rebuild the warehouse.
+READ_ONLY_GROUPS = ("warehouse",)
+
 
 def is_placeholder(value):
     return (value or "").startswith(PLACEHOLDER_PREFIX)
@@ -349,6 +378,31 @@ def write(path, values):
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
+
+
+def update(path, key, value):
+    """Check and save one setting, keeping the previous file as .env.backup.
+
+    Returns a problem description and saves nothing when the value is not acceptable.
+    """
+    setting = BY_KEY[key]
+    if setting.group in READ_ONLY_GROUPS:
+        return "change warehouse settings with ./dev env --review"
+    value = normalize(setting, value)
+    problem = check(setting, value)
+    if problem:
+        return problem
+    try:
+        quote(value)
+    except ValueError as error:
+        return str(error)
+    path = Path(path)
+    if path.exists():
+        backup = path.with_name(path.name + ".backup")
+        backup.write_bytes(path.read_bytes())
+        backup.chmod(0o600)
+    set_value(path, key, value)
+    return None
 
 
 def set_value(path, key, value):

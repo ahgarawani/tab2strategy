@@ -23,6 +23,7 @@ COMMAND_PAGES = {
     "list": "Inventory",
     "inventory": "Inventory",
     "show": "Inventory",
+    "progress": "Inventory",
     "artifacts": "Artifacts",
     "inspect": "Artifacts",
     "reviews": "Reviews",
@@ -52,6 +53,7 @@ LABELS = {
     "list": "Browse inventory",
     "inventory": "Browse inventory (alias)",
     "show": "Object details",
+    "progress": "Dashboard progress",
     "artifacts": "List artifacts",
     "inspect": "Read an artifact",
     "reviews": "Review queue",
@@ -63,6 +65,35 @@ LABELS = {
     "help": "Command help",
     "glossary": "Search terminology and states",
 }
+# Plain names for form fields. The flag each one sets is shown in the command preview (F6).
+FIELD_LABELS = {
+    "source": "Tableau workbook (.twb or .twbx)",
+    "name": "Run name",
+    "run": "Run name",
+    "dashboard": "Dashboard",
+    "worksheet": "Only this chart (worksheet)",
+    "route": "How to migrate",
+    "validation": "Checks file (validation profile)",
+    "tableau_export": "Tableau export file",
+    "profiles": "Dashboard profiles file",
+    "semantic_evidence": "Model check results folder",
+    "zoned": "Use the dashboard-layout route",
+    "subject": "Run or object",
+    "id": "Item ID",
+    "output": "Save to file",
+    "decision": "Decision file",
+    "stage": "Step",
+    "live": "Also contact Strategy",
+    "json": "Output as data (JSON)",
+    "color": "Colour",
+    "no_color": "No colour",
+    "pager": "Page through long output",
+    "kind": "Kind of item",
+    "state": "State",
+    "search": "Search text",
+    "limit": "Most rows to show (0 = all)",
+}
+
 EFFECTS = {
     "assess": "Reads the local workbook; no run or vendor calls",
     "plan-zoned": "Builds and saves a migration plan offline",
@@ -118,11 +149,8 @@ class Field:
 
     @property
     def label(self):
-        return (
-            (self.flag or self.key)
-            + (" *" if self.required else "")
-            + (" [output]" if self.global_option else "")
-        )
+        name = FIELD_LABELS.get(self.key) or self.key.replace("_", " ").capitalize()
+        return name + (" *" if self.required else "")
 
 
 @dataclass

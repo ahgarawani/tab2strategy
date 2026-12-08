@@ -78,6 +78,30 @@ The zoned route is the exception for now: a Tableau export needs Tableau Desktop
 
 **Evidence.** The files a run keeps to show what happened. They are the audit trail. Keep `outputs/` when you hand a migration to someone else.
 
+## The migration steps
+
+Every dashboard goes through the same seven steps, whatever route a run takes. The terminal screen and `./migrate progress` show them as a checklist. The names are fixed so that every dashboard reads the same way.
+
+| Step | What it means |
+| --- | --- |
+| 1 Read the Tableau dashboard | Read the workbook and list the dashboard's charts, metrics and filters. |
+| 2 Prepare the data in Mosaic | Find the Mosaic model and the metrics the charts need. |
+| 3 Create the Strategy dashboard | Create the empty Strategy dashboard. |
+| 4 Draw the charts | Draw each chart in its Tableau position. |
+| 5 Add titles, filters and formats | Add text, the chart filter, number formats and colours. |
+| 6 Check the numbers | Compare every chart with the warehouse database. |
+| 7 Check the saved dashboard | Reopen the saved dashboard and check its chart types and layout. |
+
+Each step shows one mark: ✓ done, ▶ running, ✗ stopped or needs a person, ! needs a one-time check, · not yet, – not part of this route. The route's [stages](#stages-and-their-keys) map onto these steps; several stages can make up one step.
+
+Before any run, the tool also checks each metric and chart offline:
+
+- **✓ Automatic.** A rule rebuilds the metric, or a recipe draws the chart.
+- **! One-time check.** A rule exists, but a developer checks it once in Strategy first (for example, an average of hours between two dates).
+- **✗ Needs a person.** No rule or recipe yet. Create the metric in Mosaic by hand, or add a chart recipe.
+
+A dashboard has one of five statuses: **Done**, **In progress**, **Ready to run**, **Needs attention** and **Not started**. A dashboard that is not done and has an item marked ✗ counts as **Needs attention**: it cannot migrate on its own until a person deals with that item. A comparison with Tableau itself is not a step yet. It will be added when a Tableau Server is connected ([roadmap](roadmap.md#independent-tableau-reference-capture)).
+
 ## Stages and their keys
 
 `./migrate status` shows stage names. Options such as `--until`, `--stage` and `debug replay --stage` take the stage **key**.

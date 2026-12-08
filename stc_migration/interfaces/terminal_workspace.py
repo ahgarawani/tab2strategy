@@ -4,7 +4,7 @@ Only the UI thread touches curses. Long operations run in a separate CLI process
 its redacted output is drained by a reader thread and rendered by the UI thread.
 """
 
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass, field
 import contextlib
 import io
@@ -19,22 +19,51 @@ import sys
 import threading
 import time
 
+from stc_migration.adapters.environment import settings_file
+from stc_migration.domain.progress import (
+    PIPELINE_STAGES,
+    STATUS_ORDER,
+    STATUSES,
+    plain_status,
+    steps_from_stages,
+)
+from stc_migration.interfaces.dashboard_progress import plain_reason, readiness_lines, render_lines
 from stc_migration.interfaces.interface_catalog import catalog
 from stc_migration.interfaces.terminal_menu import put, edit_text, form, read_key
 from stc_migration.interfaces.console import MIGRATION_PROGRESS_PREFIX
 
 
-NAV_PAGES = ("Overview", "Inventory", "Pipeline", "Reviews", "Artifacts")
+NAV_PAGES = (
+    "Overview",
+    "Inventory",
+    "Pipeline",
+    "Reviews",
+    "Artifacts",
+    "Settings",
+    "Tools",
+    "Learn",
+)
 PAGE_LABELS = {
     "Overview": "Overview",
-    "Inventory": "Source inventory",
-    "Pipeline": "Migration runs",
-    "Reviews": "Review queue",
-    "Artifacts": "Files & evidence",
-    "Debug": "Run stages",
-    "Tools": "Environment checks",
-    "Learn": "Reference help",
+    "Inventory": "Workbooks",
+    "Pipeline": "Runs",
+    "Reviews": "Reviews",
+    "Artifacts": "Files",
+    "Debug": "Run steps",
+    "Settings": "Settings",
+    "Tools": "Checks",
+    "Learn": "Help",
 }
+STATUS_EXPLAINED = {
+    "done": "Saved in Strategy, and every chart's numbers matched the warehouse database.",
+    "running": "A run is working on these, or paused between steps.",
+    "ready": "Planned and ready to start. Nothing has been written to Strategy yet.",
+    "attention": "Something stopped these. Select one on the Workbooks tab to see which "
+    "step and why.",
+    "not_started": "Found in the workbooks, but no run has tried them yet.",
+}
+TONE_COLORS = {"good": 2, "busy": 1, "attention": 4, "idle": 0}
+MARK_COLORS = {"✓": 2, "▶": 1, "○": 1, "!": 4, "✗": 3}
 
 
 COMPACT_STATES = {
@@ -251,6 +280,7 @@ class Workspace:
         self.history = []
         self.replay_snapshot = None
         self.forms = {}
+        self.progress = None
         self._detail_key = None
         self.back_stack = []
         self.reload()
@@ -261,6 +291,33 @@ class Workspace:
     def state_label(self, value):
         value = "Not recorded" if value is None else str(value)
         return str(COMPACT_STATES.get(value, self.states.get(value, value)))
+
+    @staticmethod
+    def status_cell(state):
+        """The plain status of a recorded state, with its mark: '! Needs attention'."""
+        status = plain_status(state)
+        return f"{status.mark} {status.label}"
+
+    def dashboard_statuses(self):
+        """{dashboard ID: plain status key}, counting ✗ items as needing attention."""
+        try:
+            return self.query(["progress"]) or {}
+        except Exception:
+            return {}
+
+    def with_status(self, objects, statuses):
+        """Give each record its plain status key, the one every tab shows."""
+        return [
+            {**obj, "plain": statuses.get(obj.get("id")) or plain_status(obj.get("state")).key}
+            for obj in objects
+        ]
+
+    def matches_filter(self, obj):
+        if not self.state_filter:
+            return True
+        if self.state_filter.startswith("plain:"):
+            return obj["plain"] == self.state_filter[6:]
+        return obj["state"] == self.state_filter
 
     def refresh_runs(self):
         return self.query(["runs"])
@@ -286,47 +343,38 @@ class Workspace:
             page = self.page
             if page == "Overview":
                 estate = self.query(["status"])
-                runs = self.refresh_runs()
-                counts = estate.get("objects_by_kind", {})
-                reviews = sum(estate.get("reviews_by_status", {}).values())
-                destinations = [
-                    (
-                        "Inventory",
-                        str(sum(counts.values())) + " objects",
-                        "Browse source definitions and their migration states.",
-                    ),
-                    (
-                        "Pipeline",
-                        str(len(runs)) + " runs",
-                        "Plan a workbook, attach references, then execute and validate its stages.",
-                    ),
-                    (
-                        "Reviews",
-                        str(reviews) + " items",
-                        "Resolve recorded questions with supplied human decisions.",
-                    ),
-                    (
-                        "Artifacts",
-                        "Saved files",
-                        "Read definitions, validation results and retained evidence.",
-                    ),
-                ]
-                self.view = View(
-                    "Start here",
-                    ("WORKSPACE", "RECORDED"),
-                    [
+                dashboards = self.with_status(
+                    self.query(["list", "--kind", "dashboard", "--limit", "0"]),
+                    self.dashboard_statuses(),
+                )
+                groups = {key: [] for key in STATUS_ORDER}
+                for dashboard in dashboards:
+                    groups[dashboard["plain"]].append(dashboard)
+                total = len(dashboards)
+                workbooks = estate.get("objects_by_kind", {}).get("workbook", 0)
+                rows = []
+                for key in STATUS_ORDER:
+                    status, items = STATUSES[key], groups[key]
+                    share = len(items) / total if total else 0
+                    rows.append(
                         Row(
-                            key,
-                            (PAGE_LABELS[key], count),
-                            {
-                                "Purpose": purpose,
-                                "Next step": "Press Enter to open " + PAGE_LABELS[key] + ".",
-                            },
+                            "status:" + key,
+                            (
+                                f"{status.mark} {status.label}",
+                                str(len(items)),
+                                "█" * round(share * 24) + f" {share:.0%}",
+                            ),
+                            {"plain": key, "dashboards": items},
                         )
-                        for key, count, purpose in destinations
-                    ],
-                    "Inventory → runs → review → evidence. N: new offline plan",
-                    "No local evidence yet. Press N to plan a workbook.",
+                    )
+                self.view = View(
+                    "Migration progress",
+                    ("STATUS", "DASHBOARDS", "SHARE"),
+                    rows if total else [],
+                    f"{total} dashboards in {workbooks} workbooks. Enter lists the dashboards "
+                    "with that status.",
+                    "No dashboards yet. Put .twb or .twbx files in inputs/, then press R on "
+                    "the Workbooks tab.",
                 )
             elif page == "Pipeline":
                 runs = sorted(
@@ -338,7 +386,7 @@ class Workspace:
                         (
                             r["name"],
                             ("Retired · " if r.get("target_lifecycle") == "retired" else "")
-                            + self.state_label(r["status"]),
+                            + self.status_cell(r["status"]),
                             r.get("route", ""),
                         ),
                         r,
@@ -346,14 +394,20 @@ class Workspace:
                     )
                     for r in runs
                 ]
+                counts = {
+                    key: sum(plain_status(r["status"]).key == key for r in runs)
+                    for key in STATUS_ORDER
+                }
                 self.view = View(
-                    "Migration runs",
-                    ("RUN", "STATE", "ROUTE"),
+                    "Runs",
+                    ("RUN", "STATUS", "ROUTE"),
                     rows,
-                    f"{sum(r['status'] == 'succeeded' for r in runs)} passed  |  "
-                    f"{sum(r['status'] == 'needs_review' for r in runs)} need review  |  "
-                    f"{sum(r['status'] == 'needs_reference' for r in runs)} need references",
-                    "No runs yet. Press N to plan a genuine Tableau workbook offline.",
+                    "  ".join(
+                        f"{STATUSES[key].mark} {counts[key]} {STATUSES[key].label.lower()}"
+                        for key in STATUS_ORDER
+                        if counts[key]
+                    ),
+                    "No runs yet. Press N to plan a workbook offline, or W on the Workbooks tab.",
                 )
             elif page == "Inventory":
                 self.reload_inventory()
@@ -414,7 +468,7 @@ class Workspace:
                                 s["key"],
                                 (
                                     s["title"],
-                                    self.state_label(s["status"]),
+                                    self.status_cell(s["status"]),
                                     "●" if s["key"] in data["breakpoints"] else "",
                                 ),
                                 s,
@@ -429,6 +483,35 @@ class Workspace:
                         + str(len(self.history)),
                     )
                     self.debug_data = data
+            elif page == "Settings":
+                path = self.root / ".env"
+                values = settings_file.read(path)
+                rows = []
+                for setting in settings_file.SETTINGS:
+                    value = values.get(setting.key, "")
+                    problem = settings_file.check(setting, value)
+                    shown = (
+                        ("•••••••• (set)" if value else "not set")
+                        if setting.is_secret
+                        else (value or "not set")
+                    )
+                    check = f"! {problem}" if problem else "✓ set" if value else "· empty"
+                    group = settings_file.GROUPS[setting.group][0]
+                    rows.append(
+                        Row(
+                            setting.key,
+                            (f"{group}: {settings_file.LABELS[setting.key]}", shown, check),
+                            {"setting": setting.key, "check": check},
+                        )
+                    )
+                self.view = View(
+                    "Settings (.env)",
+                    ("SETTING", "VALUE", "CHECK"),
+                    rows,
+                    "Enter changes a setting. The previous file is kept as .env.backup."
+                    if path.exists()
+                    else "No .env yet. Run ./init, or ./dev env, to create it first.",
+                )
             elif page == "Tools":
                 self.view = View(
                     "Environment checks",
@@ -483,41 +566,54 @@ class Workspace:
             objects = self.query(args)
             if scope:
                 objects = [obj for obj in objects if obj.get("parent") == scope[-1][0]]
-        objects = [
-            obj for obj in objects if not self.state_filter or obj["state"] == self.state_filter
-        ]
+        statuses = self.dashboard_statuses() if kind in ("dashboard", None, "") else {}
+        objects = self.with_status(objects, statuses)
+        objects = [obj for obj in objects if self.matches_filter(obj)]
+        shown_filter = (
+            STATUSES[self.state_filter[6:]].label
+            if self.state_filter.startswith("plain:")
+            else self.state_label(self.state_filter)
+            if self.state_filter
+            else None
+        )
         title = " / ".join(
             [
-                "Source inventory",
+                "Workbooks",
                 *(name for _, name in scope),
-                {"workbook": "Workbooks", "dashboard": "Dashboards", "worksheet": "Worksheets"}.get(
+                {"workbook": "Workbooks", "dashboard": "Dashboards", "worksheet": "Charts"}.get(
                     kind, kind or "All objects"
                 ),
+                *((shown_filter,) if shown_filter else ()),
             ]
         )
         hint = (
-            "Enter: details | W: preview worksheet migration | Esc: dashboards"
+            "Enter: details | W: migrate only this chart | Esc: back"
             if len(scope) == 2
             else (
-                "Enter: worksheets | W: preview migration | Esc: workbooks"
-                if scope
-                else "Enter: dashboards | F: object types | W: run workbook"
+                "Enter: its charts | W: preview and migrate | Esc: back"
+                if scope or kind == "dashboard"
+                else "Enter: its dashboards | W: migrate the whole workbook | F: other kinds"
             )
         )
+        kinds = {"workbook": "Workbook", "dashboard": "Dashboard", "worksheet": "Chart"}
         self.view = View(
             title,
-            ("NAME", "KIND", "STATE"),
+            ("NAME", "KIND", "STATUS"),
             [
                 Row(
                     obj["id"],
-                    (obj["name"], obj["kind"], self.state_label(obj["state"])),
+                    (
+                        obj["name"],
+                        kinds.get(obj["kind"], obj["kind"].replace("_", " ")),
+                        f"{STATUSES[obj['plain']].mark} {STATUSES[obj['plain']].label}",
+                    ),
                     obj,
                     ["show", obj["id"]],
                 )
                 for obj in objects
             ],
-            hint + " | R: sync",
-            "No matching inventory records at this level.",
+            hint + " | T: filter by status | R: refresh",
+            "Nothing matches here. T changes the status filter; R refreshes the list.",
         )
 
     def load_detail(self):
@@ -527,6 +623,7 @@ class Workspace:
             return
         self._detail_key = key
         self.scroll = 0
+        self.progress = None
         if item is None:
             self.detail = {"note": self.view.empty}
             return
@@ -559,12 +656,34 @@ class Workspace:
                     }
                 elif self.page == "Inventory":
                     self.detail = {**data, **item.data}
+                    self.progress = self.inventory_progress(item)
                 else:
                     self.detail = data
             else:
                 self.detail = item.data
         except Exception as error:
             self.detail = {"message": str(error)}
+
+    def inventory_progress(self, item):
+        """The step checklist for a dashboard, or for the dashboard a chart belongs to."""
+        kind = item.data.get("kind")
+        if kind == "workbook":
+            try:
+                dashboards = self.query(["list", "--kind", "dashboard", "--limit", "0"])
+            except Exception as error:
+                return {"error": str(error)}
+            dashboards = [d for d in dashboards if d.get("parent") == item.key]
+            return {"workbook_dashboards": self.with_status(dashboards, self.dashboard_statuses())}
+        if kind == "dashboard":
+            dashboard = item.key
+        elif kind == "worksheet" and len(self.inventory_scope) == 2:
+            dashboard = self.inventory_scope[-1][0]
+        else:
+            return None
+        try:
+            return self.query(["progress", dashboard])
+        except Exception as error:
+            return {"error": str(error)}
 
     def navigate(self, page, nested=False, inventory_scope=()):
         if nested:
@@ -573,11 +692,23 @@ class Workspace:
             )
         else:
             self.back_stack = []
+            if page == "Inventory":
+                self.kind = "workbook"
         self.inventory_scope = inventory_scope
         self.state_filter = ""
         self.page = page
         self.row = 0
         self.search = ""
+        self.replay_snapshot = None
+        self.reload()
+
+    def open_status(self, key):
+        """List every dashboard with one plain status; Esc returns to the Overview."""
+        self.back_stack.append(
+            (self.page, self.row, self.search, self.inventory_scope, self.state_filter)
+        )
+        self.page, self.row, self.search, self.inventory_scope = "Inventory", 0, "", ()
+        self.kind, self.state_filter = "dashboard", "plain:" + key
         self.replay_snapshot = None
         self.reload()
 
@@ -623,38 +754,130 @@ class Workspace:
             (entry[0] for entry in reversed(self.back_stack) if entry[0] in NAV_PAGES), "Overview"
         )
 
+    def plain_detail(self, item):
+        """Details in plain words for the main tabs, or None to describe the record."""
+        data = item.data if isinstance(item.data, dict) else {}
+        if self.page == "Overview" and "plain" in data:
+            key, items = data["plain"], data["dashboards"]
+            status = STATUSES[key]
+            lines = [
+                f"{status.mark} {status.label}: {len(items)} dashboards",
+                "",
+                STATUS_EXPLAINED[key],
+            ]
+            reasons = Counter(
+                plain_reason(d.get("reason")) for d in items if d.get("reason")
+            ).most_common(5)
+            if key == "attention" and reasons:
+                lines += ["", "MOST COMMON REASONS"]
+                lines += [f"! {count}× {reason}" for reason, count in reasons]
+            if items:
+                lines += ["", "DASHBOARDS"]
+                lines += [f"{status.mark} {d['name']}" for d in items[:15]]
+                if len(items) > 15:
+                    lines.append(f"  and {len(items) - 15} more")
+            lines += ["", "Enter: list these dashboards"]
+            return "\n".join(lines)
+        if self.page == "Pipeline" and isinstance(self.detail, dict):
+            detail = self.detail
+            stages = {
+                s.get("key"): s.get("status")
+                for s in detail.get("stages", [])
+                if isinstance(s, dict)
+            }
+            lines = [str(item.cells[0]), self.status_cell(detail.get("status")), ""]
+            if detail.get("status") == "needs_review":
+                lines += [
+                    "The plan was refused before anything ran:",
+                    plain_reason(detail.get("error")) or "See its files.",
+                    "",
+                    "Enter: open its files | D: raw record",
+                ]
+                return "\n".join(lines)
+            lines.append("STEPS")
+            for step in steps_from_stages(stages, PIPELINE_STAGES, read_done=False):
+                note = f"  ({step['note']})" if step["note"] else ""
+                lines.append(f"{step['mark']} {step['number']}  {step['label']}{note}")
+            if detail.get("error"):
+                lines += ["", "WHAT IS HOLDING IT UP", plain_reason(str(detail["error"]))]
+            lines += ["", "Enter: the run's steps | G: run or resume | E: files | D: raw record"]
+            return "\n".join(lines)
+        if self.page == "Inventory" and self.progress is not None:
+            progress, kind = self.progress, data.get("kind")
+            problem = (
+                [f"Could not work out its progress: {progress['error']}"]
+                if "error" in progress
+                else []
+            )
+            if "workbook_dashboards" in progress:
+                dashboards = progress["workbook_dashboards"]
+                lines = [
+                    str(item.cells[0]),
+                    f"File {data.get('path', 'not recorded')}",
+                    "",
+                    f"DASHBOARDS ({len(dashboards)})",
+                ]
+                for dashboard in dashboards:
+                    status = STATUSES[dashboard["plain"]]
+                    lines.append(f"{status.mark} {dashboard['name']}: {status.label}")
+                lines += ["", "Enter: its dashboards | W: migrate the whole workbook | D: raw"]
+                return "\n".join(lines)
+            if kind == "dashboard":
+                body = render_lines(progress) if not problem else [str(item.cells[0]), *problem]
+                return "\n".join(
+                    [*body, "", "W: preview and migrate | Enter: its charts | D: raw record"]
+                )
+            if kind == "worksheet":
+                lines = [str(item.cells[0]), self.status_cell(data.get("state")), *problem]
+                if plain_status(data.get("state")).key == "attention" and data.get("reason"):
+                    lines.append(plain_reason(data["reason"]))
+                if progress.get("readiness"):
+                    lines += ["", *readiness_lines(progress["readiness"], worksheet=data["name"])]
+                lines += ["", "W: migrate only this chart | D: raw record"]
+                return "\n".join(lines)
+        if self.page == "Settings" and data.get("setting"):
+            key = data["setting"]
+            setting = settings_file.BY_KEY[key]
+            value = settings_file.read(self.root / ".env").get(key, "")
+            shown = ("set (hidden)" if value else "not set") if setting.is_secret else value
+            lines = [
+                settings_file.LABELS[key],
+                f"{settings_file.GROUPS[setting.group][0]} · {key}",
+                "",
+                setting.help,
+                "",
+                "Current value: " + (shown or "not set"),
+            ]
+            if data["check"].startswith("!"):
+                lines += ["", data["check"]]
+            if key in os.environ:
+                lines += ["", f"! An exported {key} overrides this file in this terminal."]
+            if setting.group in settings_file.READ_ONLY_GROUPS:
+                lines += [
+                    "",
+                    "Read-only here: the warehouse was created with these values. Change them "
+                    "with ./dev env --review, which explains how to rebuild it.",
+                ]
+            else:
+                lines += ["", "Enter: change it. Runs use the new value from their next start."]
+            return "\n".join(lines)
+        return None
+
     def readable_detail(self):
         item = self.selected()
         if not item:
             return self.view.empty
         if self.page == "Artifacts" and isinstance(self.detail, str):
             return self.detail
+        plain = self.plain_detail(item)
+        if plain is not None:
+            return plain
         lines = [str(item.cells[0]), ""]
-        if self.page == "Pipeline" and isinstance(self.detail, dict):
-            stages = self.detail.get("stages", [])
-            if self.detail.get("status") == "needs_review":
-                return "\n".join(
-                    [
-                        str(item.cells[0]),
-                        "Plan needs review",
-                        self.detail.get("error", ""),
-                        "Enter opens the saved planning files. D shows the run record.",
-                    ]
-                )
+        if self.page == "Debug":
             lines += [
-                "State: " + self.state_label(self.detail.get("status", "Not recorded")),
-                "Stages passed: "
-                + str(sum(stage.get("status") == "succeeded" for stage in stages))
-                + "/"
-                + str(len(stages)),
-                "Next step: Enter to open stages and execution controls.",
-                "",
-            ]
-        elif self.page == "Debug":
-            lines += [
-                "State: " + self.state_label(item.data.get("status", "Not recorded")),
-                "Next stage: " + str(self.debug_data.get("next_stage") or "Complete"),
-                "S steps the next pending stage. Esc returns to the run list.",
+                "Status: " + self.status_cell(item.data.get("status")),
+                "Next step to run: " + str(self.debug_data.get("next_stage") or "none, all done"),
+                "S runs the next step. Esc goes back to the runs.",
                 "",
             ]
         elif (
@@ -713,28 +936,7 @@ class Workspace:
     def poll(self):
         if self.job and self.job.code is None:
             if self.job.poll() is not None:
-                self.message = (
-                    "Operation completed."
-                    if self.job.code == 0
-                    else "Operation stopped; inspect its log and retained stage evidence."
-                )
-                if self.job.code and isinstance(self.job.result, dict):
-                    self.message = (
-                        self.job.result.get("message")
-                        or self.job.result.get("reason")
-                        or self.message
-                    )
-                    if "run-workbook" in self.job.argv and "dashboards" in self.job.result:
-                        rows = self.job.result["dashboards"]
-                        saved = sum(
-                            row["status"]
-                            in ("succeeded", "target_verified_source_or_parity_pending")
-                            for row in rows
-                        )
-                        self.message = (
-                            f"Workbook: {saved}/{len(rows)} dashboards saved. "
-                            "F3 shows checks and review reasons."
-                        )
+                self.message = result_message(self.job.argv, self.job.code, self.job.result)
                 if (
                     self.job.code == 0
                     and isinstance(self.job.result, dict)
@@ -774,6 +976,36 @@ class Workspace:
         self.query(["debug", self.run, "breakpoints", "--breakpoints", ",".join(points)])
         self.reload()
         self.message = "Breakpoints updated."
+
+
+def result_message(argv, code, result):
+    """One plain sentence about what a finished operation did."""
+    from stc_migration.domain.progress import BY_KEY, ZONED_STAGES
+
+    result = result if isinstance(result, dict) else {}
+    command = next((a for a in argv if not a.startswith("-")), "")
+    status = result.get("status")
+    if command == "run-workbook" and "dashboards" in result:
+        counts = Counter(plain_status(row.get("status")).key for row in result["dashboards"])
+        parts = [f"{counts[k]} {STATUSES[k].label.lower()}" for k in STATUS_ORDER if counts[k]]
+        return (
+            f"Workbook finished: {', '.join(parts) or 'no dashboards'}. "
+            "Select a dashboard on the Workbooks tab to see its steps."
+        )
+    if command == "run-zoned" and status:
+        name = result.get("dashboard") or result.get("name", "The dashboard")
+        if status == "succeeded":
+            return f"Done: {name} is saved in Strategy and its numbers match the database."
+        step = next(iter(ZONED_STAGES.get(result.get("current_step") or "", ())), None)
+        where = f" at step {BY_KEY[step].label.lower()}" if step else ""
+        return f"{name} stopped{where}: {plain_reason(result.get('reason')) or status}"
+    if code == 0:
+        if status:
+            detail = plain_reason(result.get("message") or result.get("reason")) or ""
+            return f"Finished: {plain_status(status).label}. {detail}".strip()
+        return result.get("message") or "Finished. F3 shows what it printed."
+    reason = result.get("message") or result.get("reason") or result.get("error")
+    return (plain_reason(reason) if reason else "It stopped.") + " F3 shows what it printed."
 
 
 def lines_for(value, width):
@@ -849,7 +1081,7 @@ def document(screen, terminal, title, value, *, execute=False):
                 line,
                 terminal.A_REVERSE if search and search.casefold() in line.casefold() else 0,
             )
-        footer = "   Enter execute plan   Esc back" if execute else "   Esc back"
+        footer = "   Enter: start   Esc: back" if execute else "   Esc: back"
         put(
             screen,
             h - 2,
@@ -896,12 +1128,12 @@ def document(screen, terminal, title, value, *, execute=False):
                 scroll = hit
 
 
-def confirm(screen, terminal, title, message):
+def confirm(screen, terminal, title, message, enter="start it"):
     screen.erase()
     put(screen, 2, 3, title, terminal.A_BOLD)
     for i, line in enumerate(lines_for(message, screen.getmaxyx()[1] - 8)):
         put(screen, 4 + i, 3, line)
-    put(screen, screen.getmaxyx()[0] - 3, 3, "Enter: execute this operation   Esc: cancel")
+    put(screen, screen.getmaxyx()[0] - 3, 3, f"Enter: {enter}   Esc: cancel")
     screen.refresh()
     while True:
         key = read_key(screen, terminal)
@@ -912,105 +1144,174 @@ def confirm(screen, terminal, title, message):
 
 
 def zoned_plan_text(plan):
-    size = plan["canvas"]
+    """The migration plan in plain words, organised by the fixed migration steps.
+
+    IDs, positions and bindings are kept at the end for developers.
+    """
+    from stc_migration.adapters.translation.zoned_dashboard import CHART_NAMES
+    from stc_migration.domain.progress import STEPS, ZONED_STAGES
+
     qualification = plan.get("qualification")
-    items = [
-        f"Run {plan['name']}",
-        f"Source {plan['source']}",
-        (
-            f"Needs review. {plan['reason']}"
-            if qualification
-            else "Preview only. Strategy writes begin on Enter."
-        ),
-        "",
-        "Proposed Strategy objects" if qualification else "Strategy objects to create",
-        f"  1 private dashboard in My Dashboards named {plan.get('target_name', plan['dashboard'])}",
-        f"  {len(plan['charts'])} native visuals on a {size['width']} × {size['height']} source canvas",
-    ]
-    if plan.get("worksheet"):
-        items.insert(2, f"Worksheet {plan['worksheet']} runs independently of dashboard actions.")
-    if plan.get("estimated_seconds"):
-        items.insert(2, f"Estimated runtime ~{round(plan['estimated_seconds'] / 60)} min")
+    target = plan.get("worksheet") or plan["dashboard"]
     objects = plan.get("objects", {})
-    if objects:
-        create, reuse = objects["create"], objects["reuse"]
-        items.extend(
-            (
-                f"  {len(create['text_boxes'])} text boxes, {create['filters']} filter action",
-                *("    Text: " + value for value in create["text_boxes"]),
-                *(
-                    "    Dashboard-local attribute: " + obj["name"] + " from " + obj["source"]
-                    for obj in create["derived_attributes"]
-                ),
-            )
-        )
+    create, reuse = objects.get("create", {}), objects.get("reuse", {})
+    items = [f"Migrate {target} to Strategy", ""]
     if qualification:
+        items.append(f"! Needs a one-time check before it can run. {plan['reason']}")
+    else:
+        items.append("Nothing is written to Strategy until you press Enter.")
+    items += ["", f"Run name  {plan['name']}", f"Workbook  {plan['source']}"]
+    if plan.get("estimated_seconds"):
+        items.append(f"Takes     about {max(1, round(plan['estimated_seconds'] / 60))} min")
+    if plan.get("worksheet"):
+        items.append(
+            f"Scope     one chart from {plan['dashboard']}, without the dashboard's filters"
+        )
+
+    if qualification:
+        items += ["", "NEEDS A ONE-TIME CHECK"]
         for parameter in qualification["parameters"]:
             values = ", ".join(map(str, parameter["values"]))
             items.append(
-                f"  Mosaic parameter {parameter['name']} | default {parameter['default']} | {values}"
+                f"! Selector {parameter['name']}: choices {values}, starts at {parameter['default']}"
             )
         for metric in qualification["metrics"]:
-            items.append(f"  Mosaic metric {metric['name']}")
-            items.append(f"    Tableau formula {metric['source_formula']}")
+            items.append(f"! New metric {metric['name']}")
+            items.append(f"    Tableau formula: {metric['source_formula']}")
         for sheet in qualification["timestamp_month_axes"]:
-            items.append(f"  Calendar month from timestamp | {sheet}")
+            items.append(f"! Months taken from a date-and-time field on {sheet}")
+        items.append(
+            "A developer runs the check (docs/operations.md), then the plan can be made again."
+        )
     else:
-        items.append(
-            "  0 Mosaic models, 0 Mosaic metrics, 0 standalone reports, 0 warehouse writes"
-        )
-    items.extend(
-        (
-            "",
-            "Existing objects to reuse",
-            f"  Mosaic model {plan['model_id']}",
-            f"  Physical table {plan['table']}",
-        )
-    )
-    if objects:
-        items.extend(
-            (
-                f"  Model name {reuse.get('mosaic_model_name') or 'see model ID above'}",
-                f"  Mosaic logical table {reuse['logical_table_id']}",
-                f"  Blank Strategy dashboard template {reuse['dashboard_template_id'] or 'not configured'}",
-                *(f"  Attribute {a['name']} [{a['id']}]" for a in reuse["attributes"]),
-                *(
-                    f"  Metric {m['name']} [{m['id']}]  {m['tableau_formula']}"
-                    for m in reuse["metrics"]
-                ),
-            )
-        )
-    items.extend(("", "Visual bindings and positions"))
+        planned = {stage.get("key"): stage for stage in plan.get("steps", [])}
+        texts = []
+        if create.get("text_boxes"):
+            texts.append(f"{len(create['text_boxes'])} titles and text boxes")
+        if plan["actions"]:
+            texts.append(f"{len(plan['actions'])} chart filter")
+        texts.append("number formats and colours")
+        model = reuse.get("mosaic_model_name") or plan["model_id"]
+        filters = " and the chart filter" if plan["actions"] else ""
+        details = {
+            "read": "Done while making this preview.",
+            "data": f"Use the existing Mosaic model {model}"
+            + (f" and its {len(reuse['metrics'])} metrics" if reuse.get("metrics") else "")
+            + ". Nothing new is created in the model.",
+            "create": "Create the private dashboard "
+            f'"{plan.get("target_name", target)}" in My Dashboards.',
+            "charts": f"Draw {len(plan['charts'])} chart(s) at their Tableau positions.",
+            "finish": "Add " + ", ".join(texts) + ".",
+            "numbers": "Compare every chart with the warehouse database"
+            + (", for each filter selection too." if plan["actions"] else "."),
+            "saved": f"Reopen the dashboard and check chart types, layout{filters}.",
+        }
+        items += ["", "WHAT WILL HAPPEN"]
+        for number, step in enumerate(STEPS, 1):
+            stages = [key for key, steps in ZONED_STAGES.items() if step.key in steps]
+            used = [key for key in stages if key in planned]
+            if step.key != "read" and not used:
+                items.append(f"– {number}  {step.label}  (not part of this run)")
+                continue
+            seconds = sum(planned[key].get("estimated_seconds", 0) for key in used)
+            timing = f"  about {seconds} s" if seconds else ""
+            items.append(f"{number}  {step.label}{timing}")
+            items.append(f"   {details[step.key]}")
+
+    items += ["", f"CHARTS ({len(plan['charts'])})"]
     for chart in plan["charts"]:
-        z = chart["source_zone"]
-        position = " ".join(
-            f"{coordinate} {z[coordinate] / 1000:g}%" for coordinate in ("x", "y", "w", "h")
+        kind = CHART_NAMES.get(chart["visualization"], chart["visualization"].replace("_", " "))
+        attribute = chart.get("attribute") or {}
+        by = (
+            " by month"
+            if chart.get("grain") == "month"
+            else f" by {attribute.get('name') or attribute.get('column')}"
+            if attribute
+            else ""
         )
-        group = chart["attribute"]["column"] if chart["attribute"] else "all rows"
-        items.append(
-            f"{chart['title']} | {chart['visualization'].replace('_', ' ')} | "
-            f"{chart['metric_name']} | {chart['grain']} / {group} | {position}"
-        )
-        formatting = ", ".join(
-            value for value in (chart.get("color"), chart.get("number_format")) if value
-        )
-        if formatting:
-            items.append("  Source style  " + formatting)
-    items.append("")
+        items.append(f"✓ {chart['title']}: {kind} of {chart['metric_name']}{by}")
     for action in plan["actions"]:
-        items.append(f"Filter source: {action['source_worksheet']}")
-        items.append("  Targets: " + ", ".join(action["targets"]))
+        others = len(action["targets"])
+        items += [
+            "",
+            "CHART FILTER",
+            f"Clicking {action['source_worksheet']} filters the other {others} chart(s). "
+            "Clearing the selection shows everything again.",
+        ]
         if (member := action.get("initial_member")) is not None:
-            items.append(f"  Opening selection: {member}")
-        items.append("  Clearing restores all rows.")
+            items.append(f"Opens with {member} selected, as saved in Tableau.")
+    if objects.get("checks"):
+        items += ["", "CHECKS AFTER SAVING", *("  " + check for check in objects["checks"])]
+
+    size = plan["canvas"]
+    items += [
+        "",
+        "TECHNICAL DETAILS (for developers)",
+        f"  Mosaic model ID {plan['model_id']}",
+        f"  Warehouse table {plan['table']}",
+        f"  Tableau canvas {size['width']} × {size['height']}",
+    ]
     if objects:
-        items.extend(("", "Acceptance checks", *("  " + check for check in objects["checks"])))
-    if plan["steps"]:
-        items.extend(("", "Execution steps"))
-        items.extend(
-            f"{index}. {stage['description']}" for index, stage in enumerate(plan["steps"], 1)
-        )
+        items += [
+            f"  Mosaic logical table {reuse.get('logical_table_id')}",
+            f"  Blank dashboard template {reuse.get('dashboard_template_id') or 'not set'}",
+            *(f"  Attribute {a['name']} [{a['id']}]" for a in reuse.get("attributes", [])),
+            *(
+                f"  Metric {m['name']} [{m['id']}]  {m['tableau_formula']}"
+                for m in reuse.get("metrics", [])
+            ),
+            *(
+                f"  Dashboard-only attribute {obj['name']} from {obj['source']}"
+                for obj in create.get("derived_attributes", [])
+            ),
+            *(f"  Text: {value}" for value in create.get("text_boxes", [])),
+        ]
+    for chart in plan["charts"]:
+        zone = chart["source_zone"]
+        position = " ".join(f"{c} {zone[c] / 1000:g}%" for c in ("x", "y", "w", "h"))
+        style = ", ".join(v for v in (chart.get("color"), chart.get("number_format")) if v)
+        items.append(f"  {chart['title']}: {position}" + (f" | {style}" if style else ""))
     return "\n".join(items)
+
+
+def edit_setting(screen, terminal, app, key):
+    """Change one setting in .env after checking it; the previous file is kept."""
+    setting = settings_file.BY_KEY[key]
+    label = settings_file.LABELS[key]
+    if setting.group in settings_file.READ_ONLY_GROUPS:
+        app.message = "Warehouse settings are changed with ./dev env --review."
+        return
+    if app.job and app.job.code is None:
+        app.message = "Wait for the running operation to finish: its next step reads the settings."
+        return
+    path = app.root / ".env"
+    current = settings_file.read(path).get(key, "")
+    screen.timeout(-1)
+    try:
+        if setting.choices:
+            names = {"1": "1: Strategy account", "16": "16: LDAP"}
+            value = choose_item(
+                screen, terminal, label, list(setting.choices), lambda c: names.get(c, c)
+            )
+        elif setting.is_secret:
+            value = edit_text(
+                screen, terminal, f"{label} (leave empty to keep the current one)", "", True
+            )
+            value = value or None
+        else:
+            value = edit_text(screen, terminal, f"{label} (empty clears it)", current)
+    finally:
+        screen.timeout(150)
+    if value is None or value == current:
+        app.message = f"{label} unchanged."
+        return
+    problem = settings_file.update(path, key, value)
+    app.message = (
+        f"{label} not saved: {problem}."
+        if problem
+        else f"Saved {label}. The previous file is kept as .env.backup."
+    )
+    app.reload()
 
 
 def prepare_selected_dashboard(screen, terminal, app, item, *, worksheet=False):
@@ -1292,36 +1593,76 @@ def object_history(screen, terminal, app):
 
 
 PAGE_KEYS = {
-    "Overview": "Enter open workspace | N new plan",
-    "Pipeline": "Enter open run | E evidence | N new plan | C references | G run/resume | V validate",
-    "Debug": "Esc back | E evidence | S step | C continue | B breakpoint | P pause | H history | I object trace | U rerun | K fork | O choose run | N new plan",
-    "Inventory": "Enter drill down or inspect | Esc back | F type | T state | R sync | W run workbook | A artifacts",
-    "Reviews": "Enter inspect | T decision template | A apply supplied decision",
-    "Artifacts": "Enter inspect | O choose run",
-    "Tools": "Enter inspect | L live discovery",
-    "Learn": "Enter explanation",
+    "Overview": "Enter: list those dashboards | N: plan a workbook offline",
+    "Pipeline": "Enter: open run | G: run or resume | V: check again | E: files | C: add references | N: new plan",
+    "Debug": "Esc: back | S: run next step | C: continue | P: pause | U: redo a step | B: stop before a step | E: files | H: history | I: trace | K: copy run | O: other run",
+    "Inventory": "Enter: open | W: migrate | T: filter by status | F: other kinds | R: refresh | A: files | Esc: back",
+    "Reviews": "Enter: read | T: decision form | A: record a decision",
+    "Artifacts": "Enter: read | O: other run",
+    "Settings": "Enter: change the selected setting",
+    "Tools": "Enter: read | L: also check the connection to Strategy",
+    "Learn": "Enter: read the explanation",
 }
 
 
 def keyboard_help(page):
-    refresh = "R: sync local inventory" if page == "Inventory" else "R: refresh page"
-    return (
-        "PAGE / "
-        + PAGE_LABELS[page]
-        + "\n\n"
-        + PAGE_KEYS[page].replace(" | ", "\n")
-        + "\n\nNAVIGATION\nLeft/Right or Tab/Shift-Tab: change page\n"
-        "Up/Down: select row; Home/End: first/last row\n"
-        "Enter: open selected item / readable details\nD: raw data for selected item\n/: filter list (submit empty text to clear)\n"
-        + refresh
-        + "\nPgUp/PgDn: scroll wide-screen inspector\n\n"
-        "OPERATIONS\nF1: reference help\nF8: environment checks\nF2: all operations\nF3: operation output\n"
-        "F4: page options\nP: request pause at next stage boundary\n"
-        "X: interrupt active operation; inspect journals before retrying\n"
-        "Esc: back from a run or utility; otherwise exit when idle\nQ: exit when idle\n?: keyboard help\n\n"
-        "FORMS\nEnter: edit field; Left/Right: choice\nF5: submit; F6: CLI reference\n"
-        "Esc: cancel / back"
+    refresh = "R: refresh the list of workbooks" if page == "Inventory" else "R: refresh this tab"
+    return "\n".join(
+        [
+            "THIS TAB: " + PAGE_LABELS[page],
+            *PAGE_KEYS[page].split(" | "),
+            "",
+            "MOVING AROUND",
+            "Left/Right or Tab: change tab",
+            "Up/Down: choose a row; Home/End: first or last row",
+            "Enter: open the row; D: its raw record",
+            "/: search this list (search for nothing to clear)",
+            refresh,
+            "PgUp/PgDn: scroll the details pane",
+            "",
+            "OPERATIONS",
+            "F1: Help tab; F8: Checks tab",
+            "F2: all operations; F3: what the last operation printed",
+            "F4: more options for this tab",
+            "P: pause a running operation after its current step",
+            "X: stop a running operation; check its files before trying again",
+            "Esc: back; on a main tab it asks before leaving",
+            "Q: leave when nothing is running; ?: this help",
+            "",
+            "FORMS",
+            "Enter: change a field; Left/Right: change a choice",
+            "F5 or Ctrl+G: go; F6: show the matching ./migrate command; Esc: cancel",
+        ]
     )
+
+
+def row_color(item):
+    """Colour pair for a list row: red stopped, yellow needs attention, green done."""
+    data = item.data if isinstance(item.data, dict) else {}
+    if data.get("state") in ("failed", "interrupted"):
+        return 3
+    if "plain" in data:
+        return TONE_COLORS[STATUSES[data["plain"]].tone]
+    if "check" in data:
+        return MARK_COLORS.get(data["check"][:1], 0)
+    state = data.get("status", data.get("state"))
+    if state is None or not isinstance(state, str):
+        return 0
+    if state in ("failed", "interrupted"):
+        return 3
+    return TONE_COLORS[plain_status(state).tone]
+
+
+def line_style(line, terminal, color):
+    """Style a details line by its leading mark, and section headings in bold."""
+    text = line.strip()
+    if text[:1] in MARK_COLORS and text[1:2] == " ":
+        return terminal.color_pair(MARK_COLORS[text[0]]) if color else 0
+    if text[:1] in ("·", "–") and text[1:2] == " ":
+        return getattr(terminal, "A_DIM", 0)
+    if len(text) > 3 and text.upper() == text and any(c.isalpha() for c in text):
+        return terminal.A_BOLD
+    return 0
 
 
 def render(screen, terminal, app, tick):
@@ -1387,13 +1728,13 @@ def render(screen, terminal, app, tick):
     cols = app.view.columns
     space = left - 2 - 2 * max(0, len(cols) - 1)
     if len(cols) == 3:
-        ratios = (
-            (0.40, 0.20, 0.40)
-            if app.page == "Inventory"
-            else (0.27, 0.25, 0.48)
-            if app.page == "Reviews"
-            else (0.44, 0.38, 0.18)
-        )
+        ratios = {
+            "Inventory": (0.52, 0.16, 0.32),
+            "Reviews": (0.27, 0.25, 0.48),
+            "Overview": (0.40, 0.18, 0.42),
+            "Settings": (0.46, 0.30, 0.24),
+            "Pipeline": (0.50, 0.30, 0.20),
+        }.get(app.page, (0.44, 0.38, 0.18))
         widths = [int(space * ratios[0]), int(space * ratios[1])]
         widths.append(space - sum(widths))
     else:
@@ -1403,19 +1744,8 @@ def render(screen, terminal, app, tick):
     for index, item in enumerate(rows[top : top + body], top):
         text = "  ".join(fit_cell(c, n) for c, n in zip(item.cells, widths))
         style = terminal.A_REVERSE if index == app.row else 0
-        state = (
-            str(item.data.get("status", item.data.get("state", "")))
-            if isinstance(item.data, dict)
-            else ""
-        )
         if app.color and index != app.row:
-            color = (
-                3
-                if state in ("failed", "interrupted", "needs_review")
-                else 2
-                if state in ("succeeded", "ready")
-                else 0
-            )
+            color = row_color(item)
             if color:
                 style |= terminal.color_pair(color)
         put(screen, 6 + index - top, 1, text, style)
@@ -1435,7 +1765,7 @@ def render(screen, terminal, app, tick):
         position = f"{app.scroll + 1}–{min(len(detail), app.scroll + body)}/{len(detail)}"
         put(screen, 5, right, fit_cell("DETAILS  " + position, w - right - 2), accent)
         for i, line in enumerate(detail[app.scroll : app.scroll + body]):
-            put(screen, 6 + i, right, line)
+            put(screen, 6 + i, right, line, line_style(line, terminal, app.color))
     if running:
         progress = getattr(job, "progress", None)
         status = progress.label(time.monotonic(), tick) if progress else "Working"
@@ -1448,9 +1778,9 @@ def render(screen, terminal, app, tick):
         keys = keys[: w - 15].rsplit(" | ", 1)[0] + " | ? more"
     put(screen, footer, 1, keys, accent)
     put(screen, footer + 1, 1, fit_cell(app.message, w - 3))
-    hint = "←/→ tabs  ↑/↓ rows  ? help  F1 reference  F8 checks  Q exit"
+    hint = "←/→ tabs  ↑/↓ rows  ? help  Q exit"
     if w >= 110:
-        hint += "  | F2 operations  F3 output  F4 options"
+        hint += "  | F2 all operations  F3 last output  F4 more options for this tab"
     put(screen, footer + 2, 1, hint)
     screen.refresh()
 
@@ -1473,6 +1803,7 @@ def run_workspace(screen, terminal, app):
             (1, terminal.COLOR_CYAN),
             (2, terminal.COLOR_GREEN),
             (3, terminal.COLOR_RED),
+            (4, terminal.COLOR_YELLOW),
         ):
             terminal.init_pair(number, color, background)
     else:
@@ -1490,9 +1821,21 @@ def run_workspace(screen, terminal, app):
                 pass
             elif key in (27, ord("q"), ord("Q")):
                 if app.job and app.job.code is None:
-                    app.message = "Operation is running. P pauses at the next boundary; X interrupts. Exit after it stops."
-                else:
+                    app.message = (
+                        "An operation is running. P pauses it after the current step; "
+                        "X stops it. Leave once it has stopped."
+                    )
+                elif key != 27:
                     return 0
+                else:
+                    # Esc is also "back", so leaving by Esc asks first; Q leaves at once.
+                    screen.timeout(-1)
+                    leave = confirm(
+                        screen, terminal, "Leave the workspace?", "Nothing is running.", "leave"
+                    )
+                    screen.timeout(150)
+                    if leave:
+                        return 0
             elif key in (terminal.KEY_RIGHT, 9):
                 app.navigate(NAV_PAGES[(NAV_PAGES.index(app.nav_page()) + 1) % len(NAV_PAGES)])
             elif key in (terminal.KEY_LEFT, getattr(terminal, "KEY_BTAB", 353)):
@@ -1567,7 +1910,9 @@ def run_workspace(screen, terminal, app):
             elif key in (10, 13, terminal.KEY_ENTER):
                 item = app.selected()
                 if app.page == "Overview" and item:
-                    app.navigate(item.key)
+                    app.open_status(item.data["plain"])
+                elif app.page == "Settings" and item:
+                    edit_setting(screen, terminal, app, item.key)
                 elif app.page == "Inventory" and item and app.drill_inventory(item):
                     pass
                 elif app.page == "Pipeline" and item:
@@ -1649,14 +1994,16 @@ def run_workspace(screen, terminal, app):
                     app.row = 0
                     app.reload()
             elif key in (ord("t"), ord("T")) and app.page == "Inventory":
-                states = [""] + sorted({r["state"] for r in app.query(["list", "--limit", "0"])})
+                choices = ["", *("plain:" + key for key in STATUS_ORDER)]
                 screen.timeout(-1)
                 selected = choose_item(
                     screen,
                     terminal,
-                    "Migration state",
-                    states,
-                    lambda s: app.state_label(s) + " / " + s if s else "All states",
+                    "Show only",
+                    choices,
+                    lambda s: (
+                        f"{STATUSES[s[6:]].mark} {STATUSES[s[6:]].label}" if s else "Everything"
+                    ),
                 )
                 screen.timeout(150)
                 if selected is not None:

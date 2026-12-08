@@ -30,6 +30,8 @@ The [support-a-new-calculation](how-to/support-a-new-calculation.md) and [add-a-
 
 Deferred until a Tableau Server or Cloud site is available with the source workbooks published and able to query their warehouse. At that point, automate source-side control replay and worksheet exports against a pinned workbook revision. A case should record the controls Tableau actually applied and the values each named worksheet returned.
 
+When this lands, add a step "Compare with Tableau" to the [migration steps](concepts.md#the-migration-steps), after "Check the numbers".
+
 In the interim, use independent PostgreSQL queries and saved Strategy results to qualify zoned recipes. Check interaction behavior in the Strategy browser. Record this outcome as warehouse and Strategy interaction verification, with Tableau parity pending. The zoned route already supports warehouse reconciliation and selection-action checks. Other routes may still require supplied Tableau exports. [Acceptance policy](migration-policy.md#4-prove-before-accepting)
 
 ### The intermediate representation (IR)
@@ -58,11 +60,8 @@ The IR (`extraction/workbook_ir.json`, built in `domain/workbook.py`) is sound f
 | Improvement | Effort |
 | --- | --- |
 | The confirmation before a live write is a single Enter press and does not name the run, the Strategy host or project, or the stages that will write. Show them, require typing the run name for `run`/`resume`, and make Esc the default. | Small |
-| Esc at the top level quits without asking, while Esc means "back" everywhere else. Ask before quitting. | Small |
-| After an operation, the result is hidden behind "Operation completed." Open the new run or show its state and next step. | Medium |
 | The review list shows raw codes (`SOURCE_EXECUTION_R…`). Show readable titles, and explain why a ready run can still have review items. | Small–medium |
-| Forms label fields with command-line flags (`--source *`) and have no file picker or path check. | Medium |
-| Debug, tools and the glossary are reachable only through F2. Give them a tab or list them on the overview. | Small |
+| Forms have no file picker or path check. | Medium |
 
 ## Development gaps
 

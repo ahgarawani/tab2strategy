@@ -109,7 +109,7 @@ class MenuTests(unittest.TestCase):
 
     def test_missing_required_positionals_cannot_shift_into_optional_fields(self):
         action = next(a for a in self.actions if a.command == "inspect")
-        with self.assertRaisesRegex(ValueError, "subject"):
+        with self.assertRaisesRegex(ValueError, "Run or object"):
             action.arguments(action.defaults())
         self.assertIn("<subject>", action.equivalent(action.defaults()))
 

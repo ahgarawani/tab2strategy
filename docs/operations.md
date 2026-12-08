@@ -78,25 +78,24 @@ Run files live in `outputs/runs/<name>/`. `./migrate artifacts requests` lists t
 
 The mixed, SQL, workbook and zoned workflows have different prerequisites and stage sequences. Read the [route table](architecture.md#route-and-stage-selection) and the command's `--help` before choosing one. For error messages, see [Troubleshooting](troubleshooting.md).
 
-## Configure a Strategy target profile
+## Change settings
 
-Keep authentication and PostgreSQL passwords in the ignored `.env` created by `./dev env`. Copy the [profile template](../config/migration-profile.env.example) to `.env.migration` and fill in the Strategy project, warehouse datasource, optional blank Grid template, and PostgreSQL database. Get the IDs from the project owner. Include the Library URL if the tenant differs from the one in your `.env`. The CLI and TUI workers use the same profile. Explicitly exported variables take precedence, then the selected profile, then `.env`. `./dev env` edits `.env` only; `./dev env --check` and `./migrate doctor` list which files are read and which settings the profile overrides.
+All settings live in one file, `.env`, created by `./init` or `./dev env`. There is no second settings file. A variable exported in the shell still takes precedence for that session; the Settings tab and `./migrate doctor` say when one does.
 
-```bash
-cp config/migration-profile.env.example .env.migration
-# Fill in the target IDs before starting the UI.
-./migrate
-# Or select a different ignored profile for one session.
-STC_MIGRATION_PROFILE=.env.migration.sandbox ./migrate
-```
+- In the terminal screen (`./migrate`), open the **Settings** tab, select a setting and press **Enter**. The value is checked before it is saved, and the previous file is kept as `.env.backup`. Passwords are never shown, and are typed as dots. The warehouse settings are read-only there, because the warehouse was created with them.
+- From the command line, `./dev env` walks through every setting, and `./dev env --review` includes the warehouse settings.
 
-Use `STC_MIGRATION_PROFILE=` to use the base configuration for one session. Set `STC_MIGRATION_ENV_FILE` in the profile or export it for the session if that target uses a separate credentials file. Keep both files local.
+To migrate into a different Strategy project, change the project ID, warehouse datasource ID and blank dashboard template ID on the Settings tab. Get the IDs from the project owner. A running operation keeps the values it started with, so the Settings tab refuses changes while one runs.
 
 For the zoned route, the selected project must already contain the published Mosaic model with the exact table binding. Place the corresponding reconciled model journals under `outputs/mosaic/`, with each model's `plan.json`, `deployment.json` and retained metric definitions together. Obtain them from the operator who onboarded and reconciled the model for this datasource. The blank template must be in the same project and contain one Grid and zero datasets.
 
 ## Using the terminal screen
 
 `./migrate` with no arguments opens a terminal screen with the same operations as the commands. Each form shows the equivalent command (F6), so you can repeat it in a script.
+
+The tabs are **Overview**, **Workbooks**, **Runs**, **Reviews**, **Files**, **Settings**, **Checks** and **Help**. The Overview counts dashboards by status: Done, In progress, Ready to run, Needs attention and Not started. Press **Enter** on a status to list those dashboards.
+
+Select a dashboard on the Workbooks tab, and the details pane shows the [seven migration steps](concepts.md#the-migration-steps) as a checklist: which are done, which one holds it up and why, and what to do next. Below the steps it lists the dashboard's metrics and charts, and says which the tool can rebuild on its own and which need a person. `./migrate progress "<dashboard>"` prints the same checklist, and `./migrate progress` lists every dashboard's status. Both read local files only.
 
 | Key | Action |
 | --- | --- |
@@ -105,20 +104,21 @@ For the zoned route, the selected project must already contain the published Mos
 | D | Raw data of the selected item |
 | / | Filter the list (submit empty text to clear) |
 | N | New plan |
-| R | Refresh the current page. In Source inventory, sync local workbooks and evidence |
-| W | On a dashboard row in Source inventory, preview a zoned plan. On a workbook row, open the form to run eligible dashboards using native zoned plans |
+| R | Refresh the current tab. On Workbooks, sync local workbooks and evidence |
+| T | On Workbooks, show only one status |
+| W | On a dashboard row in Workbooks, preview a zoned plan. On a workbook row, open the form to run eligible dashboards using native zoned plans |
 | G | Run or resume the selected run. **Writes to Strategy**; a confirmation screen comes first |
 | F2 | All operations, including debugging and tools |
 | F3 | Output of the last operation |
 | F5 / F6 | Submit a form / show its command line |
-| F8 | Environment checks |
-| ? / F1 | Keyboard help / reference help |
-| Esc | Back. At the top level it exits |
-| Q | Exit |
+| F8 | Checks tab |
+| ? / F1 | Keyboard help / Help tab |
+| Esc | Back. On a main tab it asks before leaving |
+| Q | Leave, when nothing is running |
 
-To plan a zoned dashboard, open **Source inventory**, press **Enter** on the workbook, select its dashboard row and press **W**. Review the proposed binding and visuals. **Enter** on the preview writes to Strategy. **Esc** keeps the plan for later. If the model additions or dashboard controls still need qualification, the TUI lists the proposed changes in a read-only preview. Other missing rules or bindings appear as planning errors.
+To plan a zoned dashboard, open **Workbooks**, press **Enter** on the workbook, select its dashboard row and press **W**. Review the proposed binding and visuals. **Enter** on the preview writes to Strategy. **Esc** keeps the plan for later. If the model additions or dashboard controls still need qualification, the TUI lists the proposed changes in a read-only preview. Other missing rules or bindings appear as planning errors.
 
-To migrate one worksheet, open its workbook and dashboard in **Source inventory**. Select the worksheet and press **W**. After you confirm the preview, the zoned route creates a private Strategy dashboard with one visual. Worksheet-level filter and sort requirements still apply. Dashboard actions are outside the standalone worksheet scope. Saved values are checked against PostgreSQL. Compare them with a genuine Tableau export before claiming parity.
+To migrate one worksheet, open its workbook and dashboard in **Workbooks**. Select the worksheet and press **W**. After you confirm the preview, the zoned route creates a private Strategy dashboard with one visual. Worksheet-level filter and sort requirements still apply. Dashboard actions are outside the standalone worksheet scope. Saved values are checked against PostgreSQL. Compare them with a genuine Tableau export before claiming parity.
 
 To migrate a workbook, select its workbook row and press **W**. The form suggests a run name. Press **F5** or **Ctrl+G**. The confirmation shows the Strategy host, the project and the workbook's dashboards; press **Enter**, then type the run name to start. The TUI enables `run-workbook --zoned`. It runs eligible dashboards and reports the review reason for each unsupported page. Check **F3** for the outcome. Reuse the same run name to resume retained child plans. A saved dashboard whose native checks passed still needs independent Tableau parity evidence.
 

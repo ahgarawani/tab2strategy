@@ -68,7 +68,8 @@ def read_key(screen, terminal):
         screen.timeout(delay)
 
 
-def edit_text(screen, terminal, label, value):
+def edit_text(screen, terminal, label, value, secret=False):
+    """Edit one line of text. A secret is shown as dots while typing."""
     value = str(value or "")
     cursor = len(value)
     try:
@@ -82,7 +83,8 @@ def edit_text(screen, terminal, label, value):
             put(screen, 1, 2, label, terminal.A_BOLD)
             put(screen, 3, 2, "Enter: accept   Esc: cancel   Backspace/Delete: edit")
             offset = max(0, cursor - max(10, w - 8))
-            visible = value[offset : offset + max(1, w - 5)]
+            shown = "•" * len(value) if secret else value
+            visible = shown[offset : offset + max(1, w - 5)]
             put(screen, 5, 2, visible)
             try:
                 screen.move(5, min(w - 2, 2 + cursor - offset))
@@ -148,7 +150,7 @@ def form(screen, terminal, action, parser, preferences=None, saved_values=None, 
             screen,
             3,
             2,
-            "Up/Down: field | Enter: edit | F5 or Ctrl+G: submit | F6: CLI preview | Esc: cancel",
+            "Up/Down: choose a field | Enter: change it | F5 or Ctrl+G: go | F6: show the command | Esc: cancel",
         )
         size = max(1, h - 11)
         top = max(0, selected - size + 1)
@@ -161,7 +163,7 @@ def form(screen, terminal, action, parser, preferences=None, saved_values=None, 
                 if value not in ("", None)
                 else "(not set)"
             )
-            label = field.key.replace("_", " ").capitalize() + (" *" if field.required else "")
+            label = field.label
             put(
                 screen,
                 5 + i - top,
@@ -178,7 +180,7 @@ def form(screen, terminal, action, parser, preferences=None, saved_values=None, 
             h - 2,
             2,
             error
-            or "* Required. Left/Right changes choices. F6 shows the equivalent CLI if needed.",
+            or "* Required. Left/Right changes a choice. F6 shows the matching ./migrate command.",
         )
         screen.refresh()
         key = read_key(screen, terminal)
@@ -276,11 +278,10 @@ def numbered(parser, actions, definitions, dispatch, preferences=None):
     """All commands/flags remain reachable when a terminal cannot run curses."""
     from stc_migration.interfaces.terminal_workspace import NAV_PAGES, PAGE_LABELS
 
-    pages = (*NAV_PAGES, "Tools", "Learn")
+    pages = NAV_PAGES
     page = 0
     while True:
         print("\n" + " | ".join(f"{i + 1}:{PAGE_LABELS[name]}" for i, name in enumerate(NAV_PAGES)))
-        print("Utilities: p6 Environment checks | p7 Reference help")
         print("Page: " + PAGE_LABELS[pages[page]])
         rows = rows_for_page(actions, definitions, pages[page])
         if pages[page] == "Pipeline":

@@ -50,6 +50,8 @@ class Backend:
             ]
         if command == "show":
             return {"id": args[1], "detail": "Visible immediately"}
+        if command == "progress" and len(args) == 1:
+            return {"dashboard:1": "attention"}
         if command == "reviews":
             return [
                 {
@@ -190,18 +192,28 @@ class WorkspaceTests(unittest.TestCase):
             run_workspace(Display([ord("?"), ord("q")]), Terminal, self.app)
         self.assertEqual(self.app.page, "Overview")
         help_text = inspector.call_args.args[3]
-        self.assertIn("Enter open workspace", help_text)
-        self.assertIn("F3: operation output", help_text)
+        self.assertIn("Enter: list those dashboards", help_text)
+        self.assertIn("F3: what the last operation printed", help_text)
 
     def test_workflow_navigation_and_nested_run_return(self):
         from stc_migration.interfaces.terminal_workspace import NAV_PAGES
 
-        self.assertEqual(NAV_PAGES, ("Overview", "Inventory", "Pipeline", "Reviews", "Artifacts"))
         self.assertEqual(
-            [r.key for r in self.app.view.rows], ["Inventory", "Pipeline", "Reviews", "Artifacts"]
+            NAV_PAGES[:5], ("Overview", "Inventory", "Pipeline", "Reviews", "Artifacts")
         )
-        # Open Migration runs from Overview, enter a run, then back to its list.
-        screen = Display([Terminal.KEY_DOWN, 10, 10, 27, ord("q")])
+        self.assertIn("Settings", NAV_PAGES)
+        self.assertEqual(
+            [r.key for r in self.app.view.rows],
+            [
+                "status:done",
+                "status:running",
+                "status:ready",
+                "status:attention",
+                "status:not_started",
+            ],
+        )
+        # Tab to Runs, enter a run, then back to its list.
+        screen = Display([Terminal.KEY_RIGHT, Terminal.KEY_RIGHT, 10, 27, ord("q")])
         run_workspace(screen, Terminal, self.app)
         self.assertEqual(self.app.page, "Pipeline")
         self.assertEqual(self.app.selected().key, "demo")
@@ -237,15 +249,13 @@ class WorkspaceTests(unittest.TestCase):
             "status": 200,
             "stages": [{"status": 0}, {"state": None}, {"status": "pending"}, {"state": False}],
         }
+        # Odd recorded values must not break the step checklist.
         text = self.app.readable_detail()
-        self.assertIn("State: 200", text)
-        self.assertIn("Status: 0", text)
-        self.assertIn("State: Not recorded", text)
-        self.assertIn("Status: Pending", text)
-        self.assertIn("State: False", text)
+        self.assertIn("Read the Tableau dashboard", text)
+        self.assertIn("Needs attention", text)
         screen = Display([], height=32, width=130)
         render(screen, Terminal, self.app, 0)
-        self.assertTrue(any("Status: 200" in str(line) for line in screen.lines))
+        self.assertTrue(any("STEPS" in str(line) for line in screen.lines))
 
     def test_browsing_pages_immediately_queries_and_inspects_actual_records(self):
         for page, command in [
@@ -335,7 +345,7 @@ class WorkspaceTests(unittest.TestCase):
                     "initial_member": "Central",
                 }
             ],
-            "steps": [{"description": "Verify the existing model"}],
+            "steps": [{"key": "bind", "description": "Verify the model", "estimated_seconds": 8}],
         }
         with (
             patch.object(self.app, "query", side_effect=[{"path": "demo.twb"}, plan] * 2) as query,
@@ -347,8 +357,11 @@ class WorkspaceTests(unittest.TestCase):
         ):
             prepare_selected_dashboard(screen, Terminal, self.app, item)
             start.assert_not_called()
-            self.assertIn("Verify the existing model", preview.call_args.args[-1])
-            self.assertIn("Opening selection: Central", preview.call_args.args[-1])
+            text = preview.call_args.args[-1]
+            self.assertIn("2  Prepare the data in Mosaic  about 8 s", text)
+            self.assertIn("– 4  Draw the charts  (not part of this run)", text)
+            self.assertIn("Opens with Central selected", text)
+            self.assertIn("Nothing is written to Strategy until you press Enter", text)
             prepare_selected_dashboard(screen, Terminal, self.app, item)
             start.assert_called_once_with(["run-zoned", "demo"])
             self.assertEqual(query.call_args.args[0][0], "plan-zoned")
@@ -386,7 +399,10 @@ class WorkspaceTests(unittest.TestCase):
         ):
             prepare_selected_dashboard(Display([]), Terminal, self.app, item)
         self.assertFalse(preview.call_args.kwargs["execute"])
-        self.assertIn("Target hours | default 48 | 24, 48, 72", preview.call_args.args[-1])
+        self.assertIn(
+            "! Selector Target hours: choices 24, 48, 72, starts at 48",
+            preview.call_args.args[-1],
+        )
         self.assertEqual(self.app.message, plan["reason"])
         start.assert_not_called()
 
@@ -405,7 +421,8 @@ class WorkspaceTests(unittest.TestCase):
         self.app.job = job
         with patch.object(self.app, "reload"):
             self.app.poll()
-        self.assertEqual(self.app.message, reason)
+        self.assertIn(reason, self.app.message)
+        self.assertIn("stopped", self.app.message)
 
     def test_worksheet_preview_plans_one_chart_within_the_dashboard(self):
         from types import SimpleNamespace
@@ -612,3 +629,34 @@ class JobTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SettingsPageTests(unittest.TestCase):
+    def test_settings_page_hides_secrets_and_explains_read_only_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".env").write_text(
+                "STRATEGY_PASSWORD=hunter2-secret\nSTRATEGY_PROJECT_ID=short\nPGDATABASE=stc_poc\n"
+            )
+            app = Workspace(Path(tmp), build_parser(), STATES, Backend(), color=False)
+            app.navigate("Settings")
+            rows = {row.key: row for row in app.view.rows}
+            self.assertNotIn("hunter2", " ".join(" ".join(r.cells) for r in rows.values()))
+            self.assertEqual(rows["STRATEGY_PASSWORD"].cells[1], "•••••••• (set)")
+            self.assertTrue(rows["STRATEGY_PROJECT_ID"].cells[2].startswith("! "))
+            app.row = list(rows).index("PGDATABASE")
+            app.load_detail()
+            self.assertIn("Read-only here", app.readable_detail())
+            app.row = list(rows).index("STRATEGY_PASSWORD")
+            app.load_detail()
+            self.assertNotIn("hunter2", app.readable_detail())
+
+
+class StatusBoardTests(unittest.TestCase):
+    def test_board_and_lists_use_the_same_status(self):
+        app = Workspace(Path("."), build_parser(), STATES, Backend(), color=False)
+        app.navigate("Overview")
+        counts = {row.key: row.cells[1] for row in app.view.rows}
+        self.assertEqual(counts["status:attention"], "1")
+        app.open_status("attention")
+        self.assertEqual([row.cells[0] for row in app.view.rows], ["Finance"])
+        self.assertEqual(app.view.rows[0].cells[2], "! Needs attention")

@@ -42,18 +42,21 @@ def run_process(command, log, progress, *, cwd, redact):
         messages.put(None)
 
     threading.Thread(target=drain, daemon=True).start()
-    last = time.monotonic()
+    started = last = time.monotonic()
+    # A note after 15 s, then less often: a model load can take hours.
+    wait = 15
     try:
         with log.open("a") as stream:
             while True:
                 try:
                     line = messages.get(timeout=1)
                 except queue.Empty:
-                    if time.monotonic() - last >= 15:
-                        progress(
-                            "Still running; inspect this run from another terminal for current state."
-                        )
+                    if time.monotonic() - last >= wait:
+                        minutes = int(time.monotonic() - started) // 60
+                        took = f"{minutes} min" if minutes else "under a minute"
+                        progress(f"Still running ({took} so far); its log: {log}")
                         last = time.monotonic()
+                        wait = min(wait * 2, 300)
                     continue
                 if line is None:
                     break

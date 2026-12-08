@@ -1398,7 +1398,11 @@ def models_command(root, console, pipeline, args):
                 lambda message: console.say(message, progress=True),
             )
             if code:
-                outcomes.append({"table": table, "status": "failed", "log": str(log)})
+                lines = log.read_text(errors="replace").strip().splitlines() if log.exists() else []
+                reason = lines[-1].strip() if lines else "no output"
+                outcomes.append(
+                    {"table": table, "status": "failed", "log": str(log), "reason": reason}
+                )
                 break
         else:
             outcomes.append({"table": table, "status": "succeeded"})
@@ -1413,7 +1417,10 @@ def models_command(root, console, pipeline, args):
         for line in mosaic_models.preview_lines(after, apply=True):
             console.say(line)
         for outcome in failed:
-            console.say(f"{outcome['table']} stopped. Why: {outcome['log']}", "warning")
+            console.say(
+                f"{outcome['table']} stopped: {outcome['reason']}\n  Full log: {outcome['log']}",
+                "warning",
+            )
         if not outcomes:
             console.say("Nothing to create.", "good")
         elif not failed:

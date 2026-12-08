@@ -4,6 +4,7 @@ Tableau sources remain the configured local Desktop workbook files. This does
 not enumerate Tableau Server/Cloud or attest that a workbook executed there.
 """
 
+from stc_migration.adapters.evidence.inventory import DEFAULT_STRATEGY_SNAPSHOT
 from stc_migration.workspace import DEFAULT_WORKSPACE
 from datetime import datetime, timezone
 import json
@@ -47,15 +48,14 @@ def refresh_platform_inventory(*, clear_events):
         with sqlite3.connect(backup / "state.sqlite") as destination:
             control.db.backup(destination)
         write(backup / "migration_inventory.json", config)
-        snapshot_path = ROOT / "outputs/control/strategy-live-inventory.json"
+        snapshot_path = ROOT / config.get("strategy_snapshot", DEFAULT_STRATEGY_SNAPSHOT)
         if snapshot_path.exists():
             write(
                 backup / "strategy-live-inventory.json",
                 json.loads(snapshot_path.read_text()),
             )
         write(snapshot_path, snapshot)
-        config["strategy_snapshot"] = "outputs/control/strategy-live-inventory.json"
-        write(config_path, config)
+        # The tracked config is left alone: sync finds the snapshot at its default path.
         # Clear only the rebuildable event log. Sync itself adds one new event.
         with control.db:
             if clear_events:

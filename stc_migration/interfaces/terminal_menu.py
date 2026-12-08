@@ -60,6 +60,8 @@ def read_key(screen, terminal):
             "OQ": "KEY_F2",
             "OR": "KEY_F3",
             "OS": "KEY_F4",
+            "[15~": "KEY_F5",
+            "[17~": "KEY_F6",
         }
         return getattr(terminal, keys.get(sequence, ""), -1)
     finally:
@@ -146,7 +148,7 @@ def form(screen, terminal, action, parser, preferences=None, saved_values=None, 
             screen,
             3,
             2,
-            "Up/Down: field | Enter: edit | F5: submit | F6: optional CLI reference | Esc: cancel",
+            "Up/Down: field | Enter: edit | F5 or Ctrl+G: submit | F6: CLI preview | Esc: cancel",
         )
         size = max(1, h - 11)
         top = max(0, selected - size + 1)
@@ -170,7 +172,7 @@ def form(screen, terminal, action, parser, preferences=None, saved_values=None, 
         field = fields[selected]
         for n, line in enumerate(textwrap.wrap(field.description, max(20, w - 5))[:2]):
             put(screen, h - 5 + n, 2, line)
-        put(screen, h - 3, 2, "F5  Submit operation     Esc  Cancel", terminal.A_BOLD)
+        put(screen, h - 3, 2, "F5 / Ctrl+G  Submit     Esc  Cancel", terminal.A_BOLD)
         put(
             screen,
             h - 2,
@@ -190,11 +192,11 @@ def form(screen, terminal, action, parser, preferences=None, saved_values=None, 
                     "title": action.label,
                     "section": "command preview",
                     "description": action.equivalent(values),
-                    "command": "F5 on the form executes this command.",
+                    "command": "F5 or Ctrl+G submits the form.",
                 },
             )
             continue
-        if key == getattr(terminal, "KEY_F5", 269):
+        if key in (7, getattr(terminal, "KEY_F5", 269)):
             try:
                 argv = action.arguments(values)
                 parser.parse_args(argv)

@@ -201,3 +201,22 @@ class ControlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing or incomplete"):
             self.c.sync()
         self.assertEqual(self.c.objects(), before)
+
+    def test_saved_live_snapshot_is_read_without_a_config_line(self):
+        # A fresh clone has no snapshot and syncs offline.
+        self.c.sync()
+        self.assertEqual(self.c.objects("strategy_dashboard"), [])
+        snapshot = self.root / "outputs/control/strategy-live-inventory.json"
+        snapshot.parent.mkdir(parents=True, exist_ok=True)
+        snapshot.write_text(
+            json.dumps(
+                {
+                    "checked_at": "2026-11-17T00:00:00+00:00",
+                    "scope": "Visible project objects only",
+                    "dashboards": [{"id": "B" * 32, "name": "Actual dashboard"}],
+                    "models": [],
+                }
+            )
+        )
+        self.c.sync()
+        self.assertEqual(self.c.objects("strategy_dashboard")[0]["target_id"], "B" * 32)

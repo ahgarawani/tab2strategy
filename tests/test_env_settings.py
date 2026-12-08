@@ -1,11 +1,13 @@
 """The .env settings list, file format and setup wizard (./dev env)."""
 
 import io
+import os
 from pathlib import Path
 import re
 import stat
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from stc_migration.adapters.environment import settings_file as env
 from stc_migration.adapters.strategy.settings import credentials
@@ -82,6 +84,43 @@ class SettingsFileTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             (Path(directory) / ".env").write_text("STC_TEST_ONLY_SETTING='a b'\n")
             self.assertEqual(credentials(directory)["STC_TEST_ONLY_SETTING"], "a b")
+
+    def test_profile_overrides_routing_but_keeps_base_credentials(self):
+        from unittest.mock import patch
+
+        from stc_migration.adapters.strategy.settings import load_settings
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "credentials.env").write_text(
+                "STRATEGY_PROJECT_ID=old\nSTRATEGY_PASSWORD=local\n"
+            )
+            (root / ".env.migration").write_text("STRATEGY_PROJECT_ID=default\n")
+            (root / "named.env").write_text("STRATEGY_PROJECT_ID=named\n")
+            with patch.dict(
+                "os.environ", {"STC_MIGRATION_ENV_FILE": "credentials.env"}, clear=True
+            ):
+                self.assertEqual(credentials(root)["STRATEGY_PROJECT_ID"], "default")
+                with patch.dict("os.environ", {"STC_MIGRATION_PROFILE": "named.env"}):
+                    self.assertEqual(credentials(root)["STRATEGY_PROJECT_ID"], "named")
+                    self.assertEqual(credentials(root)["STRATEGY_PASSWORD"], "local")
+                    with patch.dict("os.environ", {"STRATEGY_PROJECT_ID": "exported"}):
+                        self.assertEqual(load_settings(root)["STRATEGY_PROJECT_ID"], "exported")
+                    self.assertEqual(load_settings(root)["STRATEGY_PROJECT_ID"], "named")
+                with patch.dict("os.environ", {"STC_MIGRATION_PROFILE": ""}):
+                    self.assertEqual(credentials(root)["STRATEGY_PROJECT_ID"], "old")
+
+    def test_profile_can_select_its_credentials_file(self):
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as directory, patch.dict("os.environ", {}, clear=True):
+            root = Path(directory)
+            (root / "credentials.env").write_text("STRATEGY_PASSWORD=profile-password\n")
+            (root / ".env").write_text("STRATEGY_PASSWORD=base-password\n")
+            (root / ".env.migration").write_text("STC_MIGRATION_ENV_FILE=credentials.env\n")
+            self.assertEqual(credentials(root)["STRATEGY_PASSWORD"], "profile-password")
+            with patch.dict("os.environ", {"STC_MIGRATION_ENV_FILE": ".env"}):
+                self.assertEqual(credentials(root)["STRATEGY_PASSWORD"], "base-password")
 
     def test_checks_explain_bad_values(self):
         self.assertIn("https", env.check(env.BY_KEY["STRATEGY_LIBRARY_URL"], "http://x"))
@@ -161,3 +200,20 @@ class WizardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SettingsSourcesTests(unittest.TestCase):
+    def test_sources_name_the_profile_and_its_keys_without_values(self):
+        from stc_migration.adapters.strategy.settings import describe_sources
+
+        with TemporaryDirectory() as directory, patch.dict("os.environ", {}):
+            os.environ.pop("STC_MIGRATION_PROFILE", None)
+            os.environ.pop("STC_MIGRATION_ENV_FILE", None)
+            root = Path(directory)
+            (root / ".env").write_text("STRATEGY_PASSWORD=secret-value\n")
+            self.assertEqual(describe_sources(root), [".env (found)"])
+            (root / ".env.migration").write_text("STRATEGY_PROJECT_ID=PROJECT-42\n")
+            text = " ".join(describe_sources(root))
+            self.assertIn(".env.migration, which overrides STRATEGY_PROJECT_ID", text)
+            self.assertNotIn("secret-value", text)
+            self.assertNotIn("PROJECT-42", text)

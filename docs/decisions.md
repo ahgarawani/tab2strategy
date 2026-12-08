@@ -11,7 +11,7 @@ Each decision shows where the reason comes from:
 flowchart TD
     P["Promise: a migrated dashboard is accepted only<br/>when its numbers are proved to match Tableau"]
     P --> D1["No guessing, no AI<br/>(1, 9)"]
-    P --> D2["Three-way comparison with a<br/>genuine Tableau export (2)"]
+    P --> D2["Three-way comparison with a<br/>genuine Tableau export (2);<br/>zoned route: parity pending"]
     P --> D3["Inputs pinned by digest (3)"]
     P --> D4["Every outside change journaled<br/>before it is made (5, 6)"]
     D1 --> R["Narrow but verified scope (7, 8)"]
@@ -34,6 +34,8 @@ flowchart TD
 **Why (stated).** The code says "warehouse-only checks do not qualify this pipeline" ([pipeline.py](../stc_migration/application/pipeline.py), `attach_profile`). Comparing Strategy with SQL alone proves Strategy computes the SQL, not that it matches what users saw in Tableau. The Tableau export catches differences in Tableau's own logic, such as NULL handling and data-source filters.
 
 **Cost.** Someone must export a crosstab from Tableau for every migrated chart.
+
+**Exception for the zoned route (stated: the project owner's decision, December 2026).** A genuine Tableau export needs Tableau Desktop, which a person must operate, so it does not fit a fully automated migration. Until the tool can query a Tableau Server for reference values, a zoned run may end as `target_verified_source_or_parity_pending`: the saved Strategy dashboard matched independent warehouse SQL in every tested state and its interactions were checked in Strategy, but Tableau parity is still open. This status is not full acceptance. The [migration policy](migration-policy.md#4-prove-before-accepting) states the rule and the [roadmap](roadmap.md#independent-tableau-reference-capture) has the step that closes the gap. Runs that use a validation profile still refuse one without a Tableau export.
 
 ## 3. Pin every input by digest
 

@@ -72,6 +72,8 @@ A **Mosaic model** is Strategy's reusable semantic layer: tables, attributes and
 
 All three must agree within the tolerance. Missing or extra groups count as failures too. A matching row count alone proves nothing.
 
+The zoned route is the exception for now: a Tableau export needs Tableau Desktop, so a zoned run can end as `target_verified_source_or_parity_pending` after matching the warehouse SQL and checking its interactions in Strategy. That is not full acceptance ([decision 2](decisions.md#2-prove-the-numbers-three-ways-with-a-genuine-tableau-export)).
+
 **Review.** Any item the tool will not decide for you: an unsupported calculation, an ambiguous table binding, a missing reference. Reviews are recorded with their reason. A person's decision is recorded separately and never deploys anything by itself.
 
 **Evidence.** The files a run keeps to show what happened. They are the audit trail. Keep `outputs/` when you hand a migration to someone else.

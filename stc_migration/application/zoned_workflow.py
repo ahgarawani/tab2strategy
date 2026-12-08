@@ -47,6 +47,19 @@ def plan_objects(preview, candidate, template_id):
     month_fields = sorted(
         {chart["attribute"]["name"] for chart in charts if chart["grain"] == "month"}
     )
+    checks = [
+        "Confirm the live table binding and each referenced Mosaic metric definition.",
+        "Read back the saved visual types and metric IDs. Compare values with PostgreSQL.",
+    ]
+    if preview.get("qualification_scope") == "worksheet_only":
+        checks.append("Reopen the standalone visual and verify it fills the canvas.")
+    else:
+        checks.extend(
+            (
+                "Measure the reopened chart positions and sizes against the Tableau zones.",
+                "Click and clear the source selection and verify the resulting values.",
+            )
+        )
     return {
         "reuse": {
             "mosaic_model_id": preview["model_id"],
@@ -83,12 +96,7 @@ def plan_objects(preview, candidate, template_id):
             "mosaic_metrics": 0,
             "reports": 0,
         },
-        "checks": [
-            "Confirm the live table binding and compare each referenced Mosaic metric definition with its saved definition.",
-            "Read back the saved visual types and metric IDs. Compare default and per-selection values with PostgreSQL.",
-            "Measure the reopened chart positions and sizes against the Tableau zones.",
-            "Click each filter value in the browser and clear the selection to check the saved interaction.",
-        ],
+        "checks": checks,
     }
 
 
@@ -97,21 +105,76 @@ def folder_for(pipeline, name):
     return pipeline.root / "outputs/zoned_runs" / name
 
 
-def plan_zoned(pipeline, source, dashboard, name, *, parse_workbook, model_bindings, compile_zones):
+def plan_zoned(
+    pipeline,
+    source,
+    dashboard,
+    name,
+    *,
+    parse_workbook,
+    model_bindings,
+    compile_zones,
+    worksheet=None,
+):
     source = pipeline.path(source)
     fingerprint = pipeline.store.digest(source)
     inventory = parse_workbook(source)
     page = next((d for d in inventory["dashboards"] if d["name"] == dashboard), None)
     if page is None:
         raise PipelineError("Dashboard name does not match this workbook.")
+    if worksheet is not None and worksheet not in page["worksheets"]:
+        raise PipelineError("Select a worksheet on the requested dashboard.")
     settings = pipeline.ports.credentials(pipeline.root)
     candidate = model_bindings(
-        pipeline.root, source, inventory, page, settings.get("STRATEGY_WAREHOUSE_DATASOURCE_ID")
+        pipeline.root,
+        source,
+        inventory,
+        page,
+        settings.get("STRATEGY_WAREHOUSE_DATASOURCE_ID"),
+        worksheet=worksheet,
     )
-    preview = compile_zones(source, candidate["state"], dashboard, "0" * 32)
-    if (
-        not preview["filters"]
-        or len(preview["filters"]) != 1
+    preview = compile_zones(
+        source,
+        candidate["state"],
+        dashboard,
+        "0" * 32,
+        worksheet=worksheet,
+        preview_only=True,
+    )
+    destination = folder_for(pipeline, name)
+    plan = {
+        "name": name,
+        "source": str(source),
+        "source_file_sha256": fingerprint,
+        "source_sha256": preview["source_sha256"],
+        "dashboard": dashboard,
+        "table": candidate["table"],
+        "model_id": preview["model_id"],
+        "canvas": preview["canvas"],
+        "charts": preview["charts"],
+        "actions": preview["filters"],
+    }
+    if qualification := preview.get("qualification"):
+        if pipeline.store.digest(source) != fingerprint:
+            raise PipelineError("Source workbook changed during planning.")
+        review = {
+            **plan,
+            "status": "needs_review",
+            "reason": "The proposed Mosaic metrics and dashboard controls need live qualification.",
+            "qualification": qualification,
+            "steps": [],
+        }
+        # Saved for the reviewer as review.json, not plan.json, so the run name stays
+        # free for the plan made once the proposal is qualified.
+        with pipeline.store.locked(destination):
+            if (destination / "plan.json").exists():
+                raise PipelineError(
+                    "This run name already exists. Choose a new name or execute its retained plan."
+                )
+            pipeline.store.write(destination / "review.json", review)
+        return {**review, "review_path": str(destination / "review.json")}
+    if worksheet is None and (
+        len(preview["filters"]) != 1
         or not any(
             chart["grain"] == "total" and chart["number_format"] == "n#,##0"
             for chart in preview["charts"]
@@ -120,7 +183,22 @@ def plan_zoned(pipeline, source, dashboard, name, *, parse_workbook, model_bindi
         raise PipelineError(
             "This route requires one chart filter and a whole-number KPI for browser verification."
         )
-    destination = folder_for(pipeline, name)
+    steps = [
+        (key, label)
+        for key, label in STEPS
+        if worksheet is None or key not in {"headers", "actions"}
+    ]
+    if worksheet is not None:
+        steps = [
+            (
+                key,
+                {
+                    "values": "Compare the saved worksheet binding and values with PostgreSQL.",
+                    "acceptance": "Reopen the saved worksheet visual and verify its type and layout.",
+                }.get(key, label),
+            )
+            for key, label in steps
+        ]
     with pipeline.store.locked(destination):
         if (destination / "plan.json").exists():
             raise PipelineError(
@@ -130,29 +208,23 @@ def plan_zoned(pipeline, source, dashboard, name, *, parse_workbook, model_bindi
         shutil.copyfile(source, snapshot)
         if pipeline.store.digest(snapshot) != fingerprint:
             raise PipelineError("Source workbook changed during planning.")
-        plan = {
-            "name": name,
-            "source": str(source),
-            "source_file_sha256": fingerprint,
-            "source_sha256": preview["source_sha256"],
-            "dashboard": dashboard,
-            "status": "planned",
-            "table": candidate["table"],
-            "model_id": preview["model_id"],
-            "model_evidence": candidate["path"],
-            "canvas": preview["canvas"],
-            "charts": preview["charts"],
-            "actions": preview["filters"],
-            "target_name": dashboard + " - " + name,
-            "objects": plan_objects(
-                preview, candidate, settings.get("STRATEGY_DASHBOARD_TEMPLATE_ID")
-            ),
-            "estimated_seconds": sum(STAGE_SECONDS.values()),
-            "steps": [
-                {"key": key, "description": label, "estimated_seconds": STAGE_SECONDS[key]}
-                for key, label in STEPS
-            ],
-        }
+        plan.update(
+            {
+                "status": "planned",
+                "model_evidence": candidate["path"],
+                "target_name": (worksheet or dashboard) + " - " + name,
+                "objects": plan_objects(
+                    preview, candidate, settings.get("STRATEGY_DASHBOARD_TEMPLATE_ID")
+                ),
+                "estimated_seconds": sum(STAGE_SECONDS[key] for key, _ in steps),
+                "steps": [
+                    {"key": key, "description": label, "estimated_seconds": STAGE_SECONDS[key]}
+                    for key, label in steps
+                ],
+            }
+        )
+        if worksheet is not None:
+            plan["worksheet"] = worksheet
         pipeline.store.write(destination / "model/deployment.json", candidate["state"])
         pipeline.store.write(destination / "model/plan.json", candidate["reference"])
         plan["model_snapshot_digests"] = {
@@ -163,12 +235,14 @@ def plan_zoned(pipeline, source, dashboard, name, *, parse_workbook, model_bindi
     return plan
 
 
-def run_zoned(pipeline, name, *, create_verified_dashboard, worker_command):
+def run_zoned(pipeline, name, *, check_browser, create_verified_dashboard, worker_command):
     run = folder_for(pipeline, name)
     if not (run / "plan.json").is_file():
         raise PipelineError("Create and inspect a zoned migration plan before running it.")
     with pipeline.store.locked(run):
         spec = pipeline.store.read(run / "plan.json")
+        if spec.get("status") == "needs_review":
+            raise PipelineError(spec["reason"])
         source = run / ("source" + Path(spec["source"]).suffix.lower())
         if pipeline.store.digest(source) != spec["source_file_sha256"]:
             raise PipelineError("The source snapshot changed after planning.")
@@ -193,6 +267,9 @@ def run_zoned(pipeline, name, *, create_verified_dashboard, worker_command):
         )
         if state.get("status") == "succeeded":
             return state
+        if spec.get("worksheet"):
+            state["worksheet"] = spec["worksheet"]
+        step_labels = {step["key"]: step["description"] for step in spec.get("steps", [])}
         state.update(status="running", reason=None)
         pipeline.store.write(journal, state)
 
@@ -200,10 +277,11 @@ def run_zoned(pipeline, name, *, create_verified_dashboard, worker_command):
             state["current_step"] = key
             pipeline.store.write(journal, state)
             pipeline.console.migration_progress(
-                STAGE_SECONDS, state["steps"], key, dict(STEPS).get(key)
+                STAGE_SECONDS, state["steps"], key, step_labels.get(key, dict(STEPS).get(key))
             )
 
         try:
+            check_browser()
             progress("bind")
             settings = pipeline.ports.credentials(pipeline.root)
 
@@ -227,7 +305,7 @@ def run_zoned(pipeline, name, *, create_verified_dashboard, worker_command):
                 if state["steps"].get(key) == "succeeded":
                     return
                 progress(key)
-                pipeline.console.say(dict(STEPS)[key], progress=True)
+                pipeline.console.say(step_labels.get(key, dict(STEPS)[key]), progress=True)
                 command = worker_command(script, "--dashboard", out, *arguments, unbuffered=True)
                 if pipeline.runner(
                     command,
@@ -242,21 +320,23 @@ def run_zoned(pipeline, name, *, create_verified_dashboard, worker_command):
 
             script = "author_zoned_dashboard"
             invoke("visuals", script)
+            if not spec.get("worksheet"):
+                invoke("headers", script, ("--add-headers",))
+                invoke("actions", script, ("--wire-actions",))
             for key, flag in (
-                ("headers", "--add-headers"),
-                ("actions", "--wire-actions"),
                 ("numbers", "--format-numbers"),
                 ("colors", "--color-marks"),
             ):
                 invoke(key, script, (flag,))
-            invoke(
-                "values",
-                "validate_zoned_dashboard",
-                ("--model", str(run / "model"), "--check-actions"),
-            )
-            invoke("acceptance", script, ("--verify-actions",))
-            if not pipeline.store.read(out / "native-acceptance.json")["passed"]:
-                raise PipelineError("Native dashboard acceptance did not pass.")
+            arguments = ("--model", str(run / "model"))
+            if spec.get("worksheet"):
+                invoke("values", "validate_zoned_dashboard", arguments)
+                invoke("acceptance", script, ("--verify-only",))
+            else:
+                invoke("values", "validate_zoned_dashboard", (*arguments, "--check-actions"))
+                invoke("acceptance", script, ("--verify-actions",))
+                if not pipeline.store.read(out / "native-acceptance.json")["passed"]:
+                    raise PipelineError("Native dashboard acceptance did not pass.")
             state.update(status="succeeded", current_step=None, completed_at=pipeline.store.now())
             progress(None)
         except KeyboardInterrupt:

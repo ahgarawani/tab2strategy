@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Estate inventory settings for ./migrate sync. Workbooks matching input_glob are listed. A live Strategy refresh adds strategy_snapshot here.",
+  "description": "Estate inventory settings for ./migrate sync. Workbooks matching input_glob are listed. A live Strategy refresh saves outputs/control/strategy-live-inventory.json, which sync reads when it exists. Set strategy_snapshot only to read another file.",
   "input_glob": "inputs/**/*.twb*",
   "manifests": []
 }

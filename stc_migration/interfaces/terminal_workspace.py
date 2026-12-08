@@ -496,7 +496,7 @@ class Workspace:
             ]
         )
         hint = (
-            "Enter: details | Esc: dashboards"
+            "Enter: details | W: preview worksheet migration | Esc: dashboards"
             if len(scope) == 2
             else (
                 "Enter: worksheets | W: preview migration | Esc: workbooks"
@@ -719,7 +719,22 @@ class Workspace:
                     else "Operation stopped; inspect its log and retained stage evidence."
                 )
                 if self.job.code and isinstance(self.job.result, dict):
-                    self.message = self.job.result.get("message", self.message)
+                    self.message = (
+                        self.job.result.get("message")
+                        or self.job.result.get("reason")
+                        or self.message
+                    )
+                    if "run-workbook" in self.job.argv and "dashboards" in self.job.result:
+                        rows = self.job.result["dashboards"]
+                        saved = sum(
+                            row["status"]
+                            in ("succeeded", "target_verified_source_or_parity_pending")
+                            for row in rows
+                        )
+                        self.message = (
+                            f"Workbook: {saved}/{len(rows)} dashboards saved. "
+                            "F3 shows checks and review reasons."
+                        )
                 if (
                     self.job.code == 0
                     and isinstance(self.job.result, dict)
@@ -898,15 +913,22 @@ def confirm(screen, terminal, title, message):
 
 def zoned_plan_text(plan):
     size = plan["canvas"]
+    qualification = plan.get("qualification")
     items = [
         f"Run {plan['name']}",
         f"Source {plan['source']}",
-        "Preview only. Strategy writes begin on Enter.",
+        (
+            f"Needs review. {plan['reason']}"
+            if qualification
+            else "Preview only. Strategy writes begin on Enter."
+        ),
         "",
-        "Strategy objects to create",
+        "Proposed Strategy objects" if qualification else "Strategy objects to create",
         f"  1 private dashboard in My Dashboards named {plan.get('target_name', plan['dashboard'])}",
         f"  {len(plan['charts'])} native visuals on a {size['width']} × {size['height']} source canvas",
     ]
+    if plan.get("worksheet"):
+        items.insert(2, f"Worksheet {plan['worksheet']} runs independently of dashboard actions.")
     if plan.get("estimated_seconds"):
         items.insert(2, f"Estimated runtime ~{round(plan['estimated_seconds'] / 60)} min")
     objects = plan.get("objects", {})
@@ -922,9 +944,23 @@ def zoned_plan_text(plan):
                 ),
             )
         )
+    if qualification:
+        for parameter in qualification["parameters"]:
+            values = ", ".join(map(str, parameter["values"]))
+            items.append(
+                f"  Mosaic parameter {parameter['name']} | default {parameter['default']} | {values}"
+            )
+        for metric in qualification["metrics"]:
+            items.append(f"  Mosaic metric {metric['name']}")
+            items.append(f"    Tableau formula {metric['source_formula']}")
+        for sheet in qualification["timestamp_month_axes"]:
+            items.append(f"  Calendar month from timestamp | {sheet}")
+    else:
+        items.append(
+            "  0 Mosaic models, 0 Mosaic metrics, 0 standalone reports, 0 warehouse writes"
+        )
     items.extend(
         (
-            "  0 Mosaic models, 0 Mosaic metrics, 0 standalone reports, 0 warehouse writes",
             "",
             "Existing objects to reuse",
             f"  Mosaic model {plan['model_id']}",
@@ -964,16 +1000,23 @@ def zoned_plan_text(plan):
     for action in plan["actions"]:
         items.append(f"Filter source: {action['source_worksheet']}")
         items.append("  Targets: " + ", ".join(action["targets"]))
+        if (member := action.get("initial_member")) is not None:
+            items.append(f"  Opening selection: {member}")
         items.append("  Clearing restores all rows.")
     if objects:
         items.extend(("", "Acceptance checks", *("  " + check for check in objects["checks"])))
-    items.extend(("", "Execution steps"))
-    items.extend(f"{index}. {stage['description']}" for index, stage in enumerate(plan["steps"], 1))
+    if plan["steps"]:
+        items.extend(("", "Execution steps"))
+        items.extend(
+            f"{index}. {stage['description']}" for index, stage in enumerate(plan["steps"], 1)
+        )
     return "\n".join(items)
 
 
-def prepare_selected_dashboard(screen, terminal, app, item):
-    workbook = app.query(["show", item.data["parent"]])
+def prepare_selected_dashboard(screen, terminal, app, item, *, worksheet=False):
+    dashboard = app.query(["show", app.inventory_scope[-1][0]]) if worksheet else item.data
+    workbook = app.query(["show", dashboard["parent"]])
+    options = ["--worksheet", item.data["name"]] if worksheet else []
     slug = re.sub(r"[^a-z0-9]+", "-", item.data["name"].casefold()).strip("-")[:43] or "dashboard"
     screen.timeout(-1)
     try:
@@ -988,18 +1031,23 @@ def prepare_selected_dashboard(screen, terminal, app, item):
                 "--source",
                 workbook["path"],
                 "--dashboard",
-                item.data["name"],
+                dashboard["name"],
                 "--name",
                 name,
+                *options,
             ]
         )
-        if document(
+        ready = plan.get("status") != "needs_review"
+        confirmed = document(
             screen,
             terminal,
-            "Migration plan / " + plan["dashboard"],
+            "Migration plan / " + (plan.get("worksheet") or plan["dashboard"]),
             zoned_plan_text(plan),
-            execute=True,
-        ):
+            execute=ready,
+        )
+        if not ready:
+            app.message = plan["reason"]
+        elif confirmed:
             app.start(["run-zoned", name])
         else:
             app.message = (
@@ -1009,6 +1057,39 @@ def prepare_selected_dashboard(screen, terminal, app, item):
         app.message = str(error)
     finally:
         screen.timeout(150)
+
+
+def workbook_run_text(root, values, command):
+    """Say where a workbook run writes and which dashboards it will try."""
+    from urllib.parse import urlparse
+
+    from stc_migration.adapters.strategy.settings import credentials
+    from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+
+    try:
+        settings = credentials(root)
+    except OSError as error:
+        settings = {"error": str(error)}
+    url = settings.get("STRATEGY_LIBRARY_URL") or ""
+    lines = [
+        "Enter, then typing the run name, creates a private Strategy dashboard for each",
+        "eligible dashboard below. Dashboards that need another recipe are reported for review.",
+        "",
+        f"Strategy host     {urlparse(url).hostname or url or 'not set'}",
+        f"Strategy project  {settings.get('STRATEGY_PROJECT_ID') or 'not set'}",
+        f"Run name          {values.get('name') or 'not set'}",
+        f"Workbook          {values.get('source') or 'not set'}",
+    ]
+    if settings.get("error"):
+        lines.append(f"Settings          {settings['error']}")
+    try:
+        dashboards = parse_workbook(Path(root) / values["source"])["dashboards"]
+    except (OSError, KeyError, TypeError, ValueError, SyntaxError) as error:
+        lines += ["", f"Could not list the workbook's dashboards: {error}"]
+    else:
+        lines += ["", f"Dashboards in the workbook ({len(dashboards)})"]
+        lines += [f"  {item['name']}" for item in dashboards]
+    return "\n".join([*lines, "", "Command", "  " + command])
 
 
 def action_form(screen, terminal, app, command, advanced=False):
@@ -1043,6 +1124,30 @@ def action_form(screen, terminal, app, command, advanced=False):
                 zoned_plan_text(plan),
                 execute=True,
             )
+            screen.timeout(150)
+            if not confirmed:
+                return
+        elif command == "run-workbook":
+            # One confirmation can create many dashboards, so the person must see where
+            # they go and type the run name, not just press Enter.
+            screen.timeout(-1)
+            confirmed = document(
+                screen,
+                terminal,
+                "Run workbook dashboards",
+                workbook_run_text(app.root, saved, action.equivalent(saved)),
+                execute=True,
+            )
+            if confirmed:
+                typed = edit_text(
+                    screen,
+                    terminal,
+                    f"Type the run name ({saved.get('name')}) to start writing to Strategy",
+                    "",
+                )
+                confirmed = bool(typed) and typed == saved.get("name")
+                if typed and not confirmed:
+                    app.message = "The run name did not match. Nothing was started."
             screen.timeout(150)
             if not confirmed:
                 return
@@ -1503,10 +1608,21 @@ def run_workspace(screen, terminal, app):
                         action for action in app.actions if action.command == "run-workbook"
                     )
                     values = app.forms.setdefault("run-workbook", operation.defaults())
-                    values["source"] = item.data["path"]
+                    source = item.data["path"]
+                    if values.get("source") != source or not values.get("name"):
+                        slug = re.sub(r"[^a-z0-9]+", "-", Path(source).stem.casefold())
+                        slug = slug.strip("-")[:43] or "workbook"
+                        values["name"] = slug + "-" + time.strftime("%m%d-%H%M%S")
+                    values["source"] = source
+                    values["zoned"] = True
                     action_form(screen, terminal, app, "run-workbook")
                 elif item.data["kind"] == "dashboard":
                     prepare_selected_dashboard(screen, terminal, app, item)
+                elif item.data["kind"] == "worksheet":
+                    if len(app.inventory_scope) == 2:
+                        prepare_selected_dashboard(screen, terminal, app, item, worksheet=True)
+                    else:
+                        app.message = "Open the worksheet from its dashboard, then press W."
             elif (
                 key in (ord("f"), ord("F")) and app.page == "Inventory" and not app.inventory_scope
             ):

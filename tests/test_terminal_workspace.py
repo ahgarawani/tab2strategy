@@ -327,7 +327,14 @@ class WorkspaceTests(unittest.TestCase):
             "table": "network.incidents",
             "canvas": {"width": 1330, "height": 835},
             "charts": [],
-            "actions": [],
+            "actions": [
+                {
+                    "source_worksheet": "Downtime by region",
+                    "targets": ["Incidents"],
+                    "clear": "show_all",
+                    "initial_member": "Central",
+                }
+            ],
             "steps": [{"description": "Verify the existing model"}],
         }
         with (
@@ -341,9 +348,152 @@ class WorkspaceTests(unittest.TestCase):
             prepare_selected_dashboard(screen, Terminal, self.app, item)
             start.assert_not_called()
             self.assertIn("Verify the existing model", preview.call_args.args[-1])
+            self.assertIn("Opening selection: Central", preview.call_args.args[-1])
             prepare_selected_dashboard(screen, Terminal, self.app, item)
             start.assert_called_once_with(["run-zoned", "demo"])
             self.assertEqual(query.call_args.args[0][0], "plan-zoned")
+
+    def test_unqualified_zoned_preview_does_not_offer_execution(self):
+        from types import SimpleNamespace
+        from stc_migration.interfaces.terminal_workspace import prepare_selected_dashboard
+
+        item = SimpleNamespace(data={"parent": "workbook:1", "name": "Service Desk"})
+        plan = {
+            "name": "preview",
+            "source": "demo.twb",
+            "dashboard": "Service Desk",
+            "status": "needs_review",
+            "reason": "The proposed changes need live qualification.",
+            "table": "ops.tickets",
+            "model_id": "model",
+            "canvas": {"width": 800, "height": 600},
+            "charts": [],
+            "actions": [],
+            "steps": [],
+            "qualification": {
+                "parameters": [{"name": "Target hours", "default": 48, "values": [24, 48, 72]}],
+                "metrics": [],
+                "timestamp_month_axes": [],
+            },
+        }
+        with (
+            patch.object(self.app, "query", side_effect=[{"path": "demo.twb"}, plan]),
+            patch.object(self.app, "start") as start,
+            patch("stc_migration.interfaces.terminal_workspace.edit_text", return_value="preview"),
+            patch(
+                "stc_migration.interfaces.terminal_workspace.document", return_value=True
+            ) as preview,
+        ):
+            prepare_selected_dashboard(Display([]), Terminal, self.app, item)
+        self.assertFalse(preview.call_args.kwargs["execute"])
+        self.assertIn("Target hours | default 48 | 24, 48, 72", preview.call_args.args[-1])
+        self.assertEqual(self.app.message, plan["reason"])
+        start.assert_not_called()
+
+    def test_failed_zoned_run_shows_logged_stage_reason(self):
+        from types import SimpleNamespace
+
+        reason = "Stage visuals stopped. See outputs/zoned_runs/demo/logs/visuals.log."
+        job = SimpleNamespace(code=None, result=None, argv=["run-zoned", "demo"])
+
+        def finish():
+            job.code = 2
+            job.result = {"name": "demo", "status": "failed", "reason": reason}
+            return job.code
+
+        job.poll = finish
+        self.app.job = job
+        with patch.object(self.app, "reload"):
+            self.app.poll()
+        self.assertEqual(self.app.message, reason)
+
+    def test_worksheet_preview_plans_one_chart_within_the_dashboard(self):
+        from types import SimpleNamespace
+
+        from stc_migration.interfaces.terminal_workspace import prepare_selected_dashboard
+
+        self.app.inventory_scope = [("workbook:1", "Demo"), ("dashboard:1", "Network")]
+        worksheet = SimpleNamespace(data={"name": "Downtime by region"})
+        plan = {
+            "name": "solo",
+            "source": "demo.twb",
+            "worksheet": worksheet.data["name"],
+            "dashboard": "Network",
+            "model_id": "test",
+            "table": "network.incidents",
+            "canvas": {"width": 1200, "height": 800},
+            "charts": [],
+            "actions": [],
+            "steps": [],
+        }
+        with (
+            patch.object(
+                self.app,
+                "query",
+                side_effect=[
+                    {"name": "Network", "parent": "workbook:1"},
+                    {"path": "demo.twb"},
+                    plan,
+                ],
+            ) as query,
+            patch.object(self.app, "start") as start,
+            patch("stc_migration.interfaces.terminal_workspace.edit_text", return_value="solo"),
+            patch("stc_migration.interfaces.terminal_workspace.document", return_value=True),
+        ):
+            prepare_selected_dashboard(Display([]), Terminal, self.app, worksheet, worksheet=True)
+            self.assertEqual(
+                query.call_args.args[0],
+                [
+                    "plan-zoned",
+                    "--source",
+                    "demo.twb",
+                    "--dashboard",
+                    "Network",
+                    "--name",
+                    "solo",
+                    "--worksheet",
+                    "Downtime by region",
+                ],
+            )
+            start.assert_called_once_with(["run-zoned", "solo"])
+
+    def test_workbook_form_confirms_before_starting_zoned_execution(self):
+        from stc_migration.interfaces.terminal_workspace import action_form
+
+        action = next(item for item in self.app.actions if item.command == "run-workbook")
+        self.app.forms[action.command] = {
+            **action.defaults(),
+            "source": "demo.twb",
+            "name": "telecom",
+            "zoned": True,
+        }
+        command = action.arguments(self.app.forms[action.command])
+        self.assertIn("--zoned", command)
+        with (
+            patch("stc_migration.interfaces.terminal_workspace.form", return_value=command),
+            patch(
+                "stc_migration.interfaces.terminal_workspace.document",
+                side_effect=[False, True, True],
+            ) as confirmation,
+            patch(
+                "stc_migration.interfaces.terminal_workspace.edit_text",
+                side_effect=["telecom-typo", "telecom"],
+            ),
+            patch.object(self.app, "start") as start,
+        ):
+            # Declining the summary starts nothing.
+            action_form(Display([]), Terminal, self.app, action.command)
+            start.assert_not_called()
+            # Enter alone is not enough: the typed run name must match.
+            action_form(Display([]), Terminal, self.app, action.command)
+            start.assert_not_called()
+            self.assertIn("did not match", self.app.message)
+            action_form(Display([]), Terminal, self.app, action.command)
+            start.assert_called_once_with(command)
+            summary = confirmation.call_args.args[3]
+            self.assertIn("--zoned", summary)
+            self.assertIn("Strategy project", summary)
+            self.assertIn("Strategy host", summary)
 
     def test_search_filters_data_and_empty_page_is_descriptive(self):
         self.app.navigate("Inventory")
@@ -389,6 +539,8 @@ class WorkspaceTests(unittest.TestCase):
         with patch.object(Terminal, "ungetch", create=True):
             screen = Display([27, ord("["), ord("C")])
             self.assertEqual(read_key(screen, Terminal), Terminal.KEY_RIGHT)
+            screen = Display([27, *map(ord, "[15~")])
+            self.assertEqual(read_key(screen, Terminal), Terminal.KEY_F5)
 
     def test_execution_is_an_explicit_job_and_does_not_block_navigation(self):
         with patch("stc_migration.interfaces.terminal_workspace.CommandJob") as job:

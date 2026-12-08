@@ -107,7 +107,9 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
         if set(charts) != {c["title"] for c in plan["charts"]}:
             raise ValueError("The saved dashboard must contain each source visual")
         endpoint = f"/api/dossiers/{did}/instances"
-        mid = require(conn.post(endpoint=endpoint, json={}, timeout=180), {201}).json()["mid"]
+        mid = require(
+            conn.post(endpoint=endpoint, json={"persistViewState": False}, timeout=180), {201}
+        ).json()["mid"]
         filter_path = f"{endpoint}/{mid}/filters"
         types = {
             "kpi": "kpi",
@@ -175,18 +177,27 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                     result["diagnostic"] = str(exc)
                 return result
 
+            opening_selections = {}
+            by_sheet = {chart["source_worksheet"]: chart for chart in plan["charts"]}
+            for action in plan["filters"]:
+                if (member := action.get("initial_member")) is not None:
+                    column = by_sheet[action["source_worksheet"]]["attribute"]["column"]
+                    opening_selections.update(
+                        {name: (column, member) for name in action["targets"]}
+                    )
             default_payloads = {}
             for chart in plan["charts"]:
                 title = chart["title"]
                 payload = visual_data(title)
                 default_payloads[title] = payload
                 write(root / ("visual-" + charts[title][1]["key"] + ".json"), payload)
-                result = compare_chart(chart, payload)
+                result = compare_chart(
+                    chart, payload, opening_selections.get(chart["source_worksheet"])
+                )
                 results[title] = result
                 print(title, json.dumps(result), flush=True)
 
             if check_actions:
-                by_sheet = {chart["source_worksheet"]: chart for chart in plan["charts"]}
                 for action in plan["filters"]:
                     controller = by_sheet[action["source_worksheet"]]
                     title = controller["title"]
@@ -207,7 +218,18 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                         for unit in axes[axis]
                         if unit["type"] == "attribute" and unit["id"] == attr["id"]
                     )
-                    for element in [*category["elements"], None]:
+                    elements = category["elements"]
+                    if not elements or any(e["formValues"][0] == "all_members" for e in elements):
+                        raise ValueError(
+                            "Filter member labels cannot be represented in the action report."
+                        )
+                    if (initial_member := action.get("initial_member")) is not None and sum(
+                        e["formValues"][0] == initial_member for e in elements
+                    ) != 1:
+                        raise ValueError(
+                            f"Saved Tableau filter member {initial_member!r} is unavailable."
+                        )
+                    for element in [*elements, None]:
                         value = element["formValues"][0] if element else None
                         selected = [element] if element else category["elements"]
                         expression = {
@@ -267,7 +289,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                             "visuals": checks,
                         }
                         print(
-                            "Channel action",
+                            "Dashboard action",
                             case,
                             selections[case]["passed"],
                             flush=True,
@@ -282,6 +304,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "passed": passed,
         "visuals": results,
+        "opening_selections": opening_selections,
     }
     write(root / "default-values.json", report)
     if check_actions:

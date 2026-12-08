@@ -101,13 +101,17 @@ The workbook has several dashboards. Add `--dashboard "<name>"` using one of the
 
 ### `Configured Strategy inventory snapshot is missing or incomplete; refresh it first.`
 
-`config/migration_inventory.json` names a `strategy_snapshot` file that doesn't exist in your workspace. A live inventory refresh adds this line. Either refresh the inventory against Strategy, or remove the `strategy_snapshot` line to work offline.
+`config/migration_inventory.json` has a `strategy_snapshot` line naming a file that doesn't exist in your workspace, or the saved snapshot is damaged. Refresh the inventory against Strategy, or remove the `strategy_snapshot` line to work offline. Without the line, `sync` reads `outputs/control/strategy-live-inventory.json` when a live refresh has saved one.
 
 ## Running against Strategy
 
 ### `Failed to resolve …cloud.strategy.com` or another `ConnectionError`
 
 The machine can't reach Strategy. The message appears in `./migrate doctor --live`, in a stage log, or from a script in `tools/`. Check `STRATEGY_LIBRARY_URL` in `.env`, your network or VPN, and run `./migrate doctor --live`.
+
+### `Chromium is missing for this user` or `Could not start Chromium`
+
+Live chart authoring drives a browser, and each Linux account has its own browser cache, even when several share one `.venv`. Run `./migrate doctor --live` from the account that opens the TUI. If the Chromium check fails, install the browser under that account: `.venv/bin/python -m playwright install chromium`.
 
 ### A stage failed
 
@@ -122,6 +126,10 @@ The [operator guide](operations.md#diagnose-resume-or-revise) covers recovery in
 
 The workbook or a reference file changed after planning. The run refuses to deploy changed inputs. Plan again under a new name.
 
+### A zoned run stopped after creating its dashboard
+
+Resume its saved plan rather than planning again: in the TUI, **F2 → Execute native dashboard plan** with the run name from the stopped operation, or `./migrate run-zoned <run>`. It continues on the dashboard already created.
+
 ## Tests
 
 ### Tests are skipped
@@ -130,4 +138,4 @@ Skipped tests need optional parts. The number skipped varies with what is instal
 
 ### `ModuleNotFoundError: No module named 'stc_migration'`
 
-The project isn't installed into `.venv`. Run `./init`. In VS Code, select the `.venv` interpreter: open the command palette, run **Python: Select Interpreter** and choose `.venv/bin/python`.
+Python isn't running from the repository folder. Use `./migrate` and `./dev`, which set this up, or start Python from the repository folder. If `.venv` is missing, run `./init`. In VS Code, select the `.venv` interpreter: open the command palette, run **Python: Select Interpreter** and choose `.venv/bin/python`.

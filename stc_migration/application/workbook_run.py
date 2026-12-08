@@ -235,6 +235,7 @@ def run_workbook(
     parse_workbook,
     credentials,
     discover,
+    execute_zoned=None,
 ):
     source = pipeline.path(source)
     inventory = parse_workbook(source)
@@ -266,6 +267,7 @@ def run_workbook(
             or previous["source_sha256"] != inventory["workbook_sha256"]
             or previous.get("source_file_sha256", fingerprint) != fingerprint
             or previous["profiles"] != profiles
+            or previous.get("zoned", False) != (execute_zoned is not None)
         ):
             raise PipelineError(
                 "This workbook run name already belongs to another source revision or profile set."
@@ -276,6 +278,7 @@ def run_workbook(
             "source_sha256": inventory["workbook_sha256"],
             "source_file_sha256": fingerprint,
             "profiles": profiles,
+            "zoned": execute_zoned is not None,
             "checked_at": pipeline.store.now(),
             "status": "running",
             "dashboards": [],
@@ -309,6 +312,21 @@ def run_workbook(
                     row["status"], row["reason"] = execute_dashboard(
                         pipeline, name, source, row, profile
                     )
+                elif row["models"] and execute_zoned:
+                    if pipeline.store.digest(source) != fingerprint:
+                        raise PipelineError(
+                            "Source workbook changed during discovery. Start a new run."
+                        )
+                    result_zoned = execute_zoned(pipeline, name, source, row, fingerprint)
+                    if result_zoned.get("dashboard_id"):
+                        row["dashboard_id"] = result_zoned["dashboard_id"]
+                    if result_zoned["status"] == "succeeded":
+                        row.update(
+                            status="target_verified_source_or_parity_pending",
+                            reason="Native dashboard saved and checked. Tableau parity evidence is pending.",
+                        )
+                    else:
+                        row.update(status=result_zoned["status"], reason=result_zoned["reason"])
                 elif len(row["models"]) > 1:
                     row.update(
                         status="needs_review",

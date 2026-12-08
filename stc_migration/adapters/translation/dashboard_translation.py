@@ -12,93 +12,9 @@ from dataclasses import asdict
 from stc_migration.adapters.tableau.workbook_xml import parse_workbook, _xml_content
 from stc_migration.domain.workbook import normalize, sql_identifier
 from stc_migration.domain.formulas import AGGREGATE, IDENTIFIER
+from stc_migration.domain.metric_rules import compile_dashboard_metric
 from stc_migration.adapters.strategy.model import GUID
 from pathlib import Path
-
-DURATION = re.compile(
-    r"IF\s+\[(?P<end>[^\[\]]+)\]\s*>=\s*\[(?P<start>[^\[\]]+)\]\s+THEN\s+"
-    r"DATEDIFF\s*\(\s*'minute'\s*,\s*\[(?P=start)\]\s*,\s*\[(?P=end)\]\s*\)"
-    r"\s*/\s*60(?:\.0+)?\s+END",
-    re.I,
-)
-
-
-def compile_dashboard_metric(ir, field_id):
-    """Convert one dashboard measure to SQL, or raise if no verified rule fits.
-
-    Rules: physical_count_v1 (COUNT of a column), physical_numeric_aggregate_v1
-    (SUM/AVG/MIN/MAX of a numeric column) and avg_guarded_minute_duration_v1
-    (AVG of a calculated hours-between-two-timestamps field). Returns the
-    metric's name, SQL expression, rule and Strategy data type.
-    """
-    fields = {f["id"]: f for f in ir["fields"]}
-    f = fields[field_id]
-    scoped = {
-        x["source_name"].strip("[]"): x
-        for x in ir["fields"]
-        if x["datasource_id"] == f["datasource_id"]
-    }
-    match = AGGREGATE.fullmatch((f["formula"] or "").strip())
-    if not match or f["unresolved_references"]:
-        raise ValueError("Dashboard metric has no verified aggregate rule")
-    op, ref = match[1].upper(), match[2]
-    base = scoped.get(ref)
-    if not base:
-        raise ValueError("Unresolved calculation input")
-    if op == "COUNT" and not base["formula"] and IDENTIFIER.fullmatch(ref):
-        return {
-            "source_id": f["id"],
-            "name": f["caption"],
-            "source_formula": f["formula"],
-            "sql_expression": "COUNT(" + sql_identifier(ref) + ")",
-            "rule": "physical_count_v1",
-            "data_type": {"type": "int64", "precision": 0, "scale": 0},
-            "required_timestamp_columns": [],
-        }
-    if (
-        op in ("SUM", "AVG", "MIN", "MAX")
-        and not base["formula"]
-        and base["datatype"] in ("integer", "real", "decimal")
-        and IDENTIFIER.fullmatch(ref)
-    ):
-        return {
-            "source_id": f["id"],
-            "name": f["caption"],
-            "source_formula": f["formula"],
-            "sql_expression": op + "(" + sql_identifier(ref) + ")",
-            "rule": "physical_numeric_aggregate_v1",
-            "data_type": {"type": "numeric", "precision": 38, "scale": 12},
-            "required_timestamp_columns": [],
-        }
-    duration = DURATION.fullmatch((base["formula"] or "").strip())
-    if op != "AVG" or not duration or base["unresolved_references"]:
-        raise ValueError("Calculated dependency requires a verified row-to-aggregate rule")
-    start, end = duration["start"], duration["end"]
-    for name in (start, end):
-        column = scoped.get(name)
-        if (
-            not column
-            or column["formula"]
-            or column["datatype"] != "datetime"
-            or not IDENTIFIER.fullmatch(name)
-        ):
-            raise ValueError("Duration requires physical datetime inputs")
-    a, b = sql_identifier(start), sql_identifier(end)
-    row = (
-        f"CASE WHEN {b} >= {a} THEN EXTRACT(EPOCH FROM "
-        f"(DATE_TRUNC('minute', {b}) - DATE_TRUNC('minute', {a}))) / 3600.0 END"
-    )
-    return {
-        "source_id": f["id"],
-        "name": f["caption"],
-        "source_formula": f["formula"],
-        "row_source_id": base["id"],
-        "row_source_formula": base["formula"],
-        "sql_expression": "AVG(" + row + ")",
-        "rule": "avg_guarded_minute_duration_v1",
-        "data_type": {"type": "numeric", "precision": 38, "scale": 12},
-        "required_timestamp_columns": [start, end],
-    }
 
 
 def direct_postgres_source(ir):

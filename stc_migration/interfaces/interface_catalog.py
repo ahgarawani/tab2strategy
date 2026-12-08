@@ -67,7 +67,7 @@ EFFECTS = {
     "assess": "Reads the local workbook; no run or vendor calls",
     "plan-zoned": "Builds and saves a migration plan offline",
     "run-zoned": "Creates and validates a private, native Strategy dashboard using a saved migration plan",
-    "run-workbook": "Reads live Mosaic bindings and executes qualified, explicitly supplied dashboard profiles",
+    "run-workbook": "Reads live Mosaic bindings and runs qualified mixed profiles or native zoned plans",
     "plan": "Local files only; no vendor calls",
     "configure": "Local reference snapshots only",
     "debug": "Status/replay/fork are local; step/continue/rerun can contact real Strategy",

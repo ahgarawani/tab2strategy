@@ -6,6 +6,8 @@ It reads a Tableau workbook file (`.twb` or `.twbx`). From the workbook it works
 
 The project is a proof of concept. It supports a deliberately small set of patterns well, and reports everything else clearly. See [what is supported today](docs/concepts.md#what-is-supported-today).
 
+For team environments, use a [local Strategy target profile](docs/operations.md#configure-a-strategy-target-profile) to select the project, datasource, and template.
+
 ## Safe and live commands
 
 | Kind | Commands | Effect |

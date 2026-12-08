@@ -12,7 +12,7 @@ A formula passes through three places. All three must accept it before a dashboa
 | --- | --- | --- | --- |
 | 1. Semantic rule | `stc_migration/domain/workbook.py`, function `compile_workbook`; grammar in `domain/formulas.py` | Is this formula understood, and what is its SQL meaning? Each success records a rule name such as `direct_aggregate_v1`. | `manual_review` in `exceptions.json` |
 | 2. Strategy metric | `stc_migration/adapters/strategy/deploy.py`, function `plan_model` | Which Strategy metric formula and data type represent it in a Mosaic model? Checks differ for cached (`in_memory`) and live (`connect_live`) models. | `target_manual_review` |
-| 3. Dashboard metric | `stc_migration/adapters/translation/dashboard_translation.py`, function `compile_dashboard_metric` | Can a chart on a dashboard use it, and with which SQL expression? | Plan stops: *Dashboard metric has no verified aggregate rule* |
+| 3. Dashboard metric | `stc_migration/domain/metric_rules.py`, function `compile_dashboard_metric` | Can a chart on a dashboard use it, and with which SQL expression? | Plan stops: *Dashboard metric has no verified aggregate rule* |
 
 The `mosaic` route also requires, in `adapters/execution/stage_plans.py` (`preview_dashboard`), that the chart's metric appears among the planned Mosaic metrics.
 
@@ -86,7 +86,7 @@ Extend `tests/test_strategy_deploy.py` to assert the planned formula.
 
 ### 5. Allow it on dashboards
 
-In `adapters/translation/dashboard_translation.py`, `compile_dashboard_metric` accepts `COUNT`, `SUM`, `AVG`, `MIN` and `MAX` of a physical column, plus `AVG` of one DATEDIFF duration calculation (`DURATION`). Add your case, returning the same structure as the existing branches with its own `rule` name. Test it in `tests/test_dashboard_translation.py`.
+In `domain/metric_rules.py`, `compile_dashboard_metric` accepts `COUNT`, `SUM`, `AVG`, `MIN` and `MAX` of a physical column, plus `AVG` of one DATEDIFF duration calculation (`DURATION`). Two hour rules, an average of hour differences and the share of rows within an integer-parameter hour limit, are proposed only in zoned previews and still need live qualification. Add your case, returning the same structure as the existing branches with its own `rule` name. Test it in `tests/test_dashboard_translation.py`.
 
 Then plan a workbook that uses it:
 

@@ -74,16 +74,28 @@ def author_zoned_dashboard(
                     },
                 )
                 return 0 if accepted else 2
-            if verify_only:
+            recipe_path = out / "visual-recipe.json"
+            adding_extension = any((add_headers, wire_actions, format_numbers, color_marks))
+            resume_verification = not adding_extension and recipe_path.is_file()
+            if resume_verification:
+                retained = read(recipe_path)
+                if (
+                    retained["plan_sha256"] != plan["plan_sha256"]
+                    or retained["dashboard_id"] != state["dashboard_id"]
+                ):
+                    raise ValueError("Retained visual recipe belongs to a different dashboard plan")
+            if verify_only or resume_verification:
                 layout = ZonedEditor(page, plan, out).measure_layout()
                 layout.update(source_sha256=plan["source_sha256"], plan_sha256=plan["plan_sha256"])
                 page.screenshot(path=str(out / "dashboard.png"), full_page=True)
                 write(out / "layout-check.json", layout)
                 return 0 if layout["passed"] else 2
-            page.locator(".icon-info_edit:visible").click()
-            page.locator(".save-button:visible").wait_for(timeout=120000)
             editor = ZonedEditor(page, plan, out)
             try:
+                editor.wait_for_data()
+                page.locator(".icon-info_edit:visible").click()
+                page.locator(".save-button:visible").wait_for(timeout=120000)
+                editor.wait_for_data()
                 extension = next(
                     (
                         (key, method)

@@ -36,11 +36,172 @@ def source_ir():
 
 
 class TranslationTests(unittest.TestCase):
+    def test_tableau_action_filter_reads_only_qualified_saved_states(self):
+        from xml.etree import ElementTree as ET
+
+        from stc_migration.adapters.tableau.workbook_xml import TABLEAU_USER, saved_action_filter
+
+        node = ET.fromstring(
+            '<filter xmlns:user="http://www.tableausoftware.com/xml/user" '
+            'class="categorical" column="[ds].[Action (region)]">'
+            '<groupfilter function="level-members" level="[region]" '
+            'user:ui-action-filter="[Action_1]" user:ui-enumeration="all" '
+            'user:ui-marker="enumerate"/></filter>'
+        )
+        self.assertEqual(saved_action_filter(node), ("[Action_1]", "ds", "region", None))
+        group = node[0]
+        group.set("function", "member")
+        group.set("member", '"Central"')
+        self.assertIsNone(saved_action_filter(node))
+        group.set(TABLEAU_USER + "ui-enumeration", "inclusive")
+        group.set(TABLEAU_USER + "ui-domain", "database")
+        self.assertEqual(saved_action_filter(node), ("[Action_1]", "ds", "region", "Central"))
+        group.set("member", "NULL")
+        self.assertIsNone(saved_action_filter(node))
+
+    def test_zoned_saved_member_requires_agreement_across_targets(self):
+        from dataclasses import asdict
+        from tempfile import TemporaryDirectory
+        from xml.etree import ElementTree as ET
+
+        from stc_migration.adapters.tableau.workbook_xml import TABLEAU_USER, parse_workbook
+        from stc_migration.adapters.translation.zoned_dashboard import compile_zones
+        from stc_migration.domain.workbook import normalize
+
+        root = ET.fromstring("""
+            <workbook>
+              <datasources><datasource name="ds">
+                <connection class="postgres"><relation type="table" table="[demo].[events]"/></connection>
+                <column name="[region]" datatype="string" role="dimension"/>
+                <column name="[Count]" datatype="integer" role="measure"><calculation formula="COUNT([region])"/></column>
+              </datasource></datasources>
+              <worksheets/>
+              <dashboards><dashboard name="Overview">
+                <size minwidth="600" maxwidth="600" minheight="200" maxheight="200"/>
+                <zones><zone/></zones>
+              </dashboard></dashboards>
+              <actions><action name="[Action_1]">
+                <activation auto-clear="true" type="on-select"/>
+                <source dashboard="Overview" worksheet="Controller"/>
+                <command command="tsc:tsl-filter">
+                  <param name="exclude" value="Controller"/>
+                  <param name="special-fields" value="all"/>
+                  <param name="target" value="Overview"/>
+                </command>
+              </action></actions>
+            </workbook>
+        """)
+        saved = []
+        for index, name in enumerate(("Controller", "Target A", "Target B")):
+            sheet = ET.SubElement(root.find("worksheets"), "worksheet", name=name)
+            table = ET.SubElement(sheet, "table")
+            ET.SubElement(table, "rows").text = "[ds].[none:region:nk]"
+            ET.SubElement(table, "cols").text = "[ds].[usr:Count:qk]"
+            pane = ET.SubElement(ET.SubElement(table, "panes"), "pane")
+            ET.SubElement(pane, "mark", {"class": "Bar"})
+            ET.SubElement(
+                root.find(".//zones/zone"),
+                "zone",
+                name=name,
+                x=str(index * 33000),
+                y="0",
+                w="33000",
+                h="100000",
+            )
+            if index:
+                f = ET.SubElement(
+                    table, "filter", {"class": "categorical", "column": "[ds].[Action (region)]"}
+                )
+                saved.append(
+                    ET.SubElement(
+                        f,
+                        "groupfilter",
+                        {
+                            "function": "member",
+                            "member": '"Central"',
+                            "level": "[region]",
+                            TABLEAU_USER + "ui-action-filter": "[Action_1]",
+                            TABLEAU_USER + "ui-domain": "database",
+                            TABLEAU_USER + "ui-enumeration": "inclusive",
+                            TABLEAU_USER + "ui-marker": "enumerate",
+                        },
+                    )
+                )
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "case.twb"
+
+            def compile_plan():
+                ET.ElementTree(root).write(path)
+                ir = asdict(normalize(parse_workbook(path)))
+                fields = {field["source_name"]: field["id"] for field in ir["fields"]}
+                model = {
+                    "published": True,
+                    "reconciliation_passed": True,
+                    "source_sha256": ir["source_sha256"],
+                    "model_id": "B" * 32,
+                    "attributes": [
+                        {"id": "C" * 32, "source_id": fields["[region]"], "datatype": "string"}
+                    ],
+                    "metrics": [{"id": "D" * 32, "source_id": fields["[Count]"], "name": "Count"}],
+                }
+                return compile_zones(path, model, "Overview", "A" * 32)
+
+            self.assertEqual(
+                compile_plan()["filters"],
+                [
+                    {
+                        "source_worksheet": "Controller",
+                        "targets": ["Target A", "Target B"],
+                        "clear": "show_all",
+                        "initial_member": "Central",
+                    }
+                ],
+            )
+            saved[-1].set("member", '"West"')
+            with self.assertRaisesRegex(ValueError, "must agree across all its targets"):
+                compile_plan()
+
     def test_dependency_translation_preserves_guard_and_minute_boundaries(self):
         rule = compile_dashboard_metric(source_ir(), "avg")
         self.assertEqual(rule["row_source_id"], "row")
         self.assertEqual(rule["required_timestamp_columns"], ["start", "end"])
         self.assertEqual(rule["rule"], "avg_guarded_minute_duration_v1")
+
+    def test_hour_boundary_metrics_use_the_workbook_parameter_domain(self):
+        ir = source_ir()
+        ir["parameters"] = [
+            {
+                "name": "Response Goal",
+                "source_name": "[Goal]",
+                "default": "12",
+                "datatype": "integer",
+                "domain_type": "list",
+                "members": [{"value": value} for value in ("6", "12", "18")],
+            }
+        ]
+        field = ir["fields"][3]
+        field["formula"] = 'AVG(DATEDIFF("hour", [start], [end]))'
+        mean = compile_dashboard_metric(ir, "avg")
+        self.assertEqual(mean["rule"], "avg_hour_boundaries_v1")
+        self.assertEqual(mean["required_timestamp_columns"], ["start", "end"])
+        self.assertIn(
+            """DATE_TRUNC('hour', "end") - DATE_TRUNC('hour', "start")""", mean["sql_expression"]
+        )
+
+        field["formula"] = (
+            'AVG(IF NOT ISNULL([end]) THEN IF DATEDIFF("hour", [start], [end]) '
+            "<= [Parameters].[Goal] THEN 1 ELSE 0 END END)"
+        )
+        opening = compile_dashboard_metric(ir, "avg")
+        self.assertEqual(opening["parameter"]["selected"], 12)
+        self.assertIn('CASE WHEN "end" IS NOT NULL', opening["sql_expression"])
+        alternate = compile_dashboard_metric(ir, "avg", parameter_values={"[Goal]": 18})
+        self.assertIn("<= 18 THEN 1.0 ELSE 0.0 END END", alternate["sql_expression"])
+        with self.assertRaisesRegex(ValueError, "outside the Tableau parameter domain"):
+            compile_dashboard_metric(ir, "avg", parameter_values={"[Goal]": 10})
+        field["formula"] = field["formula"].replace("ISNULL([end])", "ISNULL([start])")
+        with self.assertRaisesRegex(ValueError, "guard must use the end timestamp"):
+            compile_dashboard_metric(ir, "avg")
 
     def test_unrecognized_dependency_semantics_fail_closed(self):
         for formula in [

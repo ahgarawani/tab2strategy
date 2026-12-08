@@ -15,6 +15,10 @@ from stc_migration.adapters.tableau.workbook_xml import parse_workbook
 from stc_migration.domain.workbook import normalize
 from stc_migration.adapters.translation.semantic_compiler import compile_workbook
 
+# Where a live inventory refresh saves what Strategy holds. It is local to each
+# workspace, so a fresh clone has none and the inventory works offline.
+DEFAULT_STRATEGY_SNAPSHOT = "outputs/control/strategy-live-inventory.json"
+
 
 def uid(kind, source, name):
     return kind + ":" + sha256(json.dumps([source, name], sort_keys=True).encode()).hexdigest()[:20]
@@ -55,8 +59,13 @@ def latest_dashboard_attempts(root, sources):
     for path in (root / "outputs/workbook_runs").glob("*/result.json"):
         run = read(path)
         source_path = Path(run["source"])
-        if source_path.is_file() and source_path.is_relative_to(root):
-            sources.setdefault(source_path, {"provenance_role": "pipeline_run"})
+        if source_path.is_relative_to(root):
+            try:
+                source_path = source_path.resolve()
+                if source_path.is_relative_to(root) and source_path.is_file():
+                    sources.setdefault(source_path, {"provenance_role": "pipeline_run"})
+            except PermissionError:
+                pass
         for item in run["dashboards"]:
             key = (run["source_sha256"], item["dashboard"])
             record = {**item, "workbook_run": run["name"], "evidence": str(path.relative_to(root))}
@@ -138,6 +147,8 @@ class Control:
             }
             config = read(self.root / "config/migration_inventory.json", {})
             snapshot_path = config.get("strategy_snapshot")
+            if not snapshot_path and (self.root / DEFAULT_STRATEGY_SNAPSHOT).is_file():
+                snapshot_path = DEFAULT_STRATEGY_SNAPSHOT
             live = read(self.root / snapshot_path) if snapshot_path else None
             if snapshot_path and (
                 not live
@@ -176,20 +187,30 @@ class Control:
             for spec_path in (self.root / "outputs/runs").glob("*/spec.json"):
                 spec = read(spec_path, {})
                 original = Path(spec.get("source_original", ""))
-                snapshot = Path(spec.get("source_snapshot", ""))
-                if not snapshot.is_file() or not snapshot.resolve().is_relative_to(
-                    self.root / "outputs/runs"
-                ):
+                snapshot_name = Path(spec.get("source_snapshot") or "").name
+                expected_hash = spec.get("source_file_sha256", spec.get("source_sha256"))
+                local_source = spec_path.parent / "source"
+                snapshot = local_source / snapshot_name
+                try:
+                    snapshot = snapshot.resolve()
+                    if not snapshot.is_relative_to(local_source) or not snapshot.is_file():
+                        continue
+                    if expected_hash and sha256(snapshot.read_bytes()).hexdigest() != expected_hash:
+                        continue
+                except PermissionError:
                     continue
-                if (
-                    original.is_file()
-                    and original.resolve().is_relative_to(self.root)
-                    and sha256(original.read_bytes()).hexdigest()
-                    == spec.get("source_file_sha256", spec.get("source_sha256"))
-                ):
-                    path = original.resolve()
-                else:
-                    path = snapshot.resolve()
+                path = snapshot
+                if original.is_relative_to(self.root):
+                    try:
+                        original = original.resolve()
+                        if (
+                            original.is_relative_to(self.root)
+                            and original.is_file()
+                            and sha256(original.read_bytes()).hexdigest() == expected_hash
+                        ):
+                            path = original
+                    except PermissionError:
+                        pass
                 if path not in sources:
                     sources[path] = {"name": original.stem, "provenance_role": "pipeline_run"}
             attempts = latest_dashboard_attempts(self.root, sources)

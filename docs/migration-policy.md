@@ -28,6 +28,8 @@ Migration runs are deterministic: the same inputs always give the same result. A
 
 ## 4. Prove before accepting
 
-A run is accepted only when the saved Strategy objects return the same numbers as both the warehouse and a genuine Tableau export, within the profile's tolerances. Structure checks alone (for example, "the chart exists") are not acceptance.
+Full Tableau parity requires the saved Strategy objects to return the same numbers as the warehouse and a genuine Tableau reference within the profile's tolerances.
+
+While the Tableau source execution service is unavailable, a zoned run can qualify warehouse parity and Strategy interaction behavior. Compare the saved results with independent SQL for each tested state. Record the result with Tableau parity pending (`target_verified_source_or_parity_pending`). This is the project owner's decision: a genuine Tableau export needs Tableau Desktop, which does not fit full automation ([decision 2](decisions.md#2-prove-the-numbers-three-ways-with-a-genuine-tableau-export)). [Deferred source execution](roadmap.md#independent-tableau-reference-capture)
 
 See also: [Development guide: rules that protect the migration](development.md#rules-that-protect-the-migration) · [How to support a new calculation](how-to/support-a-new-calculation.md) · [How to add a chart type](how-to/add-a-chart-type.md)

@@ -13,6 +13,7 @@ import shutil
 import sys
 
 from stc_migration.adapters.environment import settings_file as env
+from stc_migration.adapters.strategy.settings import sources
 from stc_migration.workspace import DEFAULT_WORKSPACE
 
 OPTIONAL_GROUPS = ("strategy", "sds", "tableau")
@@ -279,6 +280,34 @@ def report(path, screen, only=None):
     return 0 if env.group_status(values, only or "warehouse")[0] else 1
 
 
+def profile_values(screen=None):
+    """Return what a migration profile sets over .env, and say so when a screen is given.
+
+    ./dev env edits .env only, so a person must know when ./migrate reads other files.
+    """
+    try:
+        base, profile, overrides = sources(DEFAULT_WORKSPACE)
+    except FileNotFoundError as error:
+        if screen:
+            screen.say(str(error), "bad")
+        return {}
+    if screen and base != DEFAULT_WORKSPACE / ".env":
+        screen.say(
+            f"Note: ./migrate reads {base.relative_to(DEFAULT_WORKSPACE)} instead of .env "
+            "(STC_MIGRATION_ENV_FILE). ./dev env edits .env only.",
+            "warn",
+        )
+    if screen and profile:
+        name = profile.relative_to(DEFAULT_WORKSPACE)
+        screen.say(
+            f"Note: {name} overrides {', '.join(sorted(overrides)) or 'nothing'}. "
+            f"Edit {name} to change those. See docs/operations.md, "
+            "'Configure a Strategy target profile'.",
+            "warn",
+        )
+    return overrides
+
+
 EXAMPLE_ROWS = 105
 
 
@@ -356,12 +385,18 @@ def main(argv=None):
         if setting is None or setting.is_secret:
             screen.say(f"{args.get} is unknown or secret; open .env to see it.", "bad")
             return 2
-        print(env.read(path).get(args.get) or setting.default)
+        values = env.read(path)
+        if args.file is None:
+            values.update(profile_values())
+        print(values.get(args.get) or setting.default)
         return 0
     if args.verify_warehouse:
         return verify_warehouse(env.read(path), screen)
     if args.check:
-        return report(path, screen, args.only)
+        code = report(path, screen, args.only)
+        if args.file is None:
+            profile_values(screen)
+        return code
     if args.generate:
         return non_interactive(path, screen)
     if not sys.stdin.isatty():
@@ -369,6 +404,8 @@ def main(argv=None):
             "./dev env asks questions, so it needs a terminal. Use --generate instead.", "bad"
         )
         return 2
+    if args.file is None:
+        profile_values(screen)
     try:
         return Wizard(path, screen).run(only=args.only, review=args.review)
     except (KeyboardInterrupt, EOFError):

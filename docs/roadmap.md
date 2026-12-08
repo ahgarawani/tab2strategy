@@ -26,13 +26,19 @@ flowchart LR
 
 The [support-a-new-calculation](how-to/support-a-new-calculation.md) and [add-a-chart-type](how-to/add-a-chart-type.md) how-tos show how coverage grows.
 
+### Independent Tableau reference capture
+
+Deferred until a Tableau Server or Cloud site is available with the source workbooks published and able to query their warehouse. At that point, automate source-side control replay and worksheet exports against a pinned workbook revision. A case should record the controls Tableau actually applied and the values each named worksheet returned.
+
+In the interim, use independent PostgreSQL queries and saved Strategy results to qualify zoned recipes. Check interaction behavior in the Strategy browser. Record this outcome as warehouse and Strategy interaction verification, with Tableau parity pending. The zoned route already supports warehouse reconciliation and selection-action checks. Other routes may still require supplied Tableau exports. [Acceptance policy](migration-policy.md#4-prove-before-accepting)
+
 ### The intermediate representation (IR)
 
 The IR (`extraction/workbook_ir.json`, built in `domain/workbook.py`) is sound for today's scope but not yet ready for wider coverage:
 
 1. **It is not the only way the code reads a workbook.** `dashboard_translation.py` and `zoned_dashboard.py` read the `.twb` XML again for panes, sorts, encodings and marks. A new Tableau feature must then be added in several places. *Next step:* move everything visual into the IR, and add an architecture test that forbids XML access outside `adapters/tableau/`.
 2. **Worksheets, dashboards and parameters are untyped dictionaries.** At least five modules read keys such as `sheet["mark_types"]` directly, so a renamed key breaks them silently. *Next step:* typed classes (Worksheet, Encoding, Filter, Sort, Zone, Parameter) and a JSON Schema for `workbook_ir.json`, checked when it is written and read.
-3. **Calculation rules live in three places** with separate rule names: `compile_workbook` (`domain/workbook.py`), `plan_model` (`adapters/strategy/deploy.py`) and `compile_dashboard_metric` (`adapters/translation/dashboard_translation.py`). Formulas are matched by whole-string regular expressions (`domain/formulas.py`). *Next step:* a small formula parser that produces an expression tree, and one rule registry that all three consult. This is the main obstacle to wider coverage.
+3. **Calculation rules live in three places** with separate rule names: `compile_workbook` (`domain/workbook.py`), `plan_model` (`adapters/strategy/deploy.py`) and `compile_dashboard_metric` (`domain/metric_rules.py`). Formulas are matched by whole-string regular expressions (`domain/formulas.py`). *Next step:* a small formula parser that produces an expression tree, and one rule registry that all three consult. This is the main obstacle to wider coverage.
 4. **IDs change when the workbook changes.** The workbook key is a hash of the file (`workbook_xml.py`), and field IDs and metric names derive from it. A new revision can therefore change generated metric names even when the formula stays the same. *Next step:* key on site, workbook ID and path, and record the revision separately.
 5. **IR and run-spec versions lack read-time checks.** The workbook IR and named run spec record their format versions. Their readers currently accept an unknown version. Review decisions and naming overrides already validate their own schema versions. *Next step:* refuse unknown versions and add one upgrade function per format change.
 6. **Unrecognized constructs are dropped silently.** *Next step:* keep an `unrecognized` list on each IR object, so coverage reports can count what was not understood.

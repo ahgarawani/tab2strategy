@@ -80,6 +80,7 @@ class MenuTests(unittest.TestCase):
     def test_action_form_emits_same_cli_and_never_executes_on_enter_alone(self):
         status = next(a for a in self.actions if a.command == "status")
         self.assertEqual(form(Screen([Keys.KEY_F5]), Keys, status, self.parser), ["status"])
+        self.assertEqual(form(Screen([7]), Keys, status, self.parser), ["status"])
         plan = next(a for a in self.actions if a.command == "plan")
         self.assertIsNone(form(Screen([Keys.KEY_F5, 27]), Keys, plan, self.parser))
         self.assertIsNone(form(Screen([27]), Keys, status, self.parser))

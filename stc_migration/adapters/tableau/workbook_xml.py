@@ -10,9 +10,61 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+from typing import NamedTuple
 
 MAX_TWB_BYTES = 12 * 1024 * 1024
 MAX_TWBX_BYTES = 120 * 1024 * 1024
+TABLEAU_USER = "{http://www.tableausoftware.com/xml/user}"
+
+
+class SavedActionFilter(NamedTuple):
+    action: str
+    datasource: str
+    column: str
+    member: str | None
+
+
+def saved_action_filter(node: ET.Element) -> SavedActionFilter | None:
+    """Read the cleared state or one text member of a Tableau action filter."""
+    column = re.fullmatch(r"\[([^\]]+)\]\.\[Action \(([^)]+)\)\]", node.get("column", ""))
+    if (
+        column is None
+        or node.get("class") != "categorical"
+        or set(node.attrib) != {"class", "column"}
+        or len(node) != 1
+    ):
+        return None
+    group = node[0]
+    action = group.get(TABLEAU_USER + "ui-action-filter")
+    if (
+        group.tag != "groupfilter"
+        or len(group)
+        or not action
+        or group.get("level") != f"[{column[2]}]"
+        or group.get(TABLEAU_USER + "ui-marker") != "enumerate"
+    ):
+        return None
+    common = {
+        "function",
+        "level",
+        TABLEAU_USER + "ui-action-filter",
+        TABLEAU_USER + "ui-enumeration",
+        TABLEAU_USER + "ui-marker",
+    }
+    enumeration = group.get(TABLEAU_USER + "ui-enumeration")
+    function = group.get("function")
+    if function == "level-members" and enumeration == "all" and set(group.attrib) == common:
+        return SavedActionFilter(action, column[1], column[2], None)
+    if (
+        function == "member"
+        and enumeration == "inclusive"
+        and group.get(TABLEAU_USER + "ui-domain") == "database"
+        and set(group.attrib) == common | {"member", TABLEAU_USER + "ui-domain"}
+    ):
+        literal = re.fullmatch(r'"([^"\\]+)"', group.get("member", ""))
+        if literal:
+            return SavedActionFilter(action, column[1], column[2], literal[1])
+    return None
 
 
 def _xml_content(path: Path) -> bytes:
@@ -89,6 +141,7 @@ def parse_workbook(path: str | Path) -> dict:
                     parameters.append(
                         {
                             "name": column.get("caption") or column.get("name"),
+                            "source_name": column.get("name"),
                             "default": column.get("value"),
                             "datatype": column.get("datatype"),
                             "domain_type": column.get("param-domain-type"),

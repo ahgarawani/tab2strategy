@@ -32,6 +32,7 @@ Review the physical source table, field identities, aggregation and selected das
 
 - A run in `needs_reference` can take an export later: `./migrate configure requests --tableau-export inputs/requests.tsv`, or `--validation PROFILE.json`.
 - For `needs_review`, inspect the exceptions, then correct the source or resolve the unsupported case. Use a new run name for revised inputs.
+- `./migrate plan-zoned` exits with 0 when its plan is ready to run, 3 when it needs review and 2 on an error. A plan that needs review is saved as `outputs/zoned_runs/<name>/review.json` and doesn't use up the run name.
 
 ## Execute and reconcile
 
@@ -55,6 +56,14 @@ The first execution verifies the existing model and reconciles its results. `res
 | Was the visual saved correctly? | Inspect the saved dashboard and report IDs, the reopened chart bindings, the versioned visual recipe and the reconciliation report. |
 | Can the result be accepted? | Record which checks passed. Layout, selectors, prompts, drilldown, user permissions and row-level security each need their own evidence when in scope. |
 
+### Qualify zoned interactions with SQL
+
+Use independent SQL to calculate the expected result for each state of the saved Strategy dashboard. Check the opening state in a fresh session. Then exercise the actual control, read its active value, confirm each intended visual changed as expected, and check that unrelated visuals stayed stable. Clear the selection and verify the restored results.
+
+When Tableau saves one text member consistently across the targets of a chart action, the preview lists it as the opening selection. Check it: select another member, then clear the selection. The controlling chart should keep its unfiltered context while every target responds. For a dashboard with a parameter control, test every parameter value. Also change the parameter while a member is selected, then clear the member and verify the parameter keeps its selected value.
+
+Record expected and actual group keys and values per visual, along with the selected controls. Keep Tableau parity pending until the same cases can be compared against a genuine Tableau reference. [Deferred reference capture](roadmap.md#independent-tableau-reference-capture)
+
 ## Diagnose, resume or revise
 
 | Situation | Action |
@@ -69,6 +78,22 @@ Run files live in `outputs/runs/<name>/`. `./migrate artifacts requests` lists t
 
 The mixed, SQL, workbook and zoned workflows have different prerequisites and stage sequences. Read the [route table](architecture.md#route-and-stage-selection) and the command's `--help` before choosing one. For error messages, see [Troubleshooting](troubleshooting.md).
 
+## Configure a Strategy target profile
+
+Keep authentication and PostgreSQL passwords in the ignored `.env` created by `./dev env`. Copy the [profile template](../config/migration-profile.env.example) to `.env.migration` and fill in the Strategy project, warehouse datasource, optional blank Grid template, and PostgreSQL database. Get the IDs from the project owner. Include the Library URL if the tenant differs from the one in your `.env`. The CLI and TUI workers use the same profile. Explicitly exported variables take precedence, then the selected profile, then `.env`. `./dev env` edits `.env` only; `./dev env --check` and `./migrate doctor` list which files are read and which settings the profile overrides.
+
+```bash
+cp config/migration-profile.env.example .env.migration
+# Fill in the target IDs before starting the UI.
+./migrate
+# Or select a different ignored profile for one session.
+STC_MIGRATION_PROFILE=.env.migration.sandbox ./migrate
+```
+
+Use `STC_MIGRATION_PROFILE=` to use the base configuration for one session. Set `STC_MIGRATION_ENV_FILE` in the profile or export it for the session if that target uses a separate credentials file. Keep both files local.
+
+For the zoned route, the selected project must already contain the published Mosaic model with the exact table binding. Place the corresponding reconciled model journals under `outputs/mosaic/`, with each model's `plan.json`, `deployment.json` and retained metric definitions together. Obtain them from the operator who onboarded and reconciled the model for this datasource. The blank template must be in the same project and contain one Grid and zero datasets.
+
 ## Using the terminal screen
 
 `./migrate` with no arguments opens a terminal screen with the same operations as the commands. Each form shows the equivalent command (F6), so you can repeat it in a script.
@@ -80,6 +105,8 @@ The mixed, SQL, workbook and zoned workflows have different prerequisites and st
 | D | Raw data of the selected item |
 | / | Filter the list (submit empty text to clear) |
 | N | New plan |
+| R | Refresh the current page. In Source inventory, sync local workbooks and evidence |
+| W | On a dashboard row in Source inventory, preview a zoned plan. On a workbook row, open the form to run eligible dashboards using native zoned plans |
 | G | Run or resume the selected run. **Writes to Strategy**; a confirmation screen comes first |
 | F2 | All operations, including debugging and tools |
 | F3 | Output of the last operation |
@@ -88,5 +115,11 @@ The mixed, SQL, workbook and zoned workflows have different prerequisites and st
 | ? / F1 | Keyboard help / reference help |
 | Esc | Back. At the top level it exits |
 | Q | Exit |
+
+To plan a zoned dashboard, open **Source inventory**, press **Enter** on the workbook, select its dashboard row and press **W**. Review the proposed binding and visuals. **Enter** on the preview writes to Strategy. **Esc** keeps the plan for later. If the model additions or dashboard controls still need qualification, the TUI lists the proposed changes in a read-only preview. Other missing rules or bindings appear as planning errors.
+
+To migrate one worksheet, open its workbook and dashboard in **Source inventory**. Select the worksheet and press **W**. After you confirm the preview, the zoned route creates a private Strategy dashboard with one visual. Worksheet-level filter and sort requirements still apply. Dashboard actions are outside the standalone worksheet scope. Saved values are checked against PostgreSQL. Compare them with a genuine Tableau export before claiming parity.
+
+To migrate a workbook, select its workbook row and press **W**. The form suggests a run name. Press **F5** or **Ctrl+G**. The confirmation shows the Strategy host, the project and the workbook's dashboards; press **Enter**, then type the run name to start. The TUI enables `run-workbook --zoned`. It runs eligible dashboards and reports the review reason for each unsupported page. Check **F3** for the outcome. Reuse the same run name to resume retained child plans. A saved dashboard whose native checks passed still needs independent Tableau parity evidence.
 
 Known rough edges are listed in [Gaps and next steps](roadmap.md#the-terminal-screen-tui).

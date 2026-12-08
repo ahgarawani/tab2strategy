@@ -8,6 +8,8 @@ import re
 from stc_migration.adapters.evidence.run_store import write
 
 ROOTS = ".mstrmojo-UnitContainer-root:visible"
+EMPTY_GRID = "Add 1 or more attributes and/or 1 or more metrics"
+DATA_LOAD_TIMEOUT = 90000
 GALLERY = {
     "kpi": ("KPI", "KPI"),
     "line": ("Line", "Line Chart"),
@@ -40,13 +42,19 @@ class ZonedEditor:
     def text(self, value):
         return self.page.get_by_text(value, exact=True).filter(visible=True).last
 
+    def wait_for_data(self):
+        self.expect(self.text("Loading Data...")).to_be_hidden(timeout=DATA_LOAD_TIMEOUT)
+
     def dataset(self, name):
         return self.page.locator(".item.unit:visible").filter(
             has=self.page.get_by_text(name, exact=True)
         )
 
     def named(self, name):
-        return self.roots.and_(self.page.get_by_role("group", name=name, exact=True))
+        # Library can hide the dashboard from the accessibility tree while a guide is open.
+        return self.roots.and_(
+            self.page.get_by_role("group", name=name, exact=True, include_hidden=True)
+        )
 
     def select(self, root):
         root.locator(".title-text .mstrmojo-EditableLabel:visible").first.click()
@@ -91,7 +99,10 @@ class ZonedEditor:
             value = f"{zone[key] / 1000:g}"
             field.fill(value)
             field.press("Enter")
-            self.expect(field).to_have_attribute("aria-valuenow", value)
+            # Some Library builds report position percentages to two decimal places.
+            rounded = f"{zone[key] / 1000:.2f}".rstrip("0").rstrip(".")
+            recorded_value = re.compile(rf"^(?:{re.escape(value)}|{re.escape(rounded)})$")
+            self.expect(field).to_have_attribute("aria-valuenow", recorded_value)
 
     def convert(self, root, visual):
         if visual == "grid":
@@ -118,22 +129,26 @@ class ZonedEditor:
             metric=chart["metric_id"],
             grain=chart["grain"],
         )
-        if index == 0:
-            self.select(self.roots.first)
-        else:
+        self.wait_for_data()
+        if index:
             self.page.locator(".insertVI:visible").click()
             gallery = self.page.get_by_role("dialog", name="Visualization Gallery")
             gallery.get_by_role("tab", name="Grid", exact=True).click()
             gallery.get_by_role("button", name="Grid", exact=True).click()
-            self.expect(self.roots).to_have_count(index + 1)
+            self.expect(self.roots).to_have_count(index + 1, timeout=DATA_LOAD_TIMEOUT)
             tip = self.page.get_by_role("checkbox", name=re.compile("show me again"))
             if tip.is_visible():
                 tip.check()
-        root = self.roots.and_(
-            self.page.get_by_role("group", name=re.compile(r"^Visualization \d+$"))
-        )
-        self.expect(root).to_have_count(1)
+        # The container can appear before the Grid finishes loading or gets a title.
+        root = self.roots.filter(has=self.page.get_by_text(EMPTY_GRID))
+        self.expect(root).to_have_count(1, timeout=DATA_LOAD_TIMEOUT)
         self.expect(root).to_have_attribute("aria-roledescription", "Grid")
+        self.expect(root).to_have_attribute(
+            "aria-label", re.compile(r".+"), timeout=DATA_LOAD_TIMEOUT
+        )
+        self.select(root)
+        # Binding data removes the empty-state text, so use the loaded title from here on.
+        root = self.named(root.get_attribute("aria-label"))
         if chart["attribute"]:
             name = chart["attribute"]["name"]
             if chart["grain"] == "month":
@@ -149,11 +164,9 @@ class ZonedEditor:
 
     def run(self):
         self.expect(self.roots).to_have_count(1)
-        self.expect(
-            self.roots.first.get_by_text(
-                "Add 1 or more attributes and/or 1 or more metrics", exact=True
-            )
-        ).to_be_visible()
+        self.expect(self.roots.first.get_by_text(EMPTY_GRID, exact=True)).to_be_visible(
+            timeout=DATA_LOAD_TIMEOUT
+        )
         self.step("enable_free_form_layout")
         self.page.locator(".toggleManualMode:visible").click()
         self.expect(self.text("Layers")).to_be_visible()
@@ -167,6 +180,7 @@ class ZonedEditor:
             self.create_month(name)
         for index, chart in enumerate(self.plan["charts"]):
             self.add_visual(chart, index)
+        self.wait_for_data()
         self.step("save_native_visuals")
         self.page.locator(".save-button:visible").click()
         self.expect(self.text("Saved Successfully")).to_be_visible()
@@ -181,12 +195,13 @@ class ZonedEditor:
 
     def add_headers(self):
         for block in self.plan["text"]:
+            self.wait_for_data()
             value = "".join(run["text"] for run in block["runs"])
             self.step("insert_source_text", value=value, zone=block["zone"])
             self.page.locator(".insertText:visible").click()
             self.text("Text").click()
             field = self.page.locator(".vi-doc-tf-value-text[contenteditable=true]:visible")
-            self.expect(field).to_have_count(1)
+            self.expect(field).to_have_count(1, timeout=DATA_LOAD_TIMEOUT)
             field.fill(value)
             root = self.roots.filter(has=field)
             name = root.get_attribute("aria-label")
@@ -196,6 +211,7 @@ class ZonedEditor:
     def wire_actions(self):
         titles = {c["source_worksheet"]: c["title"] for c in self.plan["charts"]}
         for action in self.plan["filters"]:
+            self.wait_for_data()
             controller = titles[action["source_worksheet"]]
             targets = [titles[sheet] for sheet in action["targets"]]
             self.step(
@@ -208,8 +224,33 @@ class ZonedEditor:
             for title in targets:
                 self.named(title).click(position={"x": 20, "y": 20})
             self.text("Apply").click()
+            if (member := action.get("initial_member")) is not None:
+                self.step("select_opening_member", source=controller, member=member)
+                self.click_bar(controller_root, member)
+
+    def click_bar(self, root, member, *, expected_count=None):
+        self.wait_for_data()
+        label = root.get_by_text(member, exact=True).first
+        self.expect(label).to_be_visible()
+        label_box = label.bounding_box()
+        bars = root.locator("rect.gm-shape-bar:visible")
+        if expected_count is None:
+            self.expect(bars.first).to_be_visible()
+        else:
+            self.expect(bars).to_have_count(expected_count)
+        label_mid = label_box["y"] + label_box["height"] / 2
+        matches = [
+            box
+            for bar in bars.all()
+            if (box := bar.bounding_box()) and box["y"] <= label_mid <= box["y"] + box["height"]
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one visible bar for filter member {member!r}")
+        mark = matches[0]
+        self.page.mouse.click(mark["x"] + mark["width"] / 2, mark["y"] + mark["height"] / 2)
 
     def save(self):
+        self.wait_for_data()
         self.step("save_dashboard")
         self.page.locator(".save-button:visible").click()
         self.expect(self.text("Saved Successfully")).to_be_visible()
@@ -220,6 +261,7 @@ class ZonedEditor:
             shortcut = {"n#,##0": "fixed", "n#,##0.0": "fixed", "p0.0%": "percentage"}.get(pattern)
             if not shortcut:
                 continue
+            self.wait_for_data()
             self.step("number_format", metric=name, source_pattern=pattern, shortcut=shortcut)
             self.dataset(name).click(button="right")
             self.text("Number Format").click()
@@ -244,6 +286,7 @@ class ZonedEditor:
             color = chart["color"]
             if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
                 raise ValueError("Expected an explicit RGB mark color")
+            self.wait_for_data()
             self.step("source_mark_color", title=chart["title"], color=color)
             set_graph_mark_color(self.page, self.named(chart["title"]), color)
 
@@ -296,16 +339,23 @@ class ZonedEditor:
             for name in action["targets"]
             if by_sheet[name]["grain"] == "total" and by_sheet[name]["number_format"] == "n#,##0"
         ]
-        target = max(
-            eligible,
-            key=lambda chart: len(
-                {
-                    case["visuals"][chart["title"]]["reference_total"]
-                    for label, case in report["actions"].items()
-                    if label != "all_members"
-                }
-            ),
-        )
+        initial_member = action.get("initial_member")
+
+        def score(chart):
+            values = [
+                Decimal(case["visuals"][chart["title"]]["reference_total"])
+                for case in report["actions"].values()
+            ]
+            opening = (
+                Decimal(
+                    report["actions"][initial_member]["visuals"][chart["title"]]["reference_total"]
+                )
+                if initial_member is not None
+                else None
+            )
+            return values.count(opening) == 1, len(set(values))
+
+        target = max(eligible, key=score)
         root = self.named(source["title"])
         card = self.named(target["title"])
         cases = {
@@ -322,44 +372,45 @@ class ZonedEditor:
                 r"(?<![\d.,])(?:" + "|".join(map(re.escape, sorted(values))) + r")(?![\d.,])"
             )
 
-        def click_mark(channel):
-            label = root.get_by_text(channel, exact=True).first
-            self.expect(label).to_be_visible()
-            label_box = label.bounding_box()
-            bars = root.locator("rect.gm-shape-bar:visible")
-            self.expect(bars).to_have_count(len(cases))
-            label_mid = label_box["y"] + label_box["height"] / 2
-            mark = min(
-                (bar.bounding_box() for bar in bars.all()),
-                key=lambda box: abs(box["y"] + box["height"] / 2 - label_mid),
-            )
-            self.page.mouse.click(mark["x"] + mark["width"] / 2, mark["y"] + mark["height"] / 2)
-
-        baseline = report["visuals"][target["title"]]["reference_total"]
-        default_pattern = visible_amount(Decimal(baseline))
+        baseline = report["actions"]["all_members"]["visuals"][target["title"]]["reference_total"]
+        clear_pattern = visible_amount(Decimal(baseline))
+        initial_value = baseline if initial_member is None else cases[initial_member]
+        opening_pattern = visible_amount(Decimal(initial_value))
         initial_values = [Decimal(baseline), *(Decimal(value) for value in cases.values())]
         self.expect(card).to_contain_text(
             re.compile("|".join(visible_amount(amount).pattern for amount in initial_values)),
             timeout=60000,
         )
         opening = card.inner_text()
-        if not default_pattern.search(opening):
-            active = [
-                name
-                for name, value in cases.items()
-                if visible_amount(Decimal(value)).search(opening)
-            ]
-            if len(active) != 1:
-                raise ValueError("The browser opened with an ambiguous saved chart selection")
-            click_mark(active[0])
-        self.expect(card).to_contain_text(default_pattern, timeout=20000)
+        if initial_member is not None:
+            if (
+                Decimal(initial_value) == Decimal(baseline)
+                or sum(Decimal(value) == Decimal(initial_value) for value in cases.values()) != 1
+            ):
+                raise ValueError("The browser KPI cannot distinguish the saved opening member")
+            if not opening_pattern.search(opening):
+                raise ValueError(f"The saved dashboard did not open with {initial_member!r}")
+            # Move away before clicking the opening member so a click cannot simply clear it.
+            ordered = [name for name in cases if name != initial_member] + [initial_member]
+        else:
+            if not clear_pattern.search(opening):
+                active = [
+                    name
+                    for name, value in cases.items()
+                    if visible_amount(Decimal(value)).search(opening)
+                ]
+                if len(active) != 1:
+                    raise ValueError("The browser opened with an ambiguous saved chart selection")
+                self.click_bar(root, active[0], expected_count=len(cases))
+            self.expect(card).to_contain_text(clear_pattern, timeout=20000)
+            ordered = list(cases)
         observed = {}
-        for channel, expected in cases.items():
-            click_mark(channel)
-            self.expect(card).to_contain_text(visible_amount(Decimal(expected)), timeout=20000)
-            observed[channel] = card.inner_text().splitlines()[-1]
-        click_mark(next(reversed(cases)))
-        self.expect(card).to_contain_text(default_pattern, timeout=20000)
+        for member in ordered:
+            self.click_bar(root, member, expected_count=len(cases))
+            self.expect(card).to_contain_text(visible_amount(Decimal(cases[member])), timeout=20000)
+            observed[member] = card.inner_text().splitlines()[-1]
+        self.click_bar(root, ordered[-1], expected_count=len(cases))
+        self.expect(card).to_contain_text(clear_pattern, timeout=20000)
         observed["clear"] = card.inner_text().splitlines()[-1]
         return {
             "passed": True,
@@ -367,6 +418,8 @@ class ZonedEditor:
             "plan_sha256": self.plan["plan_sha256"],
             "controller": source["title"],
             "observed_kpi": target["title"],
-            "reset_cached_selection": not bool(default_pattern.search(opening)),
+            "initial_member": initial_member,
+            "opening_kpi": opening.splitlines()[-1],
+            "reset_cached_selection": initial_member is None and not clear_pattern.search(opening),
             "values": observed,
         }

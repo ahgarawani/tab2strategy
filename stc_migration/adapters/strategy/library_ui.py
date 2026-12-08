@@ -10,6 +10,30 @@ from datetime import datetime, timezone
 from stc_migration.domain.visual_ir import instructions
 
 
+def check_browser():
+    """Verify that this account can launch the browser used by the authoring workers."""
+    from stc_migration.domain.errors import PipelineError
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as error:
+        raise PipelineError(
+            "Install the live dependencies for this user with ./dev setup --live."
+        ) from error
+
+    from playwright.sync_api import Error
+
+    try:
+        with sync_playwright() as playwright:
+            playwright.chromium.launch(headless=True).close()
+    except Error as error:
+        if "Executable doesn't exist" in str(error):
+            raise PipelineError(
+                "Chromium is missing for this user. Run .venv/bin/python -m playwright install chromium."
+            ) from error
+        raise PipelineError(f"Could not start Chromium: {str(error).splitlines()[0]}") from error
+
+
 def populate_template_grid(page, plan, output):
     """Populate the single empty grid left by the explicit template."""
     from playwright.sync_api import expect

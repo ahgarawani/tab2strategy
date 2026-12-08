@@ -13,7 +13,9 @@ from stc_migration.application.workbook_run import dashboard_sources
 from stc_migration.adapters.translation.zoned_dashboard import compile_zones, save_model_dashboard
 
 
-def model_bindings(root, source_file, inventory, page, datasource_id):
+def model_bindings(root, source_file, inventory, page, datasource_id, *, worksheet=None):
+    if worksheet is not None:
+        page = {**page, "worksheets": [worksheet]}
     _, sources = dashboard_sources(inventory, page)
     if len(sources) != 1:
         raise PipelineError("This route requires exactly one direct PostgreSQL datasource.")
@@ -35,6 +37,7 @@ def model_bindings(root, source_file, inventory, page, datasource_id):
         if field.datasource_id == source["id"]
     }
     matches = {}
+    rejected = set()
     for path in (root / "outputs/mosaic").glob("**/deployment.json"):
         prior = read(path)
         definition = path.with_name("plan.json")
@@ -73,8 +76,18 @@ def model_bindings(root, source_file, inventory, page, datasource_id):
         state = {**prior, "source_sha256": current, "attributes": attributes, "metrics": bound}
         reference = {**model, "source_sha256": current, "metrics": refs}
         try:
-            compile_zones(source_file, state, page["name"], "0" * 32)
-        except (ValueError, KeyError):
+            compile_zones(
+                source_file,
+                state,
+                page["name"],
+                "0" * 32,
+                worksheet=worksheet,
+                preview_only=True,
+            )
+        except ValueError as error:
+            rejected.add(str(error))
+            continue
+        except KeyError:
             continue
         matches[prior["model_id"]] = {
             "path": str(path.parent),
@@ -82,6 +95,8 @@ def model_bindings(root, source_file, inventory, page, datasource_id):
             "reference": reference,
             "table": source["table"],
         }
+    if not matches and len(rejected) == 1:
+        raise PipelineError(next(iter(rejected)))
     if len(matches) != 1:
         raise PipelineError(
             "Select a page whose physical fields and Tableau formulas match one reconciled Mosaic model."
@@ -117,7 +132,9 @@ def create_verified_dashboard(
         verified()
         folders = require(conn.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         folder = next(item["id"] for item in folders if item["name"] == "My Dashboards")
-        plan = compile_zones(source, model, spec["dashboard"], folder)
+        plan = compile_zones(
+            source, model, spec["dashboard"], folder, worksheet=spec.get("worksheet")
+        )
         if (plan["charts"], plan["filters"], plan["canvas"]) != (
             spec["charts"],
             spec["actions"],

@@ -7,9 +7,14 @@ import re
 import xml.etree.ElementTree as ET
 
 from stc_migration.domain.workbook import normalize
+from stc_migration.domain.metric_rules import compile_dashboard_metric, integer_list_parameter
 from stc_migration.adapters.strategy.dashboard import GridDeployment
 from stc_migration.adapters.strategy.model import GUID
-from stc_migration.adapters.tableau.workbook_xml import _xml_content, parse_workbook
+from stc_migration.adapters.tableau.workbook_xml import (
+    _xml_content,
+    parse_workbook,
+    saved_action_filter,
+)
 
 FIELD = re.compile(r"\[([^\]]+)\]\.\[(usr|none|tmn):([^:\]]+):(?:nk|qk)\]")
 
@@ -54,7 +59,7 @@ def page_fingerprints(source):
     return result
 
 
-def compile_zones(source, model, dashboard, folder):
+def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_only=False):
     inventory = parse_workbook(source)
     ir = asdict(normalize(inventory))
     if (
@@ -79,23 +84,48 @@ def compile_zones(source, model, dashboard, folder):
         raise ValueError("Fixed Tableau canvas required")
     worksheets = {s["name"]: s for s in ir["worksheets"]}
     fields = {(f["datasource_id"], f["source_name"].strip("[]")): f for f in ir["fields"]}
+    raw_worksheets = {node.get("name"): node for node in root.findall("./worksheets/worksheet")}
+    saved_filters = {}
     attrs = {a["source_id"]: a for a in model["attributes"]}
     metrics = {m["source_id"]: m for m in model["metrics"]}
     charts, text, dependencies = [], [], set()
+    parameters, missing_metrics, timestamp_month_axes = {}, {}, []
     for zone in page.findall("./zones/zone//zone"):
+        if worksheet is not None and zone.get("name") != worksheet:
+            continue
         sheet = worksheets.get(zone.get("name"))
         box = {key: int(zone.attrib[key]) for key in ("x", "y", "w", "h")}
+        if worksheet is not None:
+            box = {"x": 0, "y": 0, "w": 100000, "h": 100000}
         if not sheet:
+            if zone.get("type-v2") == "paramctrl":
+                reference = zone.get("param", "")
+                if reference.startswith("[Parameters]."):
+                    name = reference.removeprefix("[Parameters].")
+                    if name in parameters:
+                        raise ValueError(f"Duplicate Tableau dashboard controls for {name}")
+                    parameters[name] = {**integer_list_parameter(ir, name), "zone": box}
+                    continue
             if zone.get("type-v2") != "text":
-                raise ValueError("Unsupported non-worksheet Tableau zone")
+                raise ValueError(
+                    f"Unsupported Tableau dashboard zone: {zone.get('type-v2') or 'unknown'}"
+                )
             runs = [
                 {"text": run.text or "", "style": dict(run.attrib)}
                 for run in zone.findall(".//run")
             ]
             text.append({"zone": box, "runs": runs})
             continue
-        if sheet["filters"] or sheet["sorts"] or len(sheet["mark_types"]) != 1:
-            raise ValueError("Worksheet filters, sorts or composite marks require a qualified rule")
+        if sheet["filters"]:
+            source_filters = raw_worksheets[sheet["name"]].findall(".//filter")
+            saved = saved_action_filter(source_filters[0]) if len(source_filters) == 1 else None
+            if worksheet is not None or saved is None:
+                raise ValueError(f"Worksheet filter requires a qualified rule on {sheet['name']}")
+            saved_filters[sheet["name"]] = saved
+        if sheet["sorts"] or len(sheet["mark_types"]) != 1:
+            raise ValueError(
+                f"Sorts or composite marks require a qualified rule on {sheet['name']}"
+            )
         expressions = [sheet[key] or "" for key in ("rows_expression", "columns_expression")]
         row, col = (FIELD.fullmatch(expression) for expression in expressions)
         if any(raw and not field for raw, field in zip(expressions, (row, col), strict=True)):
@@ -128,13 +158,27 @@ def compile_zones(source, model, dashboard, folder):
             raise ValueError(f"Unqualified worksheet field binding on {sheet['name']}")
         source_id = measure[1]
         dependencies.add(source_id)
-        metric = metrics[fields[source_id, measure[3]]["id"]]
+        metric_id = fields[source_id, measure[3]]["id"]
+        metric = metrics.get(metric_id)
+        if metric is None:
+            if not preview_only or worksheet is not None or not ir["parameters"]:
+                raise ValueError(f"No reconciled Mosaic metric for {sheet['name']}")
+            reference = compile_dashboard_metric(ir, metric_id)
+            if reference["rule"] not in {"avg_hour_boundaries_v1", "fraction_within_hour_limit_v1"}:
+                raise ValueError(f"No reconciled Mosaic metric for {sheet['name']}")
+            missing_metrics[metric_id] = reference
+            metric = {**reference, "id": None}
         group = attrs[fields[source_id, attr[3]]["id"]] if attr else None
         grain = "month" if attr and attr[2] == "tmn" else "member" if attr else "total"
+        allowed_types = {"date"} if grain == "month" else {"string"}
+        if grain == "month" and preview_only and worksheet is None and ir["parameters"]:
+            allowed_types.add("datetime")
         if (visual in ("line", "area")) != (grain == "month") or (
-            group and group["datatype"] != ("date" if grain == "month" else "string")
+            group and group["datatype"] not in allowed_types
         ):
             raise ValueError(f"Unqualified target grain on {sheet['name']}")
+        if grain == "month" and group["datatype"] == "datetime":
+            timestamp_month_axes.append(sheet["name"])
         styles = [fmt for rule in sheet["styles"] for fmt in rule["formats"]]
         color = next((f["value"] for f in styles if f["attr"] == "mark-color"), None)
         number = next((f["value"] for f in styles if f["attr"] == "text-format"), None)
@@ -154,14 +198,16 @@ def compile_zones(source, model, dashboard, folder):
                 "number_format": number,
             }
         )
-    if len(dependencies) != 1 or len(charts) != len(page.findall(".//zone[@name]")):
+    expected_charts = 1 if worksheet is not None else len(page.findall(".//zone[@name]"))
+    if len(dependencies) != 1 or len(charts) != expected_charts:
         raise ValueError(
             "Expected a complete single-datasource dashboard with unique worksheet zones"
         )
     if len({c["title"] for c in charts}) != len(charts):
         raise ValueError("Target visual titles must be unique")
     filters = []
-    for action in root.findall("./actions/action"):
+    confirmed_filters = set()
+    for action in root.findall("./actions/action") if worksheet is None else ():
         action_source = action.find("source")
         if action_source is None or action_source.get("dashboard") != dashboard:
             continue
@@ -179,13 +225,35 @@ def compile_zones(source, model, dashboard, folder):
             or members[controller]["grain"] != "member"
         ):
             raise ValueError("Dashboard action requires a separate translation rule")
-        filters.append(
-            {
-                "source_worksheet": controller,
-                "targets": [name for name in members if name != controller],
-                "clear": "show_all",
-            }
-        )
+        targets = [name for name in members if name != controller]
+        rule = {"source_worksheet": controller, "targets": targets, "clear": "show_all"}
+        attribute = members[controller]["attribute"]
+        selections = {}
+        for target in targets:
+            saved = saved_filters.get(target)
+            if saved is None or saved.action != action.get("name"):
+                continue
+            field = fields.get((saved.datasource, saved.column))
+            if not field or attrs.get(field["id"]) != attribute:
+                raise ValueError(
+                    f"Saved Tableau action filter differs from the controller on {target}"
+                )
+            selections[target] = saved.member
+        selected = {value for value in selections.values() if value is not None}
+        if selected:
+            if len(set(selections.values())) != 1 or selections.keys() != set(targets):
+                raise ValueError(
+                    "The saved Tableau action selection must agree across all its targets."
+                )
+            if members[controller]["visualization"] != "horizontal_bar":
+                raise ValueError(
+                    "A saved Tableau action selection requires a horizontal bar controller."
+                )
+            rule["initial_member"] = selected.pop()
+        confirmed_filters.update(selections)
+        filters.append(rule)
+    if confirmed_filters != saved_filters.keys():
+        raise ValueError("A saved Tableau filter could not be matched to its dashboard action.")
     plan = {
         "revision": "zoned-mosaic-v1",
         "source_sha256": ir["source_sha256"],
@@ -199,6 +267,21 @@ def compile_zones(source, model, dashboard, folder):
         "target_mode": "mosaic",
         "consumes_mosaic_model": True,
     }
+    if worksheet is not None:
+        plan["qualification_scope"] = "worksheet_only"
+    if parameters or missing_metrics or timestamp_month_axes:
+        bound_parameters = {
+            m["parameter"]["source_name"] for m in missing_metrics.values() if m.get("parameter")
+        }
+        if not bound_parameters <= parameters.keys():
+            raise ValueError("The workbook metric parameter requires a dashboard selector.")
+        if not preview_only:
+            raise ValueError("Zoned model additions and dashboard selectors require qualification.")
+        plan["qualification"] = {
+            "parameters": list(parameters.values()),
+            "metrics": list(missing_metrics.values()),
+            "timestamp_month_axes": timestamp_month_axes,
+        }
     digest = sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
     return {**plan, "plan_sha256": digest, "name": f"{dashboard} - Tableau migration {digest[:8]}"}
 

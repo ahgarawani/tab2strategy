@@ -5,7 +5,7 @@ Does not execute the compiler's generated SQL. No LLM or chosen business mapping
 
 from collections import defaultdict
 from decimal import Decimal
-from stc_migration.adapters.translation.dashboard_translation import DURATION
+from stc_migration.domain.metric_rules import DURATION
 from stc_migration.domain.formulas import AGGREGATE
 
 

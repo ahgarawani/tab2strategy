@@ -1,6 +1,7 @@
 """Human-facing CLI for inventory, planned execution, evidence inspection and review."""
 
 from stc_migration.workspace import DEFAULT_WORKSPACE
+from stc_migration.adapters.strategy.settings import describe_sources, sources
 import argparse
 from stc_migration.adapters.execution.stage_plans import worker_command
 import importlib.util
@@ -135,9 +136,15 @@ def build_parser():
         "--semantic-evidence",
         help="Optional directory containing per-table semantic reconciliation evidence",
     )
+    workbook_run.add_argument(
+        "--zoned",
+        action="store_true",
+        help="Run eligible native zoned dashboards without a mixed profile",
+    )
     zoned_plan = sub.add_parser("plan-zoned", help="Preview a native dashboard migration offline")
     zoned_plan.add_argument("--source", required=True)
     zoned_plan.add_argument("--dashboard", required=True)
+    zoned_plan.add_argument("--worksheet", help="Plan one standalone worksheet from this dashboard")
     zoned_plan.add_argument("--name", required=True)
     zoned_run = sub.add_parser("run-zoned", help="Execute a saved native dashboard migration plan")
     zoned_run.add_argument("run", help="Saved zoned run name")
@@ -534,9 +541,11 @@ def doctor(root, console, pipeline, live):
         )
     checks.append(
         {
-            "check": ".env",
-            "available": (root / ".env").exists(),
-            "detail": "Local configuration file; values are never displayed. Create it with ./dev env",
+            "check": "Settings files",
+            "available": sources(root)[0].is_file(),
+            "detail": "Read in order: "
+            + "; ".join(describe_sources(root))
+            + ". Values are never displayed. Create .env with ./dev env",
         }
     )
     for key in [
@@ -584,6 +593,16 @@ def doctor(root, console, pipeline, live):
         }
     )
     if live:
+        from stc_migration.adapters.strategy.library_ui import check_browser
+
+        try:
+            check_browser()
+        except PipelineError as error:
+            checks.append({"check": "Chromium", "available": False, "detail": str(error)})
+        else:
+            checks.append(
+                {"check": "Chromium", "available": True, "detail": "Headless browser launched"}
+            )
         log = root / "outputs/control/doctor-live.log"
         code = pipeline.runner(
             worker_command("strategy_preflight"), log, lambda m: console.say(m, progress=True)
@@ -777,7 +796,9 @@ def main(argv=None, root=None):
             from stc_migration.interfaces.zoned_workflow import STAGE_SECONDS, plan_zoned, run_zoned
 
             if args.command == "plan-zoned":
-                result = plan_zoned(pipeline, args.source, args.dashboard, args.name)
+                result = plan_zoned(
+                    pipeline, args.source, args.dashboard, args.name, worksheet=args.worksheet
+                )
             else:
                 result = run_zoned(pipeline, args.run)
                 if result["status"] == "succeeded":
@@ -811,7 +832,12 @@ def main(argv=None, root=None):
                     console.say(item["description"] if isinstance(item, dict) else item)
                 if result.get("reason"):
                     console.say(result["reason"])
-            return 0 if result["status"] in ("planned", "succeeded") else 2
+                if result.get("review_path"):
+                    console.say("Review details: " + result["review_path"])
+            # 0: ready or done; 3: a plan that needs review; 2: an error or failed run.
+            if result["status"] in ("planned", "succeeded"):
+                return 0
+            return 3 if result["status"] == "needs_review" else 2
         if args.command == "run-workbook":
             from stc_migration.interfaces.workbook_run import run_workbook
 
@@ -821,6 +847,7 @@ def main(argv=None, root=None):
                 args.name,
                 read(pipeline.path(args.profiles)) if args.profiles else None,
                 args.semantic_evidence,
+                zoned=args.zoned,
             )
             engine = Control(root)
             engine.sync()

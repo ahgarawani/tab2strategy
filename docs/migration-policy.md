@@ -28,6 +28,8 @@ Migration runs are deterministic: the same inputs always give the same result. A
 
 An operator may supply the translation of one exact calculation, with values read from Tableau that its SQL must reproduce ([decision 1](decisions.md#1-fixed-rules-no-ai-no-guessing)). It is a recorded human decision, reviewed and committed like code, and its numbers are checked like a built-in rule's.
 
+Until the pipeline covers more, an AI agent may help fill its gaps, as a temporary exception ([decision 1](decisions.md#1-fixed-rules-no-ai-no-guessing), [Working with an AI agent](agents.md)). Agent-assisted work is always labelled as such, checked, and captured as something the deterministic pipeline reads. Translations and recipes made without Tableau's own numbers are provisional, never permanent rules.
+
 ## 4. Prove before accepting
 
 Full Tableau parity requires the saved Strategy objects to return the same numbers as the warehouse and a genuine Tableau reference within the profile's tolerances.

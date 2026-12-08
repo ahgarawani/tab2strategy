@@ -12,9 +12,9 @@ Every setting lives in one file, `.env`. Change it on the Settings tab of the te
 
 | Kind | Commands | Effect |
 | --- | --- | --- |
-| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `progress`, `supported`, `translate`, `translations`, `settings`, `artifacts`, `glossary`, `./dev test` | Use local files. Planning writes run artifacts under `outputs/`; `translate --save` writes `rules/metric_translations.json`. |
+| Offline | `assess`, `plan`, `inspect`, `status`, `runs`, `progress`, `supported`, `translate`, `translations`, `tableau-readings`, `import-extract` (preview), `settings`, `artifacts`, `glossary`, `./dev test` | Use local files. Planning writes run artifacts under `outputs/`; `translate --save` writes `rules/metric_translations.json`; `import-extract --apply` creates a database in the local warehouse. |
 | Live, read-only | `doctor --live`, `validate` | Contact Strategy to read and query. Nothing is created. |
-| Live, writes | `models --apply`, `run`, `resume`, `run-workbook`, `run-zoned`, `debug … step`, `debug … continue`, `debug … rerun` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
+| Live, writes | `models --apply`, `import-extract --datasource`, `run`, `resume`, `run-workbook`, `run-zoned`, `debug … step`, `debug … continue`, `debug … rerun` | **Create or change objects in the configured Strategy environment.** Check the plan and the target first. |
 
 `./migrate modes` prints this classification for every command.
 
@@ -41,6 +41,7 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 | Set up my Windows laptop | [Set up on Windows](docs/setup-windows.md) |
 | Try a first migration with the example workbook | [Tutorial](docs/tutorial.md) |
 | Plan, run, check or recover a real migration | [Operator guide](docs/operations.md) |
+| Use Claude Code or Codex with this repository | [Working with an AI agent](docs/agents.md) |
 | Set up my own Strategy project from scratch | [Set up your own Strategy instance](docs/own-instance.md) |
 | Connect Strategy Cloud to the warehouse | [Secure Data Service setup](docs/sds-setup.md) |
 | Fix an error message | [Troubleshooting](docs/troubleshooting.md) |

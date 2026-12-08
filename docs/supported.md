@@ -5,6 +5,7 @@ This is the list of what the tool can rebuild on its own today: the rules that t
 - **✓ Checked in Strategy**: Done in a real Strategy environment, and the numbers matched the warehouse.
 - **○ Preview only**: The tool shows it in a plan preview, but a run cannot do it yet. It needs a one-time check in Strategy first.
 - **◇ Operator translation**: A person's translation of this exact calculation. Its SQL reproduced values read from Tableau, but no checked model in this project uses it yet.
+- **△ Provisional translation**: A translation with no values from Tableau behind it, made to finish one migration. Models use it, but it is not a permanent rule until values read from Tableau confirm it.
 
 The same list is on the TUI's **Supported** tab and from `./migrate supported`. Both also show how often your own checked models and dashboards use each item.
 

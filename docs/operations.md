@@ -64,6 +64,34 @@ When Tableau saves one text member consistently across the targets of a chart ac
 
 Record expected and actual group keys and values per visual, along with the selected controls. Keep Tableau parity pending until the same cases can be compared against a genuine Tableau reference. [Deferred reference capture](roadmap.md#independent-tableau-reference-capture)
 
+## Import a packaged workbook's data
+
+A `.twbx` built on a Tableau extract carries its data as `.hyper` files, which the pipeline cannot read. `./migrate import-extract` copies that data into a PostgreSQL database of its own, in the local warehouse, so that Tableau Desktop, the pipeline and Strategy Cloud read the same rows. Each workbook gets its own database, as if it were a separate data source.
+
+```bash
+./migrate import-extract --source "inputs/Sales.twbx"              # preview: tables, columns, rows
+./migrate import-extract --source "inputs/Sales.twbx" --apply      # create the database, write the copy
+./migrate import-extract --source "inputs/Sales.twbx" --datasource # its Strategy datasource (writes)
+```
+
+- The preview lists the database (`wb_sales`), each table (`extract_data.<table>`) with its row count, and every column with its new name. Column names become plain (`Request ID` becomes `request_id`): the Mosaic rules need plain names.
+- `--apply` creates the database, copies every row, gives the three read-only users access, and compares the row count and the number of values in every column with the extract (✓ per table). It writes `inputs/Sales (PostgreSQL).twbx`: the same workbook, reading the database instead of the extract, with every field renamed to its new column and its original name kept as the caption, so Tableau Desktop shows the same names. `--replace` drops and reloads a database the tool created.
+- `--datasource` creates the database's own Strategy datasource, `STC_<database>_SDS`, through the SDS agent you already run ([SDS setup](sds-setup.md)). It writes to Strategy.
+
+From then on, work with the `(PostgreSQL)` copy. Every command on it uses its database and datasource automatically: the tool keeps the list in `outputs/warehouse/databases.json` and switches `PGDATABASE` and `STRATEGY_WAREHOUSE_DATASOURCE_ID` for that command only. In the TUI, select the `.twbx` on the **Workbooks** tab and press **I**.
+
+To open the copy in Tableau Desktop, connect to `localhost`, port `PGHOST_PORT`, as `poc_tableau_ro` with `TABLEAU_READER_PASSWORD` from `.env`. Numbers can differ slightly from the extract where Tableau's extract engine and PostgreSQL disagree, for example text comparisons, which are often case-insensitive in extracts and case-sensitive in PostgreSQL.
+
+## Capture Tableau's numbers
+
+`./migrate tableau-readings` gets the numbers Tableau showed from Tableau Desktop's own log, without a Tableau Server. Open the workbook (for a packaged one, its PostgreSQL copy) in Tableau Desktop and show each sheet once. Tableau logs the SQL it sends (`Documents/My Tableau Repository/Logs/log.txt`), which is its own compilation of the calculations:
+
+```bash
+./migrate tableau-readings --source "inputs/Sales (PostgreSQL).twbx" --log /path/to/log.txt --save
+```
+
+It runs those queries again, read-only, and marks ✓ each query whose replay returned the row count Tableau logged. `--save` keeps them in `outputs/tableau_readings/<workbook>/readings.json`, with Tableau's SQL and the values. Use the values as `--example` in a translation, with `--evidence tableau-log`. Table calculations (running totals, percent of total) are computed by Tableau after the query and are not in the log; read those in Tableau Desktop. The log is Tableau's own format and undocumented: if a real log yields no queries, keep it (never commit it) and report it.
+
 ## Translate a calculation yourself
 
 When `./migrate models` lists a calculation with **!** (*not converted*), no built-in rule covers it. You can record your own translation of that exact calculation. The tool then converts it wherever the same calculation appears, in any workbook, and checks its numbers like any other metric.
@@ -87,7 +115,7 @@ Check your translation against the warehouse. This reads the warehouse and write
   --strategy "STRATEGY FORMULA" --sql "SQL EXPRESSION" --example ":60.5" --example "priority=P1:59.4"
 ```
 
-When every example shows ✓, add `--reviewed-by "Your name" --reason "Why it is right" --save`. The translation goes into `rules/metric_translations.json`; commit that file to share it with the team. `./migrate models --apply` then creates the metric, and its numbers are compared with the warehouse group by group before the model counts as checked. `./migrate translations` lists the saved translations and `--remove ID` deletes one. In the TUI, press **F2** and choose *Translate a calculation yourself*.
+When every example shows ✓, add `--reviewed-by "Your name" --reason "Why it is right" --save`. Say where the values came from with `--evidence`: `tableau-desktop` (the default: read in Tableau Desktop) or `tableau-log` (from [Tableau's log](#capture-tableaus-numbers)). With `--evidence none` and no examples, the translation is saved as **provisional**: models use it, but it is not a permanent rule until values from Tableau confirm it (remove it and save it again with examples). The translation goes into `rules/metric_translations.json`; commit that file to share it with the team. `./migrate models --apply` then creates the metric, and its numbers are compared with the warehouse group by group before the model counts as checked. `./migrate translations` lists the saved translations and `--remove ID` deletes one. In the TUI, press **F2** and choose *Translate a calculation yourself*.
 
 Limits today:
 
@@ -139,6 +167,7 @@ Select a dashboard on the Workbooks tab, and the details pane shows the [seven m
 | R | Refresh the current tab. On Workbooks, sync local workbooks and evidence |
 | T | On Workbooks, show only one status |
 | W | On a dashboard row in Workbooks, preview a zoned plan. On a workbook row, open the form to run eligible dashboards using native zoned plans |
+| I | On a `.twbx` row in Workbooks, open the form to import its extract data (`./migrate import-extract`) |
 | M | On a workbook row in Workbooks, open the form to preview, then create, its Mosaic models (`./migrate models`) |
 | G | Run or resume the selected run. **Writes to Strategy**; a confirmation screen comes first |
 | F2 | All operations, including debugging and tools |

@@ -15,19 +15,29 @@ from pathlib import Path
 CHECKED = "checked"
 PREVIEW = "preview"
 OPERATOR = "operator"
+PROVISIONAL = "provisional"
 
 STATUS_LABELS = {
     CHECKED: "✓ Checked in Strategy",
     PREVIEW: "○ Preview only",
     OPERATOR: "◇ Operator translation",
+    PROVISIONAL: "△ Provisional translation",
 }
-STATUS_SHORT = {CHECKED: "✓ Checked", PREVIEW: "○ Preview", OPERATOR: "◇ Operator"}
+STATUS_SHORT = {
+    CHECKED: "✓ Checked",
+    PREVIEW: "○ Preview",
+    OPERATOR: "◇ Operator",
+    PROVISIONAL: "△ Provisional",
+}
 STATUS_EXPLAINED = {
     CHECKED: "Done in a real Strategy environment, and the numbers matched the warehouse.",
     PREVIEW: "The tool shows it in a plan preview, but a run cannot do it yet. It needs a "
     "one-time check in Strategy first.",
     OPERATOR: "A person's translation of this exact calculation. Its SQL reproduced values "
     "read from Tableau, but no checked model in this project uses it yet.",
+    PROVISIONAL: "A translation with no values from Tableau behind it, made to finish one "
+    "migration. Models use it, but it is not a permanent rule until values read from Tableau "
+    "confirm it.",
 }
 AREAS = {
     "mosaic-new": "Mosaic, new model",
@@ -392,7 +402,11 @@ def supported(root, area=None):
             + ", ".join(f"{c} ({d})" for c, d in t["columns"].items())
             + f". Matched {len(t['examples'])} value(s) read from Tableau. "
             + f"Reviewed by {t['reviewed_by']}: {t['reason']}",
-            CHECKED if used["mosaic-operator", t["id"]] else OPERATOR,
+            PROVISIONAL
+            if t.get("provisional")
+            else CHECKED
+            if used["mosaic-operator", t["id"]]
+            else OPERATOR,
             "rules/metric_translations.json",
         )
         for t in sorted(load().values(), key=lambda t: t["id"])
@@ -464,6 +478,7 @@ def markdown():
         f"- **{STATUS_LABELS[CHECKED]}**: {STATUS_EXPLAINED[CHECKED]}",
         f"- **{STATUS_LABELS[PREVIEW]}**: {STATUS_EXPLAINED[PREVIEW]}",
         f"- **{STATUS_LABELS[OPERATOR]}**: {STATUS_EXPLAINED[OPERATOR]}",
+        f"- **{STATUS_LABELS[PROVISIONAL]}**: {STATUS_EXPLAINED[PROVISIONAL]}",
         "",
         "The same list is on the TUI's **Supported** tab and from `./migrate supported`. "
         "Both also show how often your own checked models and dashboards use each item.",

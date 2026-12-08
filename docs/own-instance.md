@@ -36,7 +36,7 @@ It creates (or reuses) the Strategy datasource that reaches your warehouse throu
 
 ## 3. Add your workbooks
 
-Copy the `.twb` or `.twbx` files into `inputs/`, then press **R** on the Workbooks tab, or run `./migrate sync`. Models can be created only for workbooks that read PostgreSQL tables directly; a workbook built on an extract (`.hyper`) cannot be used this way.
+Copy the `.twb` or `.twbx` files into `inputs/`, then press **R** on the Workbooks tab, or run `./migrate sync`. Models can be created only for workbooks that read PostgreSQL tables directly. For a workbook built on an extract, [import its data](operations.md#import-a-packaged-workbooks-data) first and use the `(PostgreSQL)` copy it writes.
 
 ## 4. Create the blank dashboard template
 

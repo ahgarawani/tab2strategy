@@ -375,12 +375,33 @@ def build_parser():
     translate.add_argument(
         "--type", choices=("decimal", "integer"), default="decimal", help="The metric's type"
     )
+    translate.add_argument(
+        "--evidence",
+        choices=("tableau-desktop", "tableau-log", "none"),
+        default="tableau-desktop",
+        help="Where the --example values come from: read in Tableau Desktop, replayed from "
+        "Tableau's log (./migrate tableau-readings), or none. Without Tableau evidence the "
+        "translation is provisional: used, but never a permanent rule",
+    )
     translate.add_argument("--reviewed-by", help="Your name, recorded with the translation")
     translate.add_argument("--reason", help="Why this translation is right, in a sentence")
     translate.add_argument(
         "--save",
         action="store_true",
         help="Save it to rules/metric_translations.json when every example matches",
+    )
+    readings = sub.add_parser(
+        "tableau-readings",
+        help="Replay the SQL Tableau Desktop logged for a workbook, to get Tableau's numbers",
+    )
+    readings.add_argument("--source", required=True, help="The workbook Tableau Desktop opened")
+    readings.add_argument(
+        "--log",
+        required=True,
+        help="Tableau Desktop's log: Documents/My Tableau Repository/Logs/log.txt",
+    )
+    readings.add_argument(
+        "--save", action="store_true", help="Save them under outputs/tableau_readings/"
     )
     translations = sub.add_parser(
         "translations", help="List the saved operator translations, or remove one"
@@ -1039,9 +1060,17 @@ def translate_command(root, console, args):
             f"{mark} {where}: Tableau {result['tableau']}, warehouse {result['warehouse']}"
         )
     passed = bool(results) and all(r["passed"] for r in results)
+    provisional = args.evidence == "none"
+    if provisional:
+        lines.append(
+            "Without Tableau evidence this translation is provisional: models use it, but it "
+            "is never a permanent rule."
+        )
     if not args.save:
-        if not results:
+        if not results and not provisional:
             return finish(0, "Checked the text only. Add --example with values read from Tableau.")
+        if not results:
+            return finish(0, "Nothing saved. Add --reviewed-by, --reason and --save to keep it.")
         return finish(
             0 if passed else 1,
             "Nothing saved. Add --reviewed-by, --reason and --save to keep it."
@@ -1053,13 +1082,15 @@ def translate_command(root, console, args):
         for flag, value in (("--reviewed-by", args.reviewed_by), ("--reason", args.reason))
         if not (value or "").strip()
     ]
-    if existing or missing or not passed:
+    if existing or missing or not (passed or (provisional and not results)):
         reason = (
             "it is already translated"
             if existing
             else f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing"
             if missing
             else "every --example must match Tableau"
+            if results
+            else "give at least one --example read from Tableau, or --evidence none"
         )
         return finish(1, f"Not saved: {reason}.")
     new = ot.entry(
@@ -1074,6 +1105,8 @@ def translate_command(root, console, args):
         args.reason,
         {t["id"] for t in saved.values()},
     )
+    new["evidence"] = args.evidence
+    new["provisional"] = provisional
     saved[new["formula_sha256"]] = new
     ot.save(saved)
     report["saved"] = new["id"]
@@ -1083,6 +1116,86 @@ def translate_command(root, console, args):
         "./migrate models now converts this calculation. Strategy's numbers are checked "
         "against the warehouse when the model is created (--apply).",
     )
+
+
+def tableau_readings_command(root, console, args):
+    """Find the SQL Tableau Desktop logged for a workbook's tables and run it again."""
+    from datetime import date
+
+    from stc_migration.adapters.tableau import query_log
+    from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+
+    source = workbook_path(root, args.source)
+    log = Path(args.log).expanduser()
+    if not log.is_file():
+        raise PipelineError(f"No log at {args.log}.")
+    tables = sorted(
+        {
+            s["table"]
+            for s in parse_workbook(source)["datasources"]
+            if s["connection"].get("class") == "postgres" and s["table"]
+        }
+    )
+    if not tables:
+        raise PipelineError(
+            "The workbook reads no PostgreSQL table. For a packaged workbook, import its data "
+            "and open the (PostgreSQL) copy in Tableau Desktop."
+        )
+    with open(log, encoding="utf-8", errors="replace") as lines:
+        found = query_log.queries(lines, tables)
+    settings = credentials(root)
+    readings = query_log.replay(query_log.runner(settings), found)
+    matched = sum(1 for r in readings if r["matches_log"])
+    report = {
+        "workbook": source.name,
+        "database": settings.get("PGDATABASE"),
+        "tables": tables,
+        "log_sha256": query_log.digest(log),
+        "captured": date.today().isoformat(),
+        "queries": readings,
+    }
+    lines_out = [
+        f"{len(found)} quer{'y' if len(found) == 1 else 'ies'} Tableau sent for "
+        + ", ".join(tables)
+        + f"; {matched} replayed with the row count Tableau logged."
+    ]
+    for reading in readings:
+        mark = (
+            "✓"
+            if reading["matches_log"]
+            else "?"
+            if reading["matches_log"] is None and not reading.get("error")
+            else "✗"
+        )
+        detail = (
+            reading.get("error")
+            or reading.get("skipped")
+            or (
+                f"{reading['replayed_rows']} rows"
+                + (
+                    ""
+                    if reading["logged_rows"] is None
+                    else f", Tableau logged {reading['logged_rows']}"
+                )
+            )
+        )
+        lines_out.append(f"{mark} {' '.join(reading['sql'].split())[:110]} — {detail}")
+    if not found:
+        lines_out.append(
+            "Open the workbook in Tableau Desktop, show each sheet once, then run this again "
+            "with the newest log."
+        )
+    if args.save and found:
+        folder = root / "outputs/tableau_readings" / source.stem
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "readings.json").write_text(json.dumps(report, indent=2) + "\n")
+        lines_out.append(f"Saved: {(folder / 'readings.json').relative_to(root)}")
+    if console.json_mode:
+        console.emit({**report, "messages": lines_out})
+    else:
+        for line in lines_out:
+            console.say(line)
+    return 0 if found and matched == len(found) else 1
 
 
 def translations_command(root, console, args):
@@ -1110,12 +1223,13 @@ def translations_command(root, console, args):
         console.say("No operator translations yet. Add one with ./migrate translate.", "muted")
         return 0
     console.table(
-        ["ID", "NAME", "TABLEAU", "REVIEWED BY", "IN YOUR WORK"],
+        ["ID", "NAME", "TABLEAU", "EVIDENCE", "REVIEWED BY", "IN YOUR WORK"],
         [
             (
-                t["id"],
+                t["id"] + (" (provisional)" if t.get("provisional") else ""),
                 t["name"],
                 t["tableau_formula"],
+                t.get("evidence", "tableau-desktop"),
                 t["reviewed_by"],
                 str(used["mosaic-operator", t["id"]] or "—"),
             )
@@ -1820,6 +1934,8 @@ def _main(argv=None, root=None):
             return translate_command(root, console, args)
         elif args.command == "translations":
             return translations_command(root, console, args)
+        elif args.command == "tableau-readings":
+            return tableau_readings_command(root, console, args)
         elif args.command == "supported":
             return supported_command(root, console, args)
         elif args.command == "settings":

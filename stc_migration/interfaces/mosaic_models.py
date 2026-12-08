@@ -209,7 +209,14 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
                 "tableau": m["source_formula"],
                 "strategy": m["formula"],
                 "rule": rule_name(m["source_formula"].strip())
-                or "translation " + find(m["source_formula"])["id"],
+                or (
+                    (
+                        "provisional translation "
+                        if find(m["source_formula"]).get("provisional")
+                        else "translation "
+                    )
+                    + find(m["source_formula"])["id"]
+                ),
             }
             for m in plan["metrics"]
         ]
@@ -373,7 +380,7 @@ def preview_lines(result, apply=False):
         )
         lines += ["  " + n for n in entry["notes"]]
         for m in entry["metrics"]:
-            mine = f" (your {m['rule']})" if m["rule"].startswith("translation ") else ""
+            mine = f" (your {m['rule']})" if "translation " in m["rule"] else ""
             lines.append(f"  ✓ {m['name']}: {_short(m['tableau'])}{mine}")
         lines += _review_lines(entry)
         lines.append("")

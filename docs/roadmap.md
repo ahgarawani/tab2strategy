@@ -17,7 +17,7 @@ flowchart LR
 
 | Area | Today | Missing |
 | --- | --- | --- |
-| Sources | One direct PostgreSQL `schema.table` | Joins, custom SQL, several data sources per workbook, extracts, other databases |
+| Sources | One direct PostgreSQL `schema.table`; extracts in a .twbx are [imported](operations.md#import-a-packaged-workbooks-data) into a database per workbook | Joins and multi-table extracts in one model, custom SQL, several data sources per workbook, other databases |
 | Calculations | Mosaic metrics: `COUNT`, `COUNTD`, `SUM`, `AVG`, totals divided or subtracted, a total divided by a number, rows with one text value ([list](supported.md)) | Nested expressions, `IF`/`CASE` in general, date functions, level-of-detail (`{FIXED …}`), table calculations; the two hour rules need a check in Strategy. Operators can [translate one exact calculation](operations.md#translate-a-calculation-yourself) meanwhile; [reusable rules](#reusable-calculation-rules) are next |
 | Default route | One unfiltered horizontal bar with `COUNT` of a text column, on an existing Mosaic model | Other aggregates on Mosaic (blocked by vendor behaviour, [decision 8](decisions.md#8-a-deliberately-narrow-default-route-count-on-one-horizontal-bar)), filters, sorts, colours, several charts per dashboard |
 | Charts | Seven recipes on the dashboard-layout route: single number, table, horizontal and vertical bar, line, area and pie, in a fixed layout, with click-to-filter and saved selections ([list](supported.md)) | Sorted or combined charts, other mark types and maps, other filters and actions; parameter controls are preview only |
@@ -25,6 +25,14 @@ flowchart LR
 | Scale | One dashboard per run, local files | Reading workbooks from Tableau Server in bulk, estate batches, scheduling |
 
 The [support-a-new-calculation](how-to/support-a-new-calculation.md) and [add-a-chart-type](how-to/add-a-chart-type.md) how-tos show how coverage grows.
+
+### Mosaic schema modeling
+
+**Gap.** `./migrate models` creates one model per table, with an attribute per column and the metrics the rules or translations cover. It does not model several tables in one model, keys, relationships (the joins of a workbook or the foreign keys of a database), hierarchies, or calculated attributes (Tableau's calculated dimensions: labels, buckets, groups). Until it does, the agent skill `stc-model-schema-in-mosaic` builds such models by hand and records each one as `outputs/mosaic_specs/<database>/model.json`. A schema-modeling module should read the database's schema and the workbook's relationships, produce that same spec deterministically, create the model through the REST API, and check every table and relationship against the warehouse; the recorded specs are its test cases.
+
+### Tableau's readings
+
+**Partly done.** `./migrate tableau-readings` replays the SQL Tableau Desktop logged ([Capture Tableau's numbers](operations.md#capture-tableaus-numbers)). Still missing: a check of the reader against real Tableau Desktop logs from several versions (it was built from the known event format, without a real log); readings for table calculations and other work Tableau does after the query; matching each logged query to its worksheet automatically; and, once a Tableau Server licence exists, [reference capture](#independent-tableau-reference-capture) without Tableau Desktop.
 
 ### Reusable calculation rules
 

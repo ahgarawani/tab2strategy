@@ -65,6 +65,33 @@ def summarize(endpoint, data):
     return result
 
 
+def project_status(conn, project_id):
+    """Whether the configured project is visible to this account and loaded."""
+    from mstrio.server import Environment
+
+    visible = {
+        p.get("id"): p.get("name") for p in Environment(conn).list_projects(to_dictionary=True)
+    }
+    loaded = False
+    for node in Environment(conn).list_nodes():
+        for project in node.get("projects", []):
+            if project.get("id") == project_id and project.get("status") == "loaded":
+                loaded = True
+    problem = None
+    if project_id not in visible:
+        problem = (
+            f"this account cannot see project {project_id}; it sees "
+            + (", ".join(f"{n} ({i})" for i, n in visible.items()) or "no projects")
+            + ". Check STRATEGY_PROJECT_ID on the Settings tab."
+        )
+    elif not loaded:
+        problem = (
+            f"project {visible[project_id]} is not loaded on any Intelligence Server; "
+            "open it in Strategy Library to load it, or ask the administrator."
+        )
+    return {"id": project_id, "name": visible.get(project_id), "loaded": loaded, "problem": problem}
+
+
 def strategy_preflight():
     settings = load_settings()
     conn = connection(settings)
@@ -77,6 +104,7 @@ def strategy_preflight():
     ]
     report = {"scope": "read-only preflight; no target object writes", "results": {}}
     try:
+        report["project"] = project_status(conn, settings["STRATEGY_PROJECT_ID"])
         for endpoint in endpoints:
             response = conn.get(endpoint=endpoint)
             item = {"status": response.status_code}
@@ -94,3 +122,5 @@ def strategy_preflight():
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
+    if report["project"]["problem"]:
+        raise SystemExit("Strategy project check failed: " + report["project"]["problem"])

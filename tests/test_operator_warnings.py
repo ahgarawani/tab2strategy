@@ -18,11 +18,15 @@ GOOD = (
 
 
 class OperatorWarningTests(TestCase):
-    def check(self, env_text=GOOD, environ=None, listening=True, model=True, workbook=True):
+    def check(
+        self, env_text=GOOD, environ=None, listening=True, model=True, workbook=True, files=None
+    ):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             if env_text is not None:
                 (root / ".env").write_text(env_text)
+            for name, text in (files or {}).items():
+                (root / name).write_text(text)
             if workbook:
                 (root / "inputs").mkdir()
                 (root / "inputs/a.twb").write_text("<workbook/>")
@@ -72,3 +76,13 @@ class OperatorWarningTests(TestCase):
     def test_exported_values_that_replace_the_file_are_named(self):
         found = self.check(environ={"STRATEGY_PROJECT_ID": "D" * 32})
         self.assertIn("Project ID", found["exported"]["problem"])
+
+    def test_a_leftover_profile_that_disagrees_is_reported(self):
+        other = "STRATEGY_PROJECT_ID=" + "D" * 32 + "
+"
+        found = self.check(files={".env.migration": other})
+        self.assertEqual(found["legacy-profile"]["severity"], "blocking")
+        self.assertIn("Project ID", found["legacy-profile"]["problem"])
+        same = "STRATEGY_PROJECT_ID=" + "A" * 32 + "
+"
+        self.assertNotIn("legacy-profile", self.check(files={".env.migration": same}))

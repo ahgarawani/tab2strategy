@@ -239,6 +239,27 @@ def operator_warnings(root, environ=None):
                 "Close this terminal, or unset them, if that is not intended.",
             )
         )
+    legacy = Path(root) / ".env.migration"
+    if legacy.is_file():
+        old = settings_file.read(legacy)
+        differ = sorted(
+            settings_file.LABELS[k]
+            for k in settings_file.BY_KEY
+            if old.get(k) and old[k] != values.get(k)
+        )
+        if differ:
+            found.append(
+                _warning(
+                    "legacy-profile",
+                    BLOCKING,
+                    ".env.migration is no longer read, and it disagrees with .env on: "
+                    + ", ".join(differ)
+                    + ".",
+                    "Runs use the values in .env, which may be another Strategy project.",
+                    "Copy the values you want into .env on the Settings tab, then delete "
+                    ".env.migration.",
+                )
+            )
     found.sort(key=lambda w: w["severity"] != BLOCKING)
     return found
 

@@ -641,11 +641,22 @@ def doctor(root, console, pipeline, live):
         code = pipeline.runner(
             worker_command("strategy_preflight"), log, lambda m: console.say(m, progress=True)
         )
+        reason = None
+        if code:
+            # Name the cause when the worker gave one, such as the wrong project.
+            lines = (
+                log.read_text(encoding="utf-8", errors="replace").splitlines()
+                if log.exists()
+                else []
+            )
+            reason = next(
+                (x for x in reversed(lines) if x.startswith("Strategy project check")), None
+            )
         checks.append(
             {
                 "check": "Live Strategy discovery",
                 "available": code == 0,
-                "detail": "Read-only discovery; see " + str(log),
+                "detail": (reason + " Log: " if reason else "Read-only discovery; see ") + str(log),
             }
         )
     from stc_migration.interfaces.operator_warnings import BLOCKING, operator_warnings

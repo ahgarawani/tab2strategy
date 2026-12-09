@@ -15,8 +15,9 @@ from stc_migration.adapters.strategy.model import require
 from stc_migration.adapters.strategy.query import canonical_frame
 
 
-# Reads of a visual whose query returned nothing, and the pause before the next.
-VISUAL_ATTEMPTS = 4
+# Sessions tried for a visual whose live query returned nothing, and the pause
+# before opening the next.
+VISUAL_ATTEMPTS = 6
 VISUAL_RETRY_SECONDS = 5
 
 
@@ -127,10 +128,27 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
         if set(charts) != {c["title"] for c in plan["charts"]}:
             raise ValueError("The saved dashboard must contain each source visual")
         endpoint = f"/api/dossiers/{did}/instances"
-        mid = require(
-            conn.post(endpoint=endpoint, json={"persistViewState": False}, timeout=180), {201}
-        ).json()["mid"]
-        filter_path = f"{endpoint}/{mid}/filters"
+
+        def open_session():
+            return require(
+                conn.post(endpoint=endpoint, json={"persistViewState": False}, timeout=180),
+                {201},
+            ).json()["mid"]
+
+        # The open dashboard session and the filter selection last applied to it.
+        session = {"mid": open_session(), "selection": None}
+
+        def apply_selection(selection):
+            require(
+                conn.put(
+                    endpoint=f"{endpoint}/{session['mid']}/filters",
+                    timeout=120,
+                    json=selection,
+                ),
+                {204},
+            )
+            session["selection"] = selection
+
         types = {
             "kpi": "kpi",
             "line": "line_chart",
@@ -152,17 +170,25 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
 
             def visual_data(title):
                 chapter, visual = charts[title]
-                path = f"/api/v2/dossiers/{did}/instances/{mid}/chapters/{chapter}/visualizations/{visual['key']}"
-                # A live model's query can fail for want of an SDS tunnel when the
-                # instance runs every visual at once; the visual then comes back with no
-                # definition or data. Reading it again runs its query again.
+                # A live model's query can fail for want of an SDS tunnel when a session
+                # runs every visual at once; the visual then comes back with no definition
+                # or data, and stays so in that session. Open another session, with the
+                # same selection, and read it there.
                 for attempt in range(VISUAL_ATTEMPTS):
+                    path = (
+                        f"/api/v2/dossiers/{did}/instances/{session['mid']}"
+                        f"/chapters/{chapter}/visualizations/{visual['key']}"
+                    )
                     payload = require(
                         conn.get(endpoint=path, params={"limit": 1000}, timeout=120), {200}
                     ).json()
                     if "definition" in payload and "data" in payload:
                         return payload
-                    time.sleep(VISUAL_RETRY_SECONDS * (attempt + 1))
+                    time.sleep(VISUAL_RETRY_SECONDS)
+                    selection = session["selection"]
+                    session["mid"] = open_session()
+                    if selection is not None:
+                        apply_selection(selection)
                 return payload
 
             def compare_chart(chart, payload, selection=None):
@@ -300,18 +326,13 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                             "selectionStatus": "included",
                             "expression": expression,
                         }
-                        require(
-                            conn.put(
-                                endpoint=filter_path,
-                                timeout=120,
-                                json=[
-                                    {
-                                        "visualizationKey": selector["visualizationKey"],
-                                        "currentSelection": current,
-                                    }
-                                ],
-                            ),
-                            {204},
+                        apply_selection(
+                            [
+                                {
+                                    "visualizationKey": selector["visualizationKey"],
+                                    "currentSelection": current,
+                                }
+                            ]
                         )
                         checks = {}
                         for chart in plan["charts"]:

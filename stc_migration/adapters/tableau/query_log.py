@@ -55,6 +55,32 @@ def _extract_path(dbname):
     return path.name
 
 
+REPOSITORY_LOGS = ("My Tableau Repository/Logs", "My Tableau Repository (Beta)/Logs")
+
+
+def desktop_log_folders(home=None, windows_users=Path("/mnt/c/Users")):
+    """Where Tableau Desktop keeps its logs on this machine, most likely first: the
+    Documents folder on macOS and Linux, and from WSL the Windows users' Documents
+    folders, including those OneDrive keeps. Folders this user cannot read are skipped."""
+
+    def readable_dir(path):
+        try:
+            return path.is_dir()
+        except OSError:
+            return False
+
+    home = Path(home) if home else Path.home()
+    documents = [home / "Documents"]
+    if readable_dir(windows_users):
+        try:
+            for user in sorted(windows_users.iterdir()):
+                documents.append(user / "Documents")
+                documents.extend(sorted(user.glob("OneDrive*/Documents")))
+        except OSError:
+            pass
+    return [d / logs for d in documents for logs in REPOSITORY_LOGS if readable_dir(d / logs)]
+
+
 def log_files(path):
     """The Tableau Desktop logs at a path: one file, or log*.txt in a folder."""
     path = Path(path)

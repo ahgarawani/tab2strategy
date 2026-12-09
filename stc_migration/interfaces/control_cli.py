@@ -398,7 +398,7 @@ def build_parser():
     readings.add_argument(
         "--log",
         help="Tableau Desktop's log file or Logs folder (Documents/My Tableau Repository/"
-        "Logs); default outputs/tableau_logs",
+        "Logs); default outputs/tableau_logs, then Tableau Desktop's own Logs folder",
     )
     readings.add_argument(
         "--save", action="store_true", help="Save them under outputs/tableau_readings/"
@@ -1164,12 +1164,24 @@ def tableau_readings_command(root, console, args):
     from stc_migration.adapters.warehouse import databases
 
     source = workbook_path(root, args.source)
-    log = Path(args.log).expanduser() if args.log else root / "outputs/tableau_logs"
-    files = query_log.log_files(log)
+    if args.log:
+        log = Path(args.log).expanduser()
+        files = query_log.log_files(log)
+    else:
+        # Copies in outputs/tableau_logs first, then Tableau Desktop's own folder.
+        candidates = [root / "outputs/tableau_logs", *query_log.desktop_log_folders()]
+        log, files = candidates[0], []
+        for folder in candidates:
+            files = query_log.log_files(folder)
+            if files:
+                log = folder
+                break
+        if files and log != candidates[0]:
+            console.say(f"Reading Tableau Desktop's logs in {log}")
     if not files:
         raise PipelineError(
-            f"No Tableau Desktop log at {log}. Copy Documents/My Tableau Repository/Logs "
-            "into outputs/tableau_logs, or give --log."
+            f"No Tableau Desktop log at {log}, nor in Tableau Desktop's own Logs folder. "
+            "Open the workbook in Tableau Desktop first, or give --log."
         )
     # A workbook and its PostgreSQL copy share their readings: Tableau may have shown
     # either, the extract (replayed on the extract) or the copy (replayed on PostgreSQL).

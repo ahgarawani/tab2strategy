@@ -73,6 +73,16 @@ class ZonedEditor:
             self.page.wait_for_timeout(2000)
         raise AssertionError("A chart still shows a query error after refreshing")
 
+    def panel_names(self, title, panel):
+        """Whether the editor panel heading, in the column above the Color By zone, names this visual."""
+        names = self.page.get_by_text(title, exact=True).filter(visible=True)
+        for i in range(names.count()):
+            box = names.nth(i).bounding_box()
+            if box and panel["x"] - 10 <= box["x"] <= panel["x"] + panel["width"]:
+                if panel["y"] - 400 <= box["y"] < panel["y"]:
+                    return True
+        return False
+
     def dataset(self, name):
         return self.page.locator(".item.unit:visible").filter(
             has=self.page.get_by_text(name, exact=True)
@@ -153,7 +163,18 @@ class ZonedEditor:
                 # The editor tab: the pencil at the left of the panel's tab strip.
                 self.page.mouse.click(281, 96)
             self.expect(zone).to_have_count(1)
-            item = self.dataset(chart["metric_name"])
+            # The editor panel names the selected visual; drop only on the one intended.
+            panel = zone.bounding_box()
+            if not self.panel_names(chart["title"], panel):
+                raise AssertionError(f"The editor panel does not show {chart['title']}")
+            # The measure also sits in the chart's own drop zones; drag the dataset's copy.
+            item = self.dataset(chart["metric_name"]).filter(
+                has_not=self.page.locator(".mstrmojo-VIPanel")
+            )
+            item = min(
+                (item.nth(i) for i in range(item.count())),
+                key=lambda each: each.bounding_box()["x"],
+            )
             start, end = item.bounding_box(), zone.bounding_box()
             self.page.mouse.move(start["x"] + 30, start["y"] + start["height"] / 2)
             self.page.mouse.down()

@@ -17,7 +17,7 @@ from stc_migration.adapters.strategy.query import canonical_frame
 
 # Sessions tried for a visual whose live query returned nothing, and the pause
 # before opening the next.
-VISUAL_ATTEMPTS = 6
+VISUAL_ATTEMPTS = 10
 VISUAL_RETRY_SECONDS = 5
 
 
@@ -199,7 +199,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                         and (returned_rows(payload) or not want_rows)
                     ):
                         return payload
-                    time.sleep(VISUAL_RETRY_SECONDS)
+                    time.sleep(VISUAL_RETRY_SECONDS * (attempt + 1))
                     selection = session["selection"]
                     new_session()
                     if selection is not None:

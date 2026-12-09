@@ -2,6 +2,30 @@
 
 The tool runs in Linux. On Windows you use **WSL** (Windows Subsystem for Linux), which runs Ubuntu alongside Windows, plus **Docker Desktop** for the warehouse. Allow about an hour the first time. You need administrator rights for steps 1 and 2.
 
+## Quick setup: the bootstrap script
+
+`bootstrap\windows.ps1` does steps 1 to 6 for you. Get it from GitHub (the repository's **Code > Download ZIP**, or the `bootstrap` folder alone: it needs `windows.ps1` and `linux-macos.sh` side by side), then in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File bootstrap\windows.ps1 -CheckOnly   # see what is missing; changes nothing
+powershell -ExecutionPolicy Bypass -File bootstrap\windows.ps1              # set everything up
+```
+
+It installs WSL with Ubuntu (run PowerShell **as Administrator** for this, then restart), installs Docker Desktop with `winget`, then inside Ubuntu installs git, Python and the GitHub CLI, signs you in to GitHub, clones the project into `~/projects` and runs [`./init`](#6-run-the-setup-script). When a step needs a restart or a sign-in, it says so and stops: run it again afterwards, and it carries on where it stopped. One step stays manual: in Docker Desktop, **Settings > Resources > WSL integration**, turn on your Ubuntu.
+
+It also adds four Windows commands, so you can work from any terminal:
+
+| Command | Does |
+| --- | --- |
+| `migrate` | `./migrate` in the project, inside Ubuntu: `migrate`, `migrate status`, and so on |
+| `stc-dev` | `./dev` in the project: `stc-dev test`, `stc-dev env` |
+| `stc-shell` | An Ubuntu terminal in the project folder |
+| `stc-code` | Opens the project in VS Code through its WSL extension ([step 5](#5-install-vs-code-recommended)) |
+
+Options: `-Yes` installs without asking, `-Distro` picks another WSL distribution, `-InitArgs --live` adds the live parts ([step 7](#7-connect-to-strategy-only-when-you-need-live-runs)). Run `Get-Help bootstrap\windows.ps1 -Detailed` for the list.
+
+To understand or repeat a step yourself, follow the steps below.
+
 ## 1. Install WSL and Ubuntu
 
 Open **PowerShell as Administrator** and run:
@@ -102,6 +126,8 @@ Leave `PGADMIN_PASSWORD` alone once the warehouse has started. The warehouse kee
 ### Connect Tableau Desktop (optional)
 
 The example workbooks connect to PostgreSQL at `127.0.0.1`, port `54329`, database `stc_poc`, user `poc_tableau_ro`. The password is your `TABLEAU_READER_PASSWORD`: open `.env` in VS Code to copy it. With the warehouse running, Tableau Desktop on Windows can open them directly. This is how you make your own Tableau exports.
+
+`./migrate tableau-readings` reads Tableau Desktop's logs straight from your Windows `Documents\My Tableau Repository\Logs`, so there is nothing to copy ([Capture Tableau's numbers](operations.md#capture-tableaus-numbers)).
 
 ## 7. Connect to Strategy (only when you need live runs)
 

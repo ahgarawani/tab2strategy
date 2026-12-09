@@ -4,13 +4,21 @@ Find the message you see, then follow the fix. Messages from the tool start with
 
 ## Setup
 
+### `running scripts is disabled on this system` (bootstrap\windows.ps1)
+
+Windows blocks PowerShell scripts by default. Lift the policy for that one run: `powershell -ExecutionPolicy Bypass -File bootstrap\windows.ps1`.
+
+### The bootstrap script stops after installing WSL or Docker Desktop
+
+That is expected: both need a restart or a first start before the next step can work. Restart Windows if asked, open Ubuntu once from the Start menu to create your Linux user, open Docker Desktop and turn on WSL integration for your Ubuntu, then run the script again. It carries on where it stopped.
+
 ### `Python environment missing. Run ./init first.` or `No Python environment yet.`
 
 `.venv/` doesn't exist yet. `./migrate` prints the first message and `./dev` the second. Run `./init`.
 
 ### `Could not create .venv` or `ensurepip is not available`
 
-Ubuntu lacks the venv module. Run `sudo apt install -y python3-venv`, then `./init` again.
+Python lacks the venv module. On Ubuntu run `sudo apt install -y python3-venv`; on macOS `brew install python@3.12`. Then run `./init` again.
 
 ### `./dev: Permission denied`, `/bin/sh^M: bad interpreter` or `$'\r': command not found`
 

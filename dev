@@ -35,7 +35,8 @@ case "${1:-help}" in
   setup)
     if [ ! -x "$PY" ]; then
       python3 -m venv .venv || {
-        echo "Could not create .venv. On Ubuntu run: sudo apt install python3-venv" >&2
+        echo "Could not create .venv. On Ubuntu run: sudo apt install python3-venv;" >&2
+        echo "on macOS: brew install python@3.12" >&2
         exit 1
       }
     fi

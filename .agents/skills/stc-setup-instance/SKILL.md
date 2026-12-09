@@ -5,7 +5,7 @@ description: Walk a newcomer through setting up this repository and their own in
 
 # Set up a working instance
 
-The guide is `docs/own-instance.md` (own Strategy project) or `docs/setup-windows.md` (machine setup, joining a team). Follow it; this skill adds the order, the checks and the questions to ask.
+The guide is `docs/own-instance.md` (own Strategy project), or for the machine itself `docs/setup-windows.md` and `docs/setup-macos-linux.md` (also joining a team). Follow it; this skill adds the order, the checks and the questions to ask. On a machine without the tools, the bootstrap script installs them and runs `./init`: `bootstrap/windows.ps1` (from Windows PowerShell, not from inside WSL) or `bootstrap/linux-macos.sh`; run it with `--check` (`-CheckOnly` on Windows) first.
 
 ## Rules
 

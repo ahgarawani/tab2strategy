@@ -20,10 +20,17 @@ Every setting lives in one file, `.env`. Change it on the Settings tab of the te
 
 ## Quick start
 
-On Windows, follow [Set up on Windows](docs/setup-windows.md) first. Then, in the project folder:
+Set up once with the bootstrap script for your machine. It installs what is missing, gets the code and runs `./init`:
+
+| Machine | Run | Guide |
+| --- | --- | --- |
+| Windows | `powershell -ExecutionPolicy Bypass -File bootstrap\windows.ps1` | [Set up on Windows](docs/setup-windows.md) |
+| macOS or Linux | `sh bootstrap/linux-macos.sh` | [Set up on macOS or Linux](docs/setup-macos-linux.md) |
+
+Then, in the project folder (on Windows, in Ubuntu or with the `migrate` command the script adds):
 
 ```bash
-./init                      # one-time setup: installs, creates .env, starts the warehouse, tests
+./init                      # setup again at any time: installs, creates .env, starts the warehouse, tests
 ./migrate assess --source examples/requests/requests.twb
 ./migrate plan --source examples/requests/requests.twb --name requests-tutorial \
   --validation examples/requests/validation.json
@@ -39,6 +46,7 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 | Understand what the tool does and its vocabulary | [Concepts](docs/concepts.md) |
 | Know the rules every migration must follow | [Migration policy](docs/migration-policy.md) |
 | Set up my Windows laptop | [Set up on Windows](docs/setup-windows.md) |
+| Set up my Mac or Linux machine | [Set up on macOS or Linux](docs/setup-macos-linux.md) |
 | Try a first migration with the example workbook | [Tutorial](docs/tutorial.md) |
 | Plan, run, check or recover a real migration | [Operator guide](docs/operations.md) |
 | Use Claude Code or Codex with this repository | [Working with an AI agent](docs/agents.md) |

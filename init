@@ -60,10 +60,11 @@ stop() {
 
 # ---------------------------------------------------------------------------------------
 step 1 "Checking this machine"
-if [ "$(uname -s)" != "Linux" ]; then
-  stop "The tool runs on Linux. On Windows, use the Ubuntu terminal (see docs/setup-windows.md)."
-fi
-ok "Linux"
+case "$(uname -s)" in
+  Linux) ok "Linux"; INSTALL="sudo apt install -y python3 python3-venv python3-pip" ;;
+  Darwin) ok "macOS"; INSTALL="brew install python@3.12" ;;
+  *) stop "The tool runs on Linux or macOS. On Windows, run bootstrap/windows.ps1 (see docs/setup-windows.md)." ;;
+esac
 case "$PROJECT_DIR" in
   /mnt/[a-z]/*)
     warn "The project is on a Windows drive ($PROJECT_DIR). It will be slow and scripts can break."
@@ -73,14 +74,14 @@ if grep -q "$(printf '\r')" migrate dev init 2>/dev/null; then
   stop "The scripts have Windows line endings. Clone the repository from the Ubuntu terminal, not from Windows."
 fi
 if ! command -v python3 >/dev/null 2>&1; then
-  stop "Python 3 is missing. Run: sudo apt install -y python3 python3-venv python3-pip"
+  stop "Python 3 is missing. Run: $INSTALL"
 fi
 if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
-  stop "Python 3.10 or newer is needed; this machine has $(python3 --version 2>&1)."
+  stop "Python 3.10 or newer is needed; this machine has $(python3 --version 2>&1). Run: $INSTALL"
 fi
 ok "$(python3 --version 2>&1)"
 if [ ! -x "$PY" ] && ! python3 -c 'import ensurepip, venv' >/dev/null 2>&1; then
-  stop "Python's venv module is missing. Run: sudo apt install -y python3-venv"
+  stop "Python's venv module is missing. Run: $INSTALL"
 fi
 command -v git >/dev/null 2>&1 && ok "git" || warn "git is not installed; you need it to share changes."
 
@@ -89,7 +90,12 @@ if [ "$WAREHOUSE" -eq 0 ]; then
   warn "Skipping Docker checks (--no-warehouse)."
 elif ! command -v docker >/dev/null 2>&1; then
   warn "Docker is not available here, so the warehouse step will be skipped."
-  warn "Install Docker Desktop and turn on WSL integration (docs/setup-windows.md, step 2)."
+  if [ "$(uname -s)" = "Darwin" ]; then
+    warn "Install Docker Desktop (brew install --cask docker) and open it once."
+  else
+    warn "Install Docker Desktop and turn on WSL integration (docs/setup-windows.md, step 2),"
+    warn "or on plain Linux Docker Engine (https://docs.docker.com/engine/install/)."
+  fi
 elif ! docker info >/dev/null 2>&1; then
   warn "Docker is installed but not reachable: start Docker Desktop, or see"
   warn "docs/troubleshooting.md#docker-permission-denied. The warehouse step will be skipped."

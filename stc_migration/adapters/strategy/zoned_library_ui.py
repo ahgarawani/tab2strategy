@@ -1,7 +1,7 @@
 """Public Library editor controls for a fixed Tableau dashboard recipe."""
 
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
 from pathlib import Path
 import re
 
@@ -166,9 +166,16 @@ class ZonedEditor:
             value = f"{zone[key] / 1000:g}"
             field.fill(value)
             field.press("Enter")
-            # Some Library builds report position percentages to two decimal places.
-            rounded = f"{zone[key] / 1000:.2f}".rstrip("0").rstrip(".")
-            recorded_value = re.compile(rf"^(?:{re.escape(value)}|{re.escape(rounded)})$")
+            # Some Library builds report position percentages to two decimal places,
+            # rounding halves up (1.125 -> 1.13).
+            exact = Decimal(zone[key]) / 1000
+            accepted = {value} | {
+                format(exact.quantize(Decimal("0.01"), rounding=mode).normalize(), "f")
+                for mode in (ROUND_HALF_UP, ROUND_HALF_EVEN)
+            }
+            recorded_value = re.compile(
+                "^(?:" + "|".join(re.escape(v) for v in sorted(accepted)) + ")$"
+            )
             self.expect(field).to_have_attribute("aria-valuenow", recorded_value)
 
     def convert(self, root, visual):

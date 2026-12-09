@@ -332,10 +332,11 @@ def build_parser():
     )
     models.add_argument(
         "--serve-mode",
-        choices=("in-memory", "live"),
+        choices=("in-memory", "live", "upload"),
         help="How new models serve data: in-memory (the default) loads the table into "
-        "Strategy; live queries the warehouse and skips the load. A started model keeps "
-        "its mode",
+        "Strategy; live queries the warehouse and skips the load; upload sends a .twbx's "
+        "extract rows straight to Strategy as a dataset, with no warehouse. A started "
+        "model keeps its mode",
     )
     models.add_argument(
         "--apply",
@@ -1373,12 +1374,59 @@ def translations_command(root, console, args):
     return 0
 
 
+def upload_command(root, console, pipeline, args, source):
+    """Preview a .twbx's extract uploads; with --apply, upload and check them."""
+    from stc_migration.interfaces import uploaded_models
+
+    def look():
+        return uploaded_models.preview(
+            root, source, tables=args.table, groups=args.group, name=args.folder
+        )
+
+    try:
+        result = look()
+    except ValueError as error:
+        raise PipelineError(str(error)) from None
+    if not args.apply:
+        if console.json_mode:
+            console.emit(result)
+        else:
+            for line in uploaded_models.preview_lines(result):
+                console.say(line)
+        return 0
+    failed = None
+    log = Path(result["folder"]) / "logs/upload_extract.log"
+    for worker, arguments in uploaded_models.steps(result, source, args.group):
+        console.say("Uploading the extract and checking its totals…", progress=True)
+        code = pipeline.execute(
+            worker_command(worker, *arguments),
+            log,
+            lambda message: console.say(message, progress=True),
+        )
+        if code:
+            lines = log.read_text(errors="replace").strip().splitlines() if log.exists() else []
+            failed = lines[-1].strip() if lines else "no output"
+    after = look()
+    if console.json_mode:
+        console.emit({**after, "failed": failed})
+    else:
+        for line in uploaded_models.preview_lines(after, apply=True):
+            console.say(line)
+        if failed:
+            console.say(f"The upload stopped: {failed}\n  Full log: {log}", "warning")
+        elif all(e["checked"] for e in after["tables"]):
+            console.say("Every extract table was uploaded and its totals matched.", "good")
+    return 1 if failed else 0
+
+
 def models_command(root, console, pipeline, args):
     """Preview the Mosaic models a workbook needs; with --apply, create and check them."""
     from stc_migration.interfaces import mosaic_models
 
     settings = credentials(root)
     source = workbook_path(root, args.source)
+    if args.serve_mode == "upload":
+        return upload_command(root, console, pipeline, args, source)
 
     def look():
         return mosaic_models.preview(

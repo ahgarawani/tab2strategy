@@ -117,6 +117,8 @@ The application and its supporting tools write into `outputs/` under the operato
 | `outputs/runs/<name>/` | One named dashboard migration. Inspect its stage journal, pinned inputs and target evidence using the artifact table below. |
 | `outputs/workbook_runs/<name>/result.json` | Workbook-wide result linking dashboard outcomes and eligible child runs. |
 | `outputs/zoned_runs/<name>/` | Plans, execution state and logs for the zoned-dashboard workflow. |
+| `outputs/mosaic/<workbook>/<table>/` | Each Mosaic model's plan, deployment journal and reconciliation (`./migrate models`). |
+| `outputs/uploads/<workbook>/<table>/` | Each uploaded extract table's plan, dataset ID (`upload.json`) and reconciliation (`./migrate models --serve-mode upload`). |
 | `outputs/control/state.sqlite` | Estate inventory, findings, operator decisions and events. |
 | `outputs/cleanup/retirement_results.json` | Ledger used to detect previously retired target IDs when loading or resuming a run. |
 

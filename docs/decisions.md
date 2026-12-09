@@ -157,6 +157,14 @@ flowchart TD
 
 **Why (stated).** Cached dashboards are fast and keep working while the warehouse, often a developer's PC behind the SDS agent, is off. But loading through SDS runs at about 200 rows a second: the 1.5-million-row Store Supply Chain table took about two hours per load, and adding metrics loads it again. Live models skip both loads, so they suit big tables and quick checks. Both are checked against the warehouse the same way.
 
+## 19. Upload extracts as datasets
+
+**Decision.** `./migrate models --serve-mode upload` reads a .twbx's extract tables and sends their rows to Strategy through its push-data API, as one in-memory dataset (a Super Cube) per table. Its totals, grouped by a few text columns, are compared with the same totals computed from the extract. It is an option next to the two Mosaic modes, not a replacement.
+
+**Why (stated: the project owner's request, December 2026).** Both Mosaic modes go through the SDS agent: an in-memory load ran at about 200 rows a second, and live dashboards running many queries at once lost connections. Uploading skips the agent and the warehouse: the 1.5-million-row Store Supply Chain extract took about 6 minutes instead of about 3½ hours. Checking against the extract keeps the promise for this data: the extract is what Tableau showed.
+
+**Cost.** Strategy's public pipeline API imports files only from a URL, so an upload cannot feed a Mosaic model. The dataset holds the extract's columns, summed by default, without the workbook's calculated metrics, and the dashboard routes, which need a Mosaic model, do not use it yet ([roadmap](roadmap.md#uploaded-data-in-mosaic)).
+
 ## Changing a decision
 
 Discuss it with the project owner first. Then update this page in the same change as the code, saying what replaced the old decision and why.

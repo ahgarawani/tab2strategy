@@ -64,22 +64,33 @@ Then create them:
 
 For each table it creates a Mosaic model with the attributes, publishes it, adds the metrics, publishes again, and compares every metric's numbers with your warehouse, group by group. The records go to `outputs/mosaic/<workbook>_onboarding/` (the model) and `outputs/mosaic/<workbook>/` (the metrics and their check); logs are in `outputs/mosaic/<workbook>/logs/`. If a table stops, fix the cause and run the same command again: it continues from the records. A table that already has a model on your datasource is refused rather than duplicated.
 
-### In memory or live
+### In memory, live or uploaded
 
-Each workbook's models can serve data one of two ways. Choose with `--serve-mode` when you first apply:
+Each workbook's data can be served one of three ways. Choose with `--serve-mode` when you first apply:
 
-| | `in-memory` (the default) | `live` |
-| --- | --- | --- |
-| How | Strategy loads the whole table into its memory, and loads it again when metrics are added | Strategy sends SQL to your warehouse for every dashboard query |
-| Ready | After the load: about 200 rows a second through SDS, so 1.5 million rows take about 2 hours, twice | In minutes |
-| Dashboards | Fast, and they work while the warehouse is off | Each click is a round trip to the warehouse, which must be reachable |
-| Use for | Dashboards people use day to day | Big tables, and checking a migration quickly |
+| | `in-memory` (the default) | `live` | `upload` (a .twbx with extract data) |
+| --- | --- | --- | --- |
+| What Strategy gets | A Mosaic model with the workbook's metrics | The same Mosaic model | A dataset of the extract's columns, without the workbook's calculated fields |
+| How | Strategy loads the whole table from your warehouse, and loads it again when metrics are added | Strategy sends SQL to your warehouse for every dashboard query | The tool reads the extract inside the .twbx and sends its rows straight to Strategy over HTTPS: no warehouse, no SDS agent |
+| Ready | After the load: about 200 rows a second through SDS, so 1.5 million rows take about 2 hours, twice | In minutes | In minutes: 1.5 million rows took about 6 |
+| Dashboards | Fast, and they work while the warehouse is off | Each click is a round trip to the warehouse, which must be reachable; many charts at once can run out of SDS connections | Fast, and they work while this machine is off |
+| Checked against | The warehouse | The warehouse | The extract: totals grouped by its category columns |
+| Use for | Dashboards people use day to day | Big tables, and checking a migration quickly | Extract workbooks, especially big ones; the data as Tableau had it, without a warehouse |
 
 ```bash
 ./migrate models --source "inputs/Big Workbook.twbx" --serve-mode live --apply
 ```
 
 The mode is recorded in each table's plan, and later runs keep it. To change the mode of a model that was already started, create a new one under another `--folder`. Either way, every metric is compared with the warehouse before the model counts as checked. The metric rules were first checked on in-memory models; a live model is checked by that same comparison.
+
+An upload is previewed and applied the same way:
+
+```bash
+./migrate models --source "inputs/Store Supply Chain - Keyrus.twbx" --serve-mode upload
+./migrate models --source "inputs/Store Supply Chain - Keyrus.twbx" --serve-mode upload --apply
+```
+
+Its records are under `outputs/uploads/<workbook>/<table>/`: the plan, `upload.json` (the dataset ID) and `reconciliation.json`. A rerun only checks a dataset whose rows went, and sends the rows again into one whose upload stopped. Numbers become metrics, except latitude and longitude, which stay attributes; `--group COLUMN` chooses the text columns totals are compared by. An uploaded dataset is not a Mosaic model, so the dashboard routes, which need one, do not use it yet: Strategy's public API cannot yet build a Mosaic model from an uploaded file ([roadmap](roadmap.md#uploaded-data-in-mosaic)).
 
 The **Supported** tab's *In your work* column then counts your metrics, and the warning about missing Mosaic models goes away.
 

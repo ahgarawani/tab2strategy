@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "translations": [
+    {
+      "id": "weekly_cuts",
+      "name": "Weekly Cuts",
+      "tableau_formula": "IF YEAR([record_date])=YEAR(DATE('2021-03-31')) AND WEEK([record_date])=WEEK(DATE('2021-03-31')) THEN [total_cut] END",
+      "formula_sha256": "c588729a7b37255f19e45de8a09b7aca2c7f33f5e88bc612819bc66e5ae13811",
+      "columns": {
+        "record_date": "datetime",
+        "total_cut": "real"
+      },
+      "strategy": "Sum(Case(((Year({record_date}) = 2021) And (((Month({record_date}) = 3) And (DayOfMonth({record_date}) >= 28)) Or ((Month({record_date}) = 4) And (DayOfMonth({record_date}) <= 3)))), {total_cut}, 0))",
+      "sql": "SUM(CASE WHEN {record_date} >= DATE '2021-03-28' AND {record_date} < DATE '2021-04-04' THEN {total_cut} ELSE 0 END)",
+      "type": "decimal",
+      "examples": [
+        {
+          "where": {},
+          "tableau": "193514.96",
+          "warehouse": "193514.95999999996"
+        },
+        {
+          "where": {
+            "shipment_type": "Customer"
+          },
+          "tableau": "160861.76",
+          "warehouse": "160861.76"
+        },
+        {
+          "where": {
+            "shipment_type": "Vendor"
+          },
+          "tableau": "32653.20",
+          "warehouse": "32653.19999999999"
+        }
+      ],
+      "reviewed_by": "Garawani",
+      "reason": "Tableau sums total_cut in week 14 of 2021 (WEEK is Sunday-start, counted from 1 January: 28 March to 3 April 2021), confirmed by its logged SQL (DATE_PART WEEK:0) and by its own engine on the extract; groups with no rows in that week give 0 here where Tableau shows blank.",
+      "added": "2026-12-08",
+      "first_workbook": "Store Supply Chain - Keyrus (PostgreSQL).twbx",
+      "evidence": "tableau-log",
+      "provisional": false
+    }
+  ]
+}

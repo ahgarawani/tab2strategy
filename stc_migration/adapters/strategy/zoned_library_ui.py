@@ -66,7 +66,8 @@ class ZonedEditor:
         "Failed to create tunnel" and show the error in place of the chart."""
         for _ in range(attempts):
             self.wait_for_data()
-            if not root.get_by_text(QUERY_ERROR).count():
+            # Only what is shown: the editor keeps an earlier failure's message, hidden.
+            if not root.get_by_text(QUERY_ERROR).filter(visible=True).count():
                 return
             self.step("refresh_failed_chart", error=QUERY_ERROR.pattern)
             self.page.locator(".item.btn.refresh:visible").click()

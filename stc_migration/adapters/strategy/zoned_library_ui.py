@@ -373,7 +373,7 @@ class ZonedEditor:
 
     def member_label(self, root, member):
         """A category's axis label. Strategy cuts a long one short ("Daisy ..."), keeping
-        the whole name in the label's SVG title."""
+        the whole name in the label's SVG title, or wraps it over lines."""
         exact = root.get_by_text(member, exact=True).filter(visible=True)
         if exact.count():
             return exact.first
@@ -382,8 +382,22 @@ class ZonedEditor:
             "xpath=.//*[local-name()='tspan']"
             f"[*[local-name()='title' and normalize-space(.)={literal}]]"
         )
+        # Or wrapped over lines, one tspan each: "Daisy" / "Store".
+        wrapped = [
+            label
+            for label in root.locator("xpath=.//*[local-name()='text']").all()
+            if label.evaluate(
+                """e => [...e.children].filter(c => c.tagName === 'tspan')
+                .map(c => c.textContent.trim()).join(' ')"""
+            )
+            == member
+        ]
         # Playwright does not count an SVG tspan as visible; keep those drawn on screen.
-        drawn = [label for label in cut.all() if (box := label.bounding_box()) and box["width"] > 0]
+        drawn = [
+            label
+            for label in [*cut.all(), *wrapped]
+            if (box := label.bounding_box()) and box["width"] > 0
+        ]
         if not drawn:
             self.page.screenshot(path=str(self.output / "zoned-label-failure.png"))
             shown = root.evaluate(

@@ -200,6 +200,8 @@ def plan_model(
 # (Strategy Cloud, December 2026); larger tables take longer. Strategy keeps
 # publishing while this waits, so the wait is generous.
 PUBLISH_TIMEOUT = 3600
+# A load whose wait ended (timed out, or the run was cut off) may still be running.
+RESUMABLE = ("timed_out_outcome_unknown", "requested_not_verified")
 
 
 class Deployment:
@@ -505,7 +507,7 @@ class Deployment:
         # A load that outlived the last wait may still be running in Strategy: wait on
         # it again rather than starting over (a large table takes hours through SDS).
         instance = None
-        if self.state.get("publication_status") == "timed_out_outcome_unknown" and self.state.get(
+        if self.state.get("publication_status") in RESUMABLE and self.state.get(
             "publication_instance_id"
         ):
             probe = self.conn.get(

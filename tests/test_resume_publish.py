@@ -67,3 +67,27 @@ class ResumePublishTests(TestCase):
             self.assertEqual(len(publishes), 1)
             self.assertEqual(worker.state["publication_resumed"], 1)
             self.assertIn(("delete", "/api/dataModels/M/instances/I1"), strategy.calls)
+
+    def test_a_load_whose_run_was_cut_off_is_waited_on_again(self):
+        with TemporaryDirectory() as folder:
+            strategy = Strategy(polls=2)
+            worker = Deployment(
+                strategy,
+                {
+                    "serve_mode": "in_memory",
+                    "plan_sha256": "P",
+                    "source_sha256": "S",
+                    "exceptions": [],
+                },
+                folder,
+            )
+            worker.state.update(
+                committed=True,
+                model_id="M",
+                table_id="T",
+                publication_status="requested_not_verified",
+                publication_instance_id="I0",
+            )
+            worker.publish(timeout=60, poll_interval=0)
+            self.assertTrue(worker.state["published"])
+            self.assertNotIn(("post", "/api/dataModels/M/publish"), strategy.calls)

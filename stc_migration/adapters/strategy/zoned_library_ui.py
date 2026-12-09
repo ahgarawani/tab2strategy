@@ -434,6 +434,13 @@ class ZonedEditor:
         if len(matches) != 1:
             raise ValueError(f"Expected one visible bar for filter member {member!r}")
         mark = matches[0]
+        self.step(
+            "click_bar",
+            member=member,
+            label={k: round(v) for k, v in label_box.items()},
+            bar={k: round(v) for k, v in mark.items()},
+            bars=len(bars.all()),
+        )
         self.page.mouse.click(mark["x"] + mark["width"] / 2, mark["y"] + mark["height"] / 2)
 
     def save(self):

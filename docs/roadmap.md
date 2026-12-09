@@ -32,7 +32,11 @@ The [support-a-new-calculation](how-to/support-a-new-calculation.md) and [add-a-
 
 ### Tableau's readings
 
-**Partly done.** `./migrate tableau-readings` replays the SQL Tableau Desktop logged ([Capture Tableau's numbers](operations.md#capture-tableaus-numbers)). Still missing: a check of the reader against real Tableau Desktop logs from several versions (it was built from the known event format, without a real log); readings for table calculations and other work Tableau does after the query; matching each logged query to its worksheet automatically; and, once a Tableau Server licence exists, [reference capture](#independent-tableau-reference-capture) without Tableau Desktop.
+**Partly done.** `./migrate tableau-readings` replays the SQL Tableau Desktop logged ([Capture Tableau's numbers](operations.md#capture-tableaus-numbers)), on the extract with Tableau's engine or on PostgreSQL; checked on Tableau Desktop 2026.3 logs. Still missing: logs from other Tableau versions; readings for table calculations and other work Tableau does after the query; matching each logged query to its worksheet automatically; and, once a Tableau Server licence exists, [reference capture](#independent-tableau-reference-capture) without Tableau Desktop.
+
+### Coverage of real-world workbooks
+
+**Measured.** Eleven Tableau Exchange accelerators (ENERGY Power Grid Connections, Banking Loans, Insurance Claims, Call Center, Service Desk, Citizen Service Requests, Emergency Calls, HR Headcount, Supply Chain Inventory, and two by Keyrus) were imported, connected to Strategy through SDS and modelled in Mosaic. Every table imported with matching row and value counts, and every model was created with all its columns as attributes. Only one calculation converts with the built-in rules (Store Supply Chain's *Fill Rate*, a ratio of two sums), and one more (*Weekly Cuts*) with a reviewed translation checked against Tableau's logged numbers. The rest are almost all parameter-driven (`CASE [Parameters].[…]`), nested (reading other calculations), table calculations (`LOOKUP`, `WINDOW_*`), level-of-detail expressions (`{FIXED …}`, `{INCLUDE …}`), display strings, or calculated dimensions, and many have captions with characters a metric name cannot hold. In order of reach, the next rules to build are: calculations that read other calculations, plain aggregations of a physical measure (Tableau's default aggregation), parameters with their default value, level-of-detail expressions, and reviewed target names for captions.
 
 ### Reusable calculation rules
 

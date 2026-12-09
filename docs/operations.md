@@ -66,7 +66,7 @@ Record expected and actual group keys and values per visual, along with the sele
 
 ## Import a packaged workbook's data
 
-A `.twbx` built on a Tableau extract carries its data as `.hyper` files, which the pipeline cannot read. `./migrate import-extract` copies that data into a PostgreSQL database of its own, in the local warehouse, so that Tableau Desktop, the pipeline and Strategy Cloud read the same rows. Each workbook gets its own database, as if it were a separate data source.
+A `.twbx` built on a Tableau extract carries its data as `.hyper` files, which the pipeline cannot read. `./migrate import-extract` copies that data into a PostgreSQL database of its own, in the local warehouse, so that Tableau Desktop, the pipeline and Strategy Cloud read the same rows. Each workbook gets its own database, as if it were a separate data source. Both kinds of extract are read: an extract that is the workbook's connection, and the classic kind, an extract of another source (an Excel file, a database) stored beside it, which the copy replaces by one PostgreSQL table.
 
 ```bash
 ./migrate import-extract --source "inputs/Sales.twbx"              # preview: tables, columns, rows
@@ -75,8 +75,8 @@ A `.twbx` built on a Tableau extract carries its data as `.hyper` files, which t
 ```
 
 - The preview lists the database (`wb_sales`), each table (`extract_data.<table>`) with its row count, and every column with its new name. Column names become plain (`Request ID` becomes `request_id`): the Mosaic rules need plain names.
-- `--apply` creates the database, copies every row, gives the three read-only users access, and compares the row count and the number of values in every column with the extract (✓ per table). It writes `inputs/Sales (PostgreSQL).twbx`: the same workbook, reading the database instead of the extract, with every field renamed to its new column and its original name kept as the caption, so Tableau Desktop shows the same names. `--replace` drops and reloads a database the tool created.
-- `--datasource` creates the database's own Strategy datasource, `STC_<database>_SDS`, through the SDS agent you already run ([SDS setup](sds-setup.md)). It writes to Strategy.
+- `--apply` creates the database, copies every row, gives the three read-only users access, and compares the row count and the number of values in every column with the extract (✓ per table). It writes `inputs/Sales (PostgreSQL).twbx`: the same workbook, reading the database instead of the extract, with every field renamed to its new column and its original name kept as the caption, so Tableau Desktop shows the same names. Running `--apply` again for the same workbook skips it (and only rewrites the copy if it is missing); if the database was deleted, it loads it again; if the workbook changed, it stops. `--replace` drops and reloads a database the tool created.
+- `--datasource` creates the database's own Strategy datasource, `STC_<database>_SDS`, through the SDS agent you already run ([SDS setup](sds-setup.md)), or skips it if it exists. It writes to Strategy.
 
 From then on, work with the `(PostgreSQL)` copy. Every command on it uses its database and datasource automatically: the tool keeps the list in `outputs/warehouse/databases.json` and switches `PGDATABASE` and `STRATEGY_WAREHOUSE_DATASOURCE_ID` for that command only. In the TUI, select the `.twbx` on the **Workbooks** tab and press **I**.
 
@@ -84,13 +84,20 @@ To open the copy in Tableau Desktop, connect to `localhost`, port `PGHOST_PORT`,
 
 ## Capture Tableau's numbers
 
-`./migrate tableau-readings` gets the numbers Tableau showed from Tableau Desktop's own log, without a Tableau Server. Open the workbook (for a packaged one, its PostgreSQL copy) in Tableau Desktop and show each sheet once. Tableau logs the SQL it sends (`Documents/My Tableau Repository/Logs/log.txt`), which is its own compilation of the calculations:
+`./migrate tableau-readings` gets the numbers Tableau showed from Tableau Desktop's own log, without a Tableau Server. Open the workbook in Tableau Desktop and show each sheet once. Tableau logs every query it sends, with the workbook's name and the number of rows that came back, in `Documents/My Tableau Repository/Logs`. The command reads that folder where it is: on macOS and Linux in your Documents, and from WSL in the Windows Documents folders, OneDrive included. Copies in `outputs/tableau_logs/` come first, which is how logs from another machine are read; `--log` names any other log file or folder:
 
 ```bash
-./migrate tableau-readings --source "inputs/Sales (PostgreSQL).twbx" --log /path/to/log.txt --save
+./migrate tableau-readings --source "inputs/Sales.twbx" --save
 ```
 
-It runs those queries again, read-only, and marks ✓ each query whose replay returned the row count Tableau logged. `--save` keeps them in `outputs/tableau_readings/<workbook>/readings.json`, with Tableau's SQL and the values. Use the values as `--example` in a translation, with `--evidence tableau-log`. Table calculations (running totals, percent of total) are computed by Tableau after the query and are not in the log; read those in Tableau Desktop. The log is Tableau's own format and undocumented: if a real log yields no queries, keep it (never commit it) and report it.
+The queries are Tableau's own compilation of the calculations. The command runs them again and marks ✓ each one whose replay returned the row count Tableau logged:
+
+- queries on an **extract** run on the workbook's own extract, with Tableau's engine (the Hyper API), so a packaged workbook needs no import and nothing is translated;
+- queries on **PostgreSQL** run read-only on the same database, as `poc_tableau_ro`.
+
+Each reading names the workbook fields its columns hold. `--save` keeps them in `outputs/tableau_readings/<workbook>/readings.json`, with Tableau's SQL and the values; a workbook and its `(PostgreSQL)` copy share it. Run again with the same logs and the command reports they were already read and skips the replay; `--refresh` replays anyway. Use the values as `--example` in a translation, with `--evidence tableau-log`.
+
+Table calculations (running totals, percent of total) are computed by Tableau after the query and are not in the log; read those in Tableau Desktop. Queries marked "uses today's date" give different values each day. Never commit logs: they hold user and server names.
 
 ## Translate a calculation yourself
 

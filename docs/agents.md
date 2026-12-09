@@ -53,10 +53,14 @@ flowchart LR
 
 A genuine check compares Strategy with what **Tableau** shows, not only with the warehouse. Without a Tableau Server licence, there are two ways:
 
-- **Tableau's query log (preferred).** Open the workbook's PostgreSQL copy in Tableau Desktop and show each sheet once. Tableau logs every SQL query it sends (`Documents/My Tableau Repository/Logs/log.txt`): that SQL is Tableau's own compilation of the calculations. `./migrate tableau-readings --source WORKBOOK --log LOG --save` runs those queries again, read-only, on the same database and checks each returns the row count Tableau logged. Table calculations and other work Tableau does after the query are not in the SQL.
+- **Tableau's query log (preferred).** Open the workbook in Tableau Desktop and show each sheet once. The command reads Tableau Desktop's own `Documents/My Tableau Repository/Logs`, or copies of it in `outputs/tableau_logs/`. Tableau logs every query it sends: that SQL is Tableau's own compilation of the calculations. `./migrate tableau-readings --source WORKBOOK --save` runs those queries again, on the workbook's own extract with Tableau's engine or read-only on PostgreSQL, and checks each returns the row count Tableau logged. Table calculations and other work Tableau does after the query are not in the SQL.
 - **Reading values in Tableau Desktop**, by you or by the agent with computer use. The agent warns you first, reuses an open Tableau window, opens at most one workbook, and closes only what it opened. You can refuse; the work then continues and is marked as not validated against Tableau.
 
-The log format is Tableau's and undocumented. The reader was built from the events Tableau Desktop is known to write; if it finds nothing in a real log, keep the log (do not commit it) and report it.
+The log format is Tableau's and undocumented. The reader was checked on real Tableau Desktop 2026.3 logs: all 52 queries logged for the ENERGY accelerator, and the PostgreSQL queries of the generalization workbooks, replayed with Tableau's row counts.
+
+## Work already done is skipped
+
+Agents and the commands both check what exists before doing it again: an imported database (same workbook), its datasource, logs already read, saved translations, models already created and runs with journals. The skills read `outputs/agent_runs/<workbook>-*/report.json` and `created.json` before building anything, and the whole-workbook report says which steps were skipped.
 
 ## Claude Code
 

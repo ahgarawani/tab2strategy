@@ -32,6 +32,10 @@ def runtime_roles(visual):
     return {name, name.replace(" Bar Chart", " Clustered Bar Chart")}
 
 
+# A chart whose query failed shows this in place of its marks.
+QUERY_ERROR = re.compile("QueryEngine encountered error")
+
+
 class ZonedEditor:
     def __init__(self, page, plan, output):
         from playwright.sync_api import expect
@@ -55,6 +59,19 @@ class ZonedEditor:
 
     def wait_for_data(self):
         self.expect(self.text("Loading Data...")).to_be_hidden(timeout=DATA_LOAD_TIMEOUT)
+
+    def chart_with_data(self, root, attempts=3):
+        """Refresh until the chart shows data. Live models query through the SDS agent,
+        which holds a few tunnels; when the editor runs every chart at once, some get
+        "Failed to create tunnel" and show the error in place of the chart."""
+        for _ in range(attempts):
+            self.wait_for_data()
+            if not root.get_by_text(QUERY_ERROR).count():
+                return
+            self.step("refresh_failed_chart", error=QUERY_ERROR.pattern)
+            self.page.locator(".item.btn.refresh:visible").click()
+            self.page.wait_for_timeout(2000)
+        raise AssertionError("A chart still shows a query error after refreshing")
 
     def dataset(self, name):
         return self.page.locator(".item.unit:visible").filter(
@@ -126,7 +143,7 @@ class ZonedEditor:
         for chart in self.plan["charts"]:
             if not chart.get("color_by_value"):
                 continue
-            self.wait_for_data()
+            self.chart_with_data(self.named(chart["title"]))
             self.step("color_by_value", title=chart["title"], metric=chart["metric_name"])
             self.select(self.named(chart["title"]))
             zone = self.page.locator(".mstrmojo-VIPanel:visible").filter(
@@ -150,7 +167,7 @@ class ZonedEditor:
         for chart in self.plan["charts"]:
             if not chart.get("labels"):
                 continue
-            self.wait_for_data()
+            self.chart_with_data(self.named(chart["title"]))
             self.step("show_data_labels", title=chart["title"])
             self.select(self.named(chart["title"]))
             self.text("Format").click()
@@ -318,7 +335,7 @@ class ZonedEditor:
                 self.click_bar(controller_root, member)
 
     def click_bar(self, root, member, *, expected_count=None):
-        self.wait_for_data()
+        self.chart_with_data(root)
         label = root.get_by_text(member, exact=True).first
         self.expect(label).to_be_visible()
         label_box = label.bounding_box()
@@ -378,7 +395,7 @@ class ZonedEditor:
             color = chart["color"]
             if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
                 raise ValueError("Expected an explicit RGB mark color")
-            self.wait_for_data()
+            self.chart_with_data(self.named(chart["title"]))
             self.step("source_mark_color", title=chart["title"], color=color)
             set_graph_mark_color(self.page, self.named(chart["title"]), color)
 

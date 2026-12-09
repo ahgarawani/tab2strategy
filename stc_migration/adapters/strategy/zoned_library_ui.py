@@ -372,11 +372,13 @@ class ZonedEditor:
         cut = root.locator(
             "xpath=.//*[local-name()='tspan']"
             f"[*[local-name()='title' and normalize-space(.)={literal}]]"
-        ).filter(visible=True)
-        if not cut.count():
+        )
+        # Playwright does not count an SVG tspan as visible; keep those drawn on screen.
+        drawn = [label for label in cut.all() if (box := label.bounding_box()) and box["width"] > 0]
+        if not drawn:
             raise ValueError(f"Expected an axis label for filter member {member!r}")
         # The name can also sit on a data label; the axis label is the leftmost.
-        return min(cut.all(), key=lambda label: label.bounding_box()["x"])
+        return min(drawn, key=lambda label: label.bounding_box()["x"])
 
     def click_bar(self, root, member, *, expected_count=None):
         self.chart_with_data(root)

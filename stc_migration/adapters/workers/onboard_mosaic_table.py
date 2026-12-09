@@ -26,7 +26,7 @@ from stc_migration.adapters.strategy.sdk import connect as connection
 TABLEAU_INTERNAL = "[__tableau_internal"
 
 
-def make_plan(workbook, table, datasource, folder, database, label):
+def make_plan(workbook, table, datasource, folder, database, label, serve_mode="in_memory"):
     sources = [source for source in workbook.sources if source.table == table]
     if len(sources) != 1:
         raise ValueError("Select one unambiguous workbook source table")
@@ -69,7 +69,7 @@ def make_plan(workbook, table, datasource, folder, database, label):
         "attributes": fields,
         "metrics": [],
         "exceptions": [],
-        "serve_mode": "in_memory",
+        "serve_mode": serve_mode,
     }
     digest = sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
     plan.update(
@@ -116,7 +116,7 @@ def onboard(conn, plan, output):
     return worker.state
 
 
-def onboard_mosaic_table(*, source, selected_table, label, selected_output):
+def onboard_mosaic_table(*, source, selected_table, label, selected_output, serve_mode="in_memory"):
     workbook = normalize(parse_workbook(source))
     settings = load_settings()
     conn = connection(settings)
@@ -131,6 +131,7 @@ def onboard_mosaic_table(*, source, selected_table, label, selected_output):
                 folder,
                 settings.get("PGDATABASE", "stc_poc"),
                 label or source.stem.split()[0],
+                serve_mode,
             )
             output = selected_output / table
             with locked(output):

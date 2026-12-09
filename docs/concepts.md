@@ -169,7 +169,7 @@ The older single-chart `mosaic` route is narrower: one unfiltered horizontal bar
 - **Grain:** what one row of a result represents, such as one row per agency. Joins and grouping change the grain and can multiply values.
 - **SDS (Secure Data Service):** Strategy's agent that lets Strategy Cloud query a warehouse on a private network, here the local PostgreSQL. See [SDS setup](sds-setup.md).
 - **Ossie candidate:** an unverified semantic-model description in the open Ossie format, written to `extraction/candidate_ossie.yaml`. It is a readable summary for inspection; nothing deploys it.
-- **Serve mode:** how a Mosaic model serves data. `in_memory` (cached) loads the data into Strategy. `connect_live` queries the warehouse on every request. Some rules are verified for only one mode; the default route uses `in_memory`.
+- **Serve mode:** how a Mosaic model serves data. `in_memory` (cached) loads the data into Strategy. `connect_live` queries the warehouse on every request. `./migrate models --serve-mode in-memory|live` chooses it per workbook; in-memory is the default ([In memory or live](own-instance.md#in-memory-or-live)).
 - **Datasource ID:** Strategy's identifier for its connection to the warehouse, set as `STRATEGY_WAREHOUSE_DATASOURCE_ID` in `.env`. Models are matched by this ID, never by name.
 - **Workspace:** the folder that holds `inputs/`, `config/` and `outputs/`. With `./migrate` it is the project folder.
 

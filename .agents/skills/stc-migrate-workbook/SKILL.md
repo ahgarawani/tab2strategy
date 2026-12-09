@@ -19,7 +19,7 @@ A migration is often resumed. Before planning, collect what exists, and do not r
 | Strategy datasource | `databases.json` (`datasource_id`) | `--datasource` skips it |
 | Tableau's readings | `outputs/tableau_readings/<workbook>/readings.json` | `tableau-readings` skips logs it has read (`--refresh` to replay) |
 | Translations | `./migrate translations` | models use them; `translate` lists what is left |
-| Models | `./migrate models --source …` (states: done, partly created, attributes only) | `--apply` continues partly created models and skips done ones |
+| Models | `./migrate models --source …` (states: done, partly created, attributes only) | `--apply` continues partly created models and skips done ones. For a big table (over a few hundred thousand rows) ask whether to use `--serve-mode live`: an in-memory load runs at about 200 rows a second, twice |
 | Dashboards | `./migrate progress`, `./migrate runs` | runs resume from their journals |
 | Agent-built objects | `outputs/agent_runs/<workbook>-*/report.json` and `created.json`, `outputs/mosaic_specs/*/created.json` | — check before building anything again |
 

@@ -157,7 +157,8 @@ class DeployTests(unittest.TestCase):
             worker.publish()
             self.assertTrue(worker.state["committed"])
             self.assertEqual(worker.state["publication_status"], "not_applicable_connect_live")
-            self.assertFalse(worker.state["published"])
+            # Nothing to load: a committed live model is ready to query.
+            self.assertTrue(worker.state["published"])
             self.assertFalse(any(e.endswith("/publish") for _, e in conn.calls))
             self.assertEqual(len(worker.state["exceptions"]), 1)
 

@@ -17,6 +17,10 @@ REVISION = "mosaic-postgres-applyagg-v2"
 IN_MEMORY_REVISION = "mosaic-in-memory-count-v1"
 
 
+# How a Mosaic model serves data: loaded into Strategy's memory, or queried live.
+SERVE_MODES = ("in_memory", "connect_live")
+
+
 def guard_existing_plan(output, plan):
     """Never overwrite another revision's target IDs or uncertain outcomes."""
     journal = Path(output) / "deployment.json"
@@ -498,7 +502,8 @@ class Deployment:
         if not self.state["committed"]:
             raise ValueError("Cannot activate an uncommitted model")
         if self.plan.get("serve_mode", "connect_live") == "connect_live":
-            self.state["publication_status"] = "not_applicable_connect_live"
+            # Nothing to load: the model is ready to query once committed.
+            self.state.update(published=True, publication_status="not_applicable_connect_live")
             self.checkpoint()
             return
         mid = self.state["model_id"]

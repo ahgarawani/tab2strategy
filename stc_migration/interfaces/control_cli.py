@@ -331,6 +331,13 @@ def build_parser():
         "--folder", help="Folder under outputs/mosaic/. Default: from the workbook's file name"
     )
     models.add_argument(
+        "--serve-mode",
+        choices=("in-memory", "live"),
+        help="How new models serve data: in-memory (the default) loads the table into "
+        "Strategy; live queries the warehouse and skips the load. A started model keeps "
+        "its mode",
+    )
+    models.add_argument(
         "--apply",
         action="store_true",
         help="Create and check the models in the configured Strategy project (writes)",
@@ -1382,6 +1389,7 @@ def models_command(root, console, pipeline, args):
             name=args.folder,
             settings=settings,
             warehouse=mosaic_models.warehouse_probe(settings),
+            serve_mode={"in-memory": "in_memory", "live": "connect_live"}.get(args.serve_mode),
         )
 
     try:

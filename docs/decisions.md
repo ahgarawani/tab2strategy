@@ -151,6 +151,12 @@ flowchart TD
 
 **Why (stated).** People compare dashboards against each other; changing names would be disorienting. The steps can change as the tool develops, in the same change as this page. The Tableau comparison step is left out until a Tableau Server can be queried.
 
+## 18. In-memory models by default, live per workbook
+
+**Decision.** `./migrate models` creates in-memory (cached) Mosaic models unless `--serve-mode live` is given for a workbook. The chosen mode is recorded in each table's plan and kept by later runs. A live model counts as ready (`published`) once it is committed.
+
+**Why (stated).** Cached dashboards are fast and keep working while the warehouse, often a developer's PC behind the SDS agent, is off. But loading through SDS runs at about 200 rows a second: the 1.5-million-row Store Supply Chain table took about two hours per load, and adding metrics loads it again. Live models skip both loads, so they suit big tables and quick checks. Both are checked against the warehouse the same way.
+
 ## Changing a decision
 
 Discuss it with the project owner first. Then update this page in the same change as the code, saying what replaced the old decision and why.

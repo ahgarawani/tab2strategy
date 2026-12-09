@@ -22,6 +22,21 @@ from pathlib import Path
 import re
 
 ONBOARDING_SUFFIX = "_onboarding"
+SERVE_MODE_NAMES = {"in_memory": "in-memory", "connect_live": "live"}
+SERVE_MODE_EXPLAINED = {
+    "in_memory": "Loaded into Strategy's memory: dashboards are fast and work while the "
+    "warehouse is off, but the load takes long for big tables (about 200 rows a second "
+    "through SDS).",
+    "connect_live": "Queried live: ready in minutes, but every dashboard query goes to the "
+    "warehouse, which must be reachable.",
+}
+
+
+def recorded_serve_mode(root, name, table):
+    """The mode this table's model was planned with, if it was started."""
+    return _read(
+        Path(root) / "outputs/mosaic" / (name + ONBOARDING_SUFFIX) / table / "plan.json"
+    ).get("serve_mode")
 
 
 def default_name(source):
@@ -90,8 +105,21 @@ def _covered_elsewhere(root, name, table, datasource):
     return None
 
 
-def preview(root, source, *, tables=None, groups=None, name=None, settings=None, warehouse=None):
+def preview(
+    root,
+    source,
+    *,
+    tables=None,
+    groups=None,
+    name=None,
+    settings=None,
+    warehouse=None,
+    serve_mode=None,
+):
     """What applying would create, table by table, without contacting Strategy.
+
+    serve_mode chooses how new models serve data (default in_memory); a model already
+    started keeps the mode it was planned with.
 
     warehouse(table, column) returns how many rows have an empty or missing value in
     that column, or raises OSError when the warehouse cannot be reached.
@@ -148,6 +176,14 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
             "notes": [],
         }
         result["tables"].append(entry)
+        recorded = recorded_serve_mode(root, name, table)
+        entry["serve_mode"] = recorded or serve_mode or "in_memory"
+        if recorded and serve_mode and recorded != serve_mode:
+            entry["problem"] = (
+                f"Its model was started {SERVE_MODE_NAMES[recorded]}; to serve it "
+                f"{SERVE_MODE_NAMES[serve_mode]}, use another --folder for a new model."
+            )
+            continue
         try:
             base = make_plan(
                 workbook,
@@ -156,6 +192,7 @@ def preview(root, source, *, tables=None, groups=None, name=None, settings=None,
                 "My Objects",
                 database,
                 source.stem.split()[0],
+                entry["serve_mode"],
             )
         except ValueError as error:
             entry["problem"] = str(error)
@@ -303,10 +340,12 @@ def steps(result, source):
         onboarding = Path("outputs/mosaic") / (name + ONBOARDING_SUFFIX)
         commands = []
         if entry["state"] in ("new", "model started"):
+            mode = entry.get("serve_mode", "in_memory")
             commands.append(
                 (
                     "onboard_mosaic_table",
-                    ["--source", source, "--table", table, "--output", onboarding],
+                    ["--source", source, "--table", table, "--output", onboarding]
+                    + (["--serve-mode", mode] if mode != "in_memory" else []),
                 )
             )
         if entry["attributes_only"]:
@@ -397,6 +436,8 @@ def preview_lines(result, apply=False):
             + " and ".join(entry["groups"])
             + "."
         )
+        mode = entry.get("serve_mode", "in_memory")
+        lines.append(f"  Served {SERVE_MODE_NAMES[mode]}. {SERVE_MODE_EXPLAINED[mode]}")
         lines += ["  " + n for n in entry["notes"]]
         for m in entry["metrics"]:
             mine = f" (your {m['rule']})" if "translation " in m["rule"] else ""

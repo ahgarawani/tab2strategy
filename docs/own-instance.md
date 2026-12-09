@@ -64,6 +64,23 @@ Then create them:
 
 For each table it creates a Mosaic model with the attributes, publishes it, adds the metrics, publishes again, and compares every metric's numbers with your warehouse, group by group. The records go to `outputs/mosaic/<workbook>_onboarding/` (the model) and `outputs/mosaic/<workbook>/` (the metrics and their check); logs are in `outputs/mosaic/<workbook>/logs/`. If a table stops, fix the cause and run the same command again: it continues from the records. A table that already has a model on your datasource is refused rather than duplicated.
 
+### In memory or live
+
+Each workbook's models can serve data one of two ways. Choose with `--serve-mode` when you first apply:
+
+| | `in-memory` (the default) | `live` |
+| --- | --- | --- |
+| How | Strategy loads the whole table into its memory, and loads it again when metrics are added | Strategy sends SQL to your warehouse for every dashboard query |
+| Ready | After the load: about 200 rows a second through SDS, so 1.5 million rows take about 2 hours, twice | In minutes |
+| Dashboards | Fast, and they work while the warehouse is off | Each click is a round trip to the warehouse, which must be reachable |
+| Use for | Dashboards people use day to day | Big tables, and checking a migration quickly |
+
+```bash
+./migrate models --source "inputs/Big Workbook.twbx" --serve-mode live --apply
+```
+
+The mode is recorded in each table's plan, and later runs keep it. To change the mode of a model that was already started, create a new one under another `--folder`. Either way, every metric is compared with the warehouse before the model counts as checked. The metric rules were first checked on in-memory models; a live model is checked by that same comparison.
+
 The **Supported** tab's *In your work* column then counts your metrics, and the warning about missing Mosaic models goes away.
 
 ## 6. Migrate dashboards

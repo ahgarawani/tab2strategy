@@ -110,6 +110,30 @@ class ZonedEditor:
         editor.get_by_text("Save", exact=True).click()
         self.expect(editor).to_have_count(0)
 
+    def color_by_value(self):
+        """Marks shaded by the chart's own measure: the measure on Color By."""
+        for chart in self.plan["charts"]:
+            if not chart.get("color_by_value"):
+                continue
+            self.wait_for_data()
+            self.step("color_by_value", title=chart["title"], metric=chart["metric_name"])
+            self.select(self.named(chart["title"]))
+            zone = self.page.locator(".mstrmojo-VIPanel:visible").filter(
+                has=self.page.locator('[aria-label="Color By"]')
+            )
+            if not zone.count():
+                # The editor tab: the pencil at the left of the panel's tab strip.
+                self.page.mouse.click(281, 96)
+            self.expect(zone).to_have_count(1)
+            item = self.dataset(chart["metric_name"])
+            start, end = item.bounding_box(), zone.bounding_box()
+            self.page.mouse.move(start["x"] + 30, start["y"] + start["height"] / 2)
+            self.page.mouse.down()
+            self.page.mouse.move(end["x"] + 20, end["y"] + 20, steps=10)
+            self.page.mouse.move(end["x"] + 40, end["y"] + 30, steps=10)
+            self.page.mouse.up()
+            self.expect(zone).to_contain_text(chart["metric_name"])
+
     def show_labels(self):
         """Value labels on the marks, as Tableau draws them when the measure is on Label."""
         for chart in self.plan["charts"]:
@@ -319,10 +343,12 @@ class ZonedEditor:
         from stc_migration.adapters.strategy.library_ui import set_graph_mark_color
 
         self.show_labels()
+        self.color_by_value()
         for chart in self.plan["charts"]:
             if (
                 chart["visualization"] not in ("horizontal_bar", "vertical_bar", "line", "area")
                 or not chart["color"]
+                or chart.get("color_by_value")
             ):
                 continue
             color = chart["color"]

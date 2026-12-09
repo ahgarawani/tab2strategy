@@ -32,8 +32,16 @@ def key_for_month(value):
     return pandas.to_datetime(token, errors="raise").strftime("%Y-%m")
 
 
+def returned_rows(payload):
+    return payload["data"]["paging"]["total"]
+
+
 def chart_values(payload, chart):
     grid, data = payload["definition"]["grid"], payload["data"]
+    if not returned_rows(payload):
+        # Nothing to show under this selection: compared with the source, which must
+        # have nothing either (a KPI over no rows is empty, as SQL's NULL total).
+        return {None: None} if chart["grain"] == "total" else {}
     axes = [unit for axis in ("rows", "columns") for unit in grid[axis]]
     measures = [m for unit in axes if unit["type"] == "templateMetrics" for m in unit["elements"]]
     if [(m["id"], m["name"]) for m in measures] != [(chart["metric_id"], chart["metric_name"])]:
@@ -168,7 +176,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
             db.execute("SET TRANSACTION READ ONLY, ISOLATION LEVEL REPEATABLE READ")
             table = sql.Identifier(model["namespace"], model["table"])
 
-            def visual_data(title):
+            def visual_data(title, want_rows=False):
                 chapter, visual = charts[title]
                 # A live model's query can fail for want of an SDS tunnel when a session
                 # runs every visual at once; the visual then comes back with no definition
@@ -182,7 +190,11 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                     payload = require(
                         conn.get(endpoint=path, params={"limit": 1000}, timeout=120), {200}
                     ).json()
-                    if "definition" in payload and "data" in payload:
+                    if (
+                        "definition" in payload
+                        and "data" in payload
+                        and (returned_rows(payload) or not want_rows)
+                    ):
                         return payload
                     time.sleep(VISUAL_RETRY_SECONDS)
                     selection = session["selection"]
@@ -190,6 +202,15 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                     if selection is not None:
                         apply_selection(selection)
                 return payload
+
+            def checked(chart, selection=None):
+                """Read a visual and compare it. A visual the source says has rows is read
+                again from a new session when it came back empty (a lost tunnel)."""
+                m = refs[chart["metric_source_id"]]
+                expected = source_values(db, table, m, chart, selection)
+                want_rows = any(value is not None for value in expected.values())
+                payload = visual_data(chart["title"], want_rows)
+                return payload, compare_chart(chart, payload, selection)
 
             def compare_chart(chart, payload, selection=None):
                 title = chart["title"]
@@ -211,7 +232,8 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                     errors = [
                         str(k)
                         for k in actual.keys() & source.keys()
-                        if not equivalent(
+                        if not (actual[k] is None and source[k] is None)
+                        and not equivalent(
                             actual[k],
                             source[k],
                             m["target_data_type"]["type"] == "int64",
@@ -242,12 +264,9 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
             default_payloads = {}
             for chart in plan["charts"]:
                 title = chart["title"]
-                payload = visual_data(title)
+                payload, result = checked(chart, opening_selections.get(chart["source_worksheet"]))
                 default_payloads[title] = payload
                 write(root / ("visual-" + charts[title][1]["key"] + ".json"), payload)
-                result = compare_chart(
-                    chart, payload, opening_selections.get(chart["source_worksheet"])
-                )
                 results[title] = result
                 print(title, json.dumps(result), flush=True)
 
@@ -322,10 +341,11 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                                 }
                             ],
                         }
-                        current = {
-                            "selectionStatus": "included",
-                            "expression": expression,
-                        }
+                        current = (
+                            {"selectionStatus": "included", "expression": expression}
+                            if element
+                            else {"selectionStatus": "unfiltered"}
+                        )
                         apply_selection(
                             [
                                 {
@@ -342,7 +362,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                                 if value is not None and name != title and name in targets_by_title
                                 else None
                             )
-                            checks[name] = compare_chart(chart, visual_data(name), chosen)
+                            checks[name] = checked(chart, chosen)[1]
                         case = value if element else "all_members"
                         if len(plan["filters"]) > 1:
                             case = f"{title}: {case}"

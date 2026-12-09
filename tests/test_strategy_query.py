@@ -63,6 +63,41 @@ class QueryTests(unittest.TestCase):
             frame = query_model(Conn(), state, "agency", d)
             self.assertEqual(len(frame), 17)
 
+    def test_live_model_rows_are_read_from_the_instance_whole(self):
+        # A live model answers the request with its instance only; a first page of a
+        # larger result is read again whole.
+        complete = self.response
+        first_page = copy.deepcopy(complete)
+        first_page["data"]["paging"].update(current=10)
+        calls = []
+
+        class Response:
+            def __init__(self, data):
+                self.status_code, self.data = 200, data
+
+            def json(self):
+                return self.data
+
+        class Conn:
+            def post(self, **kwargs):
+                return Response({"instanceId": "D" * 32, "status": 1})
+
+            def get(self, **kwargs):
+                calls.append(kwargs["params"])
+                return Response(first_page if len(calls) == 1 else complete)
+
+        state = {
+            "committed": True,
+            "model_id": "E" * 32,
+            "attributes": [self.attr],
+            "metrics": self.metrics,
+        }
+        with tempfile.TemporaryDirectory() as d:
+            frame = query_model(Conn(), state, "agency", d)
+        self.assertEqual(len(frame), 17)
+        total = complete["data"]["paging"]["total"]
+        self.assertEqual(calls[-1], {"offset": 0, "limit": total})
+
     def test_explicit_null_policy_preserves_unknown_bucket_and_rejects_collisions(self):
         import pandas as pd
 

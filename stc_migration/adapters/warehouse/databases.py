@@ -21,6 +21,21 @@ from pathlib import Path
 REGISTRY = Path("outputs/warehouse/databases.json")
 SWITCHED = ("PGDATABASE", "STRATEGY_WAREHOUSE_DATASOURCE_ID")
 READERS = ("poc_tableau_ro", "poc_strategy_ro", "poc_migration_ro")
+# Strategy's live (connect_live) queries stage results in session temporary tables.
+STRATEGY_READER = "poc_strategy_ro"
+
+
+def allow_live_queries(conn, database, roles):
+    """Let Strategy's reader create session temporary tables in one database. Revoking
+    PUBLIC's rights on a new database removes that, and live Mosaic models need it."""
+    from psycopg import sql
+
+    if STRATEGY_READER in roles:
+        conn.execute(
+            sql.SQL("GRANT TEMPORARY ON DATABASE {} TO {}").format(
+                sql.Identifier(database), sql.Identifier(STRATEGY_READER)
+            )
+        )
 
 
 def registry(root):
@@ -141,6 +156,7 @@ def create(settings, planned, get, progress, replace=False):
                     sql.Identifier(database), sql.Identifier(role)
                 )
             )
+        allow_live_queries(conn, database, roles)
     checks = []
     with _admin(settings, database) as conn:
         conn.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")

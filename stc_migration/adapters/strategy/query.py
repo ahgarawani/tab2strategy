@@ -7,6 +7,10 @@ from stc_migration.domain.reconciliation import normalize_null_key
 from stc_migration.adapters.strategy.model import GUID, require
 
 
+# The most groups read for one comparison column.
+MAX_ROWS = 200_000
+
+
 def query_model(conn, deployment, group_column, output):
     if not deployment["committed"]:
         raise ValueError("A committed model is required")
@@ -47,6 +51,26 @@ def query_model(conn, deployment, group_column, output):
             {200, 202},
         )
         result = response.json()
+    if "data" not in result:
+        # A live model answers the request with its instance only; the rows come from
+        # reading that instance.
+        result = require(
+            conn.get(
+                endpoint=endpoint + "/" + result["instanceId"], params={"limit": 1000}, timeout=180
+            ),
+            {200},
+        ).json()
+    paging = result.get("data", {}).get("paging", {})
+    if 0 < paging.get("current", 0) < paging.get("total", 0) <= MAX_ROWS:
+        # More groups than one page: read them all at once, so every group is compared.
+        result = require(
+            conn.get(
+                endpoint=endpoint + "/" + result["instanceId"],
+                params={"offset": 0, "limit": paging["total"]},
+                timeout=600,
+            ),
+            {200},
+        ).json()
     (out / "query_response.json").write_text(json.dumps(result, indent=2) + "\n")
     return canonical_frame(result, attribute, metrics, group_column)
 

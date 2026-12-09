@@ -32,6 +32,7 @@ Review the physical source table, field identities, aggregation and selected das
 
 - A run in `needs_reference` can take an export later: `./migrate configure requests --tableau-export inputs/requests.tsv`, or `--validation PROFILE.json`.
 - For `needs_review`, inspect the exceptions, then correct the source or resolve the unsupported case. Use a new run name for revised inputs.
+- `./migrate plan-zoned --partial` plans only the charts that recipes cover, and lists every other sheet or object in the plan's `omitted` list with the reason. Use it for a dashboard with maps, images, buttons or table calculations; build the omitted parts by hand or with the `stc-replicate-dashboards` skill.
 - `./migrate plan-zoned` exits with 0 when its plan is ready to run, 3 when it needs review and 2 on an error. A plan that needs review is saved as `outputs/zoned_runs/<name>/review.json` and doesn't use up the run name.
 
 ## Execute and reconcile

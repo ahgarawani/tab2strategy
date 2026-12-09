@@ -18,8 +18,12 @@ Read `./migrate progress` and `outputs/agent_runs/<workbook>-*/created.json`. A 
 ```bash
 ./migrate assess --source "inputs/WORKBOOK.twbx"          # each dashboard's route and blockers
 ./migrate plan-zoned --source … --dashboard "NAME" --name PLAN   # offline preview of one dashboard
+./migrate plan-zoned … --partial                          # the charts recipes cover; the rest listed
+./migrate run-zoned PLAN                                  # writes: build and check that plan
 ./migrate run-workbook --source … --zoned --name RUN      # writes: every eligible dashboard
 ```
+
+When a dashboard mixes covered and uncovered sheets, plan it with `--partial`: the pipeline builds and checks every chart a recipe covers, and the plan's `omitted` list names each sheet or object left out and why. Build those in step 3 on the same dashboard, so the result is one dashboard.
 
 Dashboards that finish are **deterministic** results. For each one that goes to review, note the exact reason: it tells you which chart, metric or control is missing. A missing metric is a model problem (`stc-translate-calculations`, `stc-model-schema-in-mosaic`), not a chart problem: fix that first and rerun.
 

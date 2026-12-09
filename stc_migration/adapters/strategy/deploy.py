@@ -494,6 +494,30 @@ class Deployment:
                 )
         return self.state
 
+    def wait_for_loaded_cube(self, timeout=None, poll_interval=2):
+        """Wait, from any session, until Strategy reports the model's data loaded."""
+        mid = self.state["model_id"]
+        self.state["publication_waited_on_cube"] = (
+            self.state.get("publication_waited_on_cube", 0) + 1
+        )
+        self.checkpoint()
+        deadline = time.monotonic() + (timeout or PUBLISH_TIMEOUT)
+        while True:
+            infos = self.request("get", f"/api/cubes?id={mid}", {200}).json()
+            info = (infos.get("cubesInfos") or [{}])[0]
+            self.save("cube_status.json", info)
+            if cube_loaded(info, self.state.get("publication_requested_at")):
+                self.state.update(published=True, publication_status="cube_reports_loaded")
+                self.checkpoint()
+                return
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    "Model publication is still running in Strategy; apply again to keep "
+                    "waiting for it. If Strategy is no longer loading it, remove "
+                    "publication_instance_id from its deployment.json to load it again."
+                )
+            time.sleep(max(poll_interval, 0))
+
     def publish(self, timeout=None, poll_interval=2):
         """Load the data into a cached (in-memory) model and wait until Strategy reports
         it complete, failed or `timeout` seconds pass. Live-connected models need no
@@ -523,6 +547,11 @@ class Deployment:
                 instance = self.state["publication_instance_id"]
                 self.state["publication_resumed"] = self.state.get("publication_resumed", 0) + 1
                 self.checkpoint()
+            elif probe.status_code == 404:
+                # The instance belonged to the session that requested the load, which has
+                # ended; the load itself goes on in Strategy. Starting another would begin
+                # again from the first row, so wait for the model's data instead.
+                return self.wait_for_loaded_cube(timeout, poll_interval)
         if instance is None:
             response = self.request("post", f"/api/dataModels/{mid}/instances", {204})
             instance = response.headers["X-MSTR-DataModelInstanceId"]
@@ -543,6 +572,9 @@ class Deployment:
                     timeout=180,
                 )
                 self.state["publish_requested"] = True
+                self.state["publication_requested_at"] = datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                )
                 self.state["publication_status"] = "requested_not_verified"
                 self.checkpoint()
             deadline = time.monotonic() + (timeout or PUBLISH_TIMEOUT)
@@ -581,6 +613,17 @@ class Deployment:
                 response = self.conn.delete(endpoint=f"/api/dataModels/{mid}/instances/{instance}")
                 self.state["publication_instance_cleanup_http"] = response.status_code
                 self.checkpoint()
+
+
+def cube_loaded(info, requested_at=None):
+    """Whether /api/cubes reports a model's data loaded, after requested_at (UTC
+    'YYYY-MM-DD HH:MM:SS') when given: a reload must be newer than its request."""
+    return bool(
+        info.get("size")
+        and info.get("status")
+        and not info["status"] & 1  # still processing
+        and (requested_at is None or info.get("modificationTime", "") >= requested_at)
+    )
 
 
 def verify_existing(conn, plan, state, output):

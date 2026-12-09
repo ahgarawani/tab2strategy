@@ -25,6 +25,13 @@ GALLERY = {
 }
 
 
+def runtime_roles(visual):
+    """Names the saved dashboard gives a visual made with its gallery button. Some
+    Library builds call bar charts "Clustered": Vertical Clustered Bar Chart."""
+    name = GALLERY[visual][1]
+    return {name, name.replace(" Bar Chart", " Clustered Bar Chart")}
+
+
 class ZonedEditor:
     def __init__(self, page, plan, output):
         from playwright.sync_api import expect
@@ -147,6 +154,12 @@ class ZonedEditor:
             self.step("show_data_labels", title=chart["title"])
             self.select(self.named(chart["title"]))
             self.text("Format").click()
+            # The chart's own properties: the first of the format panel's sub-tabs, which
+            # stays on whichever sub-tab was used last (often Title and Container).
+            tabs = self.page.locator(".ant-radio-group:visible").filter(
+                has=self.page.locator('[aria-label="Title and Container"]')
+            )
+            tabs.locator(".ant-radio-button-wrapper").first.click()
             switch = self.page.locator('[aria-label="Data Labels"]:visible')
             self.expect(switch).to_have_count(1)
             if switch.get_attribute("aria-checked") != "true":
@@ -394,7 +407,7 @@ class ZonedEditor:
             box["max_delta"] = max(
                 abs(box[key] - target[key] / 100000) for key in ("x", "y", "w", "h")
             )
-            box["type_matches"] = box["role"] == GALLERY[chart["visualization"]][1]
+            box["type_matches"] = box["role"] in runtime_roles(chart["visualization"])
         return {
             "passed": all(box["type_matches"] and box["max_delta"] <= 0.01 for box in boxes),
             "charts": boxes,

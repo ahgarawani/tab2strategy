@@ -71,7 +71,7 @@ def model_bindings(
             if saved_metrics[metric["source_id"]].get("implicit"):
                 # Tableau's own aggregation of a column, e.g. SUM([qty_ordered]).
                 derivation = metric["source_id"].rsplit(":", 1)[1]
-                column = re.fullmatch(r"[A-Z]+[(][[](.+)[]][)]", formula)
+                column = re.fullmatch(r"[A-Z]+\(\[(.+)\]\)", formula)
                 field = column and fields.get((column[1], None))
                 if field:
                     source_id = implicit_metric_id(field.id, derivation)

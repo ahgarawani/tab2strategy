@@ -24,6 +24,10 @@ AGGREGATED = ("usr", "sum", "avg", "cnt", "ctd")
 # Calculations that only style marks: Tableau's "is this the last mark" highlight.
 HIGHLIGHT = re.compile(r"\s*LAST\(\)\s*=\s*0\s*", re.I)
 COLUMN_COPY = re.compile(r"\s*\[([A-Za-z_][A-Za-z_0-9]*)\]\s*")
+# Tableau number formats the editor reproduces, with its Number Format shortcut.
+NUMBER_FORMATS = {"n#,##0": "fixed", "n#,##0.0": "fixed", "p0.0%": "percentage"}
+# A KPI the browser check can read: whole numbers, or Strategy's default display.
+READABLE_KPI_FORMATS = ("n#,##0", None)
 LAYOUT_ZONES = {"layout-basic", "layout-flow", "empty"}
 
 
@@ -543,6 +547,10 @@ def compile_zones(
         styles = [fmt for rule in sheet["styles"] for fmt in rule["formats"]]
         color = next((f["value"] for f in styles if f["attr"] == "mark-color"), None)
         number = next((f["value"] for f in styles if f["attr"] == "text-format"), None)
+        if number and number not in NUMBER_FORMATS:
+            extras.setdefault("differences", []).append(
+                f"Number format {number} is shown in Strategy's default format."
+            )
         name = sheet["name"]
         charts.append(
             {

@@ -182,7 +182,8 @@ def plan_zoned(
         len(preview["filters"]) != 1
         and not (partial and preview["filters"])
         or not any(
-            chart["grain"] == "total" and chart["number_format"] == "n#,##0"
+            chart["grain"] == "total"
+            and (chart["number_format"] == "n#,##0" or (partial and chart["number_format"] is None))
             for chart in preview["charts"]
         )
     ):

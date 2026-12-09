@@ -6,6 +6,10 @@ from pathlib import Path
 import re
 
 from stc_migration.adapters.evidence.run_store import write
+from stc_migration.adapters.translation.zoned_dashboard import (
+    NUMBER_FORMATS,
+    READABLE_KPI_FORMATS,
+)
 
 ROOTS = ".mstrmojo-UnitContainer-root:visible"
 EMPTY_GRID = "Add 1 or more attributes and/or 1 or more metrics"
@@ -323,7 +327,7 @@ class ZonedEditor:
     def format_numbers(self):
         sources = {chart["metric_name"]: chart["number_format"] for chart in self.plan["charts"]}
         for name, pattern in sources.items():
-            shortcut = {"n#,##0": "fixed", "n#,##0.0": "fixed", "p0.0%": "percentage"}.get(pattern)
+            shortcut = NUMBER_FORMATS.get(pattern)
             if not shortcut:
                 continue
             self.wait_for_data()
@@ -408,7 +412,8 @@ class ZonedEditor:
                 for a in self.plan["filters"]
                 if by_sheet[a["source_worksheet"]]["visualization"] == "horizontal_bar"
                 and any(
-                    by_sheet[n]["grain"] == "total" and by_sheet[n]["number_format"] == "n#,##0"
+                    by_sheet[n]["grain"] == "total"
+                    and by_sheet[n]["number_format"] in READABLE_KPI_FORMATS
                     for n in a["targets"]
                 )
             ),
@@ -430,7 +435,8 @@ class ZonedEditor:
         eligible = [
             by_sheet[name]
             for name in action["targets"]
-            if by_sheet[name]["grain"] == "total" and by_sheet[name]["number_format"] == "n#,##0"
+            if by_sheet[name]["grain"] == "total"
+            and by_sheet[name]["number_format"] in READABLE_KPI_FORMATS
         ]
         initial_member = action.get("initial_member")
 

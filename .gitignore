@@ -15,16 +15,8 @@ outputs/*
 secrets/*
 !secrets/.gitkeep
 
-# Course material and project initialization files: local only, never shared.
-# Courseware, study packs, exercises and the original project brief.
-/project_init/
+# Course material, study packs and the original project brief: local only, never shared.
 /local-material/
-/docs/study/
-/tools/training/
-/config/focused_course_*.json
-/config/study_exercises.json
-/config/meeting_*
-/config/rehearsal_status_references.sql
 
 # Research and qualification utilities kept locally, outside the shared tool
 /tools/qualification/

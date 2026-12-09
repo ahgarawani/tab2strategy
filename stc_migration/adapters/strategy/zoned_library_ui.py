@@ -362,10 +362,27 @@ class ZonedEditor:
                 self.step("select_opening_member", source=controller, member=member)
                 self.click_bar(controller_root, member)
 
+    def member_label(self, root, member):
+        """A category's axis label. Strategy cuts a long one short ("Daisy ..."): then the
+        one label whose shown text, before the ellipsis, starts the member's name."""
+        exact = root.get_by_text(member, exact=True).filter(visible=True)
+        if exact.count():
+            return exact.first
+        cut = []
+        for label in root.locator("text:visible").all():
+            shown = label.inner_text().strip()
+            if not shown.endswith(("...", "\u2026")):
+                continue
+            prefix = shown.rstrip(".\u2026").rstrip()
+            if prefix and member.startswith(prefix):
+                cut.append(label)
+        if len(cut) != 1:
+            raise ValueError(f"Expected one axis label for filter member {member!r}")
+        return cut[0]
+
     def click_bar(self, root, member, *, expected_count=None):
         self.chart_with_data(root)
-        label = root.get_by_text(member, exact=True).first
-        self.expect(label).to_be_visible()
+        label = self.member_label(root, member)
         label_box = label.bounding_box()
         bars = root.locator("rect.gm-shape-bar:visible")
         if expected_count is None:

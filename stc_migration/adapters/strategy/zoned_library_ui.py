@@ -74,7 +74,12 @@ class ZonedEditor:
             if not root.get_by_text(QUERY_ERROR).filter(visible=True).count():
                 return
             self.step("refresh_failed_chart", error=QUERY_ERROR.pattern)
-            self.page.locator(".item.btn.refresh:visible").click()
+            refresh = self.page.locator(".item.btn.refresh:visible")
+            if refresh.count():
+                refresh.click()
+            else:
+                # The viewer has no refresh button: open the page again.
+                self.page.reload()
             self.page.wait_for_timeout(2000)
         raise AssertionError("A chart still shows a query error after refreshing")
 

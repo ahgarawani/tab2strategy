@@ -83,7 +83,7 @@ Each workbook's data can be served one of three ways. Choose with `--serve-mode`
 
 The mode is recorded in each table's plan, and later runs keep it. To change the mode of a model that was already started, create a new one under another `--folder`. Either way, every metric is compared with the warehouse before the model counts as checked. The metric rules were first checked on in-memory models; a live model is checked by that same comparison.
 
-An upload is previewed and applied the same way:
+In the terminal screen, press **M** on a workbook and change *How Strategy gets the data*. On the command line, an upload is previewed and applied the same way:
 
 ```bash
 ./migrate models --source "inputs/Store Supply Chain - Keyrus.twbx" --serve-mode upload

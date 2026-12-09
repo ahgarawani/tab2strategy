@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import io
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -84,6 +85,26 @@ class MenuTests(unittest.TestCase):
         plan = next(a for a in self.actions if a.command == "plan")
         self.assertIsNone(form(Screen([Keys.KEY_F5, 27]), Keys, plan, self.parser))
         self.assertIsNone(form(Screen([27]), Keys, status, self.parser))
+
+    def test_models_form_offers_how_strategy_gets_the_data(self):
+        models = next(a for a in self.actions if a.command == "models")
+        values = models.defaults()
+        values["source"] = "inputs/Store.twbx"
+        screen = Screen([Keys.KEY_F5])
+        self.assertEqual(
+            form(screen, Keys, models, self.parser, saved_values=values),
+            ["models", "--source", "inputs/Store.twbx"],
+        )
+        shown = [line[2] for line in screen.lines]
+        self.assertIn("  How Strategy gets the data = in-memory (the default)", shown)
+        # Down to the field, Left from blank wraps to the last choice, upload.
+        keys = [Keys.KEY_DOWN] * 4 + [Keys.KEY_LEFT, Keys.KEY_F5]
+        argv = form(Screen(keys), Keys, models, self.parser, saved_values=values)
+        self.assertEqual(
+            argv, ["models", "--source", "inputs/Store.twbx", "--serve-mode", "upload"]
+        )
+        # The form shows two lines of help, wrapped to the width less 5: fits 80 columns.
+        self.assertLessEqual(len(textwrap.wrap(models.fields[4].description, 75)), 2)
 
     def test_required_optional_choice_and_boolean_values_roundtrip(self):
         action = next(a for a in self.actions if a.command == "plan")

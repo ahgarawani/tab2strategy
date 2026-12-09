@@ -1609,27 +1609,48 @@ def prepare_selected_dashboard(screen, terminal, app, item, *, worksheet=False):
         screen.timeout(150)
 
 
+def uploading(argv):
+    """Whether a models command line uploads the extract rather than build Mosaic models."""
+    return any(
+        a == "--serve-mode=upload" or (a == "--serve-mode" and b == "upload")
+        for a, b in zip(argv, [*argv[1:], None])
+    )
+
+
 def models_apply_text(app, argv):
     """Where models --apply writes, and what it creates there."""
     from urllib.parse import urlparse
 
     from stc_migration.adapters.strategy.settings import credentials
-    from stc_migration.interfaces.mosaic_models import preview_lines
+    from stc_migration.interfaces import mosaic_models, uploaded_models
 
     try:
         settings = credentials(app.root)
     except OSError as error:
         settings = {"STRATEGY_LIBRARY_URL": str(error)}
     url = settings.get("STRATEGY_LIBRARY_URL") or ""
-    lines = [
-        "Enter, then typing create, creates and publishes these Mosaic models and checks",
-        "their numbers against the warehouse.",
-        "",
-        f"Strategy host        {urlparse(url).hostname or url or 'not set'}",
-        f"Strategy project     {settings.get('STRATEGY_PROJECT_ID') or 'not set'}",
-        f"Warehouse datasource {settings.get('STRATEGY_WAREHOUSE_DATASOURCE_ID') or 'not set'}",
-        "",
-    ]
+    upload = uploading(argv)
+    preview_lines = (uploaded_models if upload else mosaic_models).preview_lines
+    lines = (
+        [
+            "Enter, then typing create, uploads the workbook's extract tables to Strategy",
+            "and checks their totals against the extract. No warehouse is used.",
+            "",
+            f"Strategy host        {urlparse(url).hostname or url or 'not set'}",
+            f"Strategy project     {settings.get('STRATEGY_PROJECT_ID') or 'not set'}",
+            "",
+        ]
+        if upload
+        else [
+            "Enter, then typing create, creates and publishes these Mosaic models and checks",
+            "their numbers against the warehouse.",
+            "",
+            f"Strategy host        {urlparse(url).hostname or url or 'not set'}",
+            f"Strategy project     {settings.get('STRATEGY_PROJECT_ID') or 'not set'}",
+            f"Warehouse datasource {settings.get('STRATEGY_WAREHOUSE_DATASOURCE_ID') or 'not set'}",
+            "",
+        ]
+    )
     try:
         result = app.query(argv)
         if "tables" not in result:
@@ -1714,7 +1735,7 @@ def action_form(screen, terminal, app, command, advanced=False):
             confirmed = document(
                 screen,
                 terminal,
-                "Create Mosaic models",
+                "Upload the extract" if uploading(argv) else "Create Mosaic models",
                 models_apply_text(app, [a for a in argv if a != "--apply"]),
                 execute=True,
             )

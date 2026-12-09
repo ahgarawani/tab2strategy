@@ -319,7 +319,8 @@ def build_parser():
     models.add_argument(
         "--table",
         action="append",
-        help="Only this warehouse table, as schema.table; repeat for more. Default: all",
+        help="Only this table: a warehouse table as schema.table, or with upload an "
+        "extract table's name; repeat for more. Default: all",
     )
     models.add_argument(
         "--group",
@@ -328,15 +329,15 @@ def build_parser():
         "Default: the dashboards' own category columns",
     )
     models.add_argument(
-        "--folder", help="Folder under outputs/mosaic/. Default: from the workbook's file name"
+        "--folder",
+        help="Folder under outputs/mosaic/ (outputs/uploads/ with upload). "
+        "Default: from the workbook's file name",
     )
     models.add_argument(
         "--serve-mode",
         choices=("in-memory", "live", "upload"),
-        help="How new models serve data: in-memory (the default) loads the table into "
-        "Strategy; live queries the warehouse and skips the load; upload sends a .twbx's "
-        "extract rows straight to Strategy as a dataset, with no warehouse. A started "
-        "model keeps its mode",
+        help="in-memory (default) loads the warehouse table; live queries it; upload sends "
+        "a .twbx extract straight to Strategy. Started models keep theirs",
     )
     models.add_argument(
         "--apply",

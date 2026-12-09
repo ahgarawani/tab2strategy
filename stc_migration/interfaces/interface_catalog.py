@@ -94,9 +94,10 @@ LABELS = {
 FIELD_LABELS = {
     "source": "Tableau workbook (.twb or .twbx)",
     "name": "Run name",
-    "table": "Only this table (schema.table)",
+    "table": "Only this table",
     "group": "Compare numbers by this column",
-    "folder": "Folder under outputs/mosaic",
+    "folder": "Folder under outputs/",
+    "serve_mode": "How Strategy gets the data",
     "apply": "Create in Strategy (writes)",
     "metric": "Calculation name in Tableau",
     "database": "Database name",
@@ -137,6 +138,11 @@ FIELD_LABELS = {
     "limit": "Most rows to show (0 = all)",
 }
 
+# What a choice left blank means, where "(not set)" would not say.
+UNSET_LABELS = {
+    "serve_mode": "in-memory (the default)",
+}
+
 EFFECTS = {
     "assess": "Reads the local workbook; no run or vendor calls",
     "plan-zoned": "Builds and saves a migration plan offline",
@@ -154,7 +160,7 @@ EFFECTS = {
     "review-overlay": "Writes a local naming overlay",
     "parity": "Writes image-comparison evidence locally",
     "doctor": "Local checks; --live additionally contacts Strategy",
-    "models": "Previews offline by default; with --apply creates and publishes Mosaic models in the configured Strategy project",
+    "models": "Previews offline by default; with --apply creates and publishes Mosaic models, or uploads the extract, in the configured Strategy project",
     "import-extract": "Previews offline by default; --apply creates a database in the local warehouse and writes a workbook copy; --datasource creates its Strategy datasource",
     "tableau-readings": "Reads Tableau Desktop's log and replays its queries read-only on the warehouse; --save writes outputs/tableau_readings/",
     "translate": "Checks a translation against the warehouse (read-only); with --save writes it to rules/metric_translations.json. No Strategy contact",
@@ -196,6 +202,10 @@ class Field:
     @property
     def description(self):
         return self.action.help or self.key.replace("_", " ")
+
+    @property
+    def unset(self):
+        return UNSET_LABELS.get(self.key, "(not set)")
 
     @property
     def label(self):

@@ -166,7 +166,7 @@ def form(screen, terminal, action, parser, preferences=None, saved_values=None, 
                 if field.boolean
                 else str(value)
                 if value not in ("", None)
-                else "(not set)"
+                else field.unset
             )
             label = field.label
             put(

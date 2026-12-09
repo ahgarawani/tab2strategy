@@ -176,7 +176,7 @@ Select a dashboard on the Workbooks tab, and the details pane shows the [seven m
 | T | On Workbooks, show only one status |
 | W | On a dashboard row in Workbooks, preview a zoned plan. On a workbook row, open the form to run eligible dashboards using native zoned plans |
 | I | On a `.twbx` row in Workbooks, open the form to import its extract data (`./migrate import-extract`) |
-| M | On a workbook row in Workbooks, open the form to preview, then create, its Mosaic models (`./migrate models`) |
+| M | On a workbook row in Workbooks, open the form to preview, then create, its Mosaic models (`./migrate models`). *How Strategy gets the data* chooses in-memory, live or upload ([which to choose](own-instance.md#in-memory-live-or-uploaded)) |
 | G | Run or resume the selected run. **Writes to Strategy**; a confirmation screen comes first |
 | F2 | All operations, including debugging and tools |
 | F3 | Output of the last operation |

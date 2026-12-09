@@ -660,3 +660,41 @@ class StatusBoardTests(unittest.TestCase):
         app.open_status("attention")
         self.assertEqual([row.cells[0] for row in app.view.rows], ["Finance"])
         self.assertEqual(app.view.rows[0].cells[2], "! Needs attention")
+
+
+class ModelsConfirmationTests(unittest.TestCase):
+    def test_upload_confirmation_names_no_warehouse_and_shows_the_upload(self):
+        from types import SimpleNamespace
+
+        from stc_migration.interfaces.terminal_workspace import models_apply_text, uploading
+
+        self.assertTrue(uploading(["models", "--source", "a.twbx", "--serve-mode", "upload"]))
+        self.assertTrue(uploading(["models", "--serve-mode=upload"]))
+        self.assertFalse(uploading(["models", "--source", "upload", "--serve-mode", "live"]))
+        result = {
+            "folder": "outputs/uploads/store",
+            "serve_mode": "upload",
+            "tables": [
+                {
+                    "table": "sales",
+                    "rows": 4,
+                    "metrics": ["sales"],
+                    "attributes": ["region"],
+                    "cube_id": None,
+                    "uploaded": False,
+                    "upload_seconds": None,
+                    "checked": None,
+                    "groups": None,
+                    "problem": None,
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as root:
+            app = SimpleNamespace(root=Path(root), query=lambda argv: result)
+            text = models_apply_text(
+                app, ["models", "--source", "a.twbx", "--serve-mode", "upload"]
+            )
+        self.assertIn("uploads the workbook's extract tables", text)
+        self.assertNotIn("Warehouse datasource", text)
+        self.assertIn("sales: 4 rows; 1 metric(s), 1 attribute(s)", text)
+        self.assertNotIn("The preview failed", text)

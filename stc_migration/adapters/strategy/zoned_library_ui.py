@@ -64,12 +64,17 @@ class ZonedEditor:
             self.page.get_by_text(re.compile(r"^Loading \(\d+%\)")).filter(visible=True)
         ).to_have_count(0, timeout=DATA_LOAD_TIMEOUT)
 
-    def chart_with_data(self, root, attempts=3):
+    def chart_with_data(self, root, attempts=3, marks=None):
         """Refresh until the chart shows data. Live models query through the SDS agent,
         which holds a few tunnels; when the editor runs every chart at once, some get
         "Failed to create tunnel" and show the error in place of the chart."""
         for _ in range(attempts):
             self.wait_for_data()
+            if marks is not None:
+                # Drawn: its marks, or the error a refresh deals with.
+                self.expect(
+                    marks.or_(root.get_by_text(QUERY_ERROR).filter(visible=True)).first
+                ).to_be_visible(timeout=DATA_LOAD_TIMEOUT)
             # Only what is shown: the editor keeps an earlier failure's message, hidden.
             if not root.get_by_text(QUERY_ERROR).filter(visible=True).count():
                 return
@@ -412,12 +417,7 @@ class ZonedEditor:
         return min(drawn, key=lambda label: label.bounding_box()["x"])
 
     def click_bar(self, root, member, *, expected_count=None):
-        self.chart_with_data(root)
-        # Drawn: its bars, or the error a refresh deals with.
-        self.expect(
-            root.locator("rect.gm-shape-bar").or_(root.get_by_text(QUERY_ERROR)).first
-        ).to_be_visible(timeout=DATA_LOAD_TIMEOUT)
-        self.chart_with_data(root)
+        self.chart_with_data(root, marks=root.locator("rect.gm-shape-bar:visible"))
         label = self.member_label(root, member)
         label_box = label.bounding_box()
         bars = root.locator("rect.gm-shape-bar:visible")

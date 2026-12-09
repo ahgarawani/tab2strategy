@@ -373,9 +373,10 @@ class ZonedEditor:
             "xpath=.//*[local-name()='tspan']"
             f"[*[local-name()='title' and normalize-space(.)={literal}]]"
         ).filter(visible=True)
-        if cut.count() != 1:
-            raise ValueError(f"Expected one axis label for filter member {member!r}")
-        return cut.first
+        if not cut.count():
+            raise ValueError(f"Expected an axis label for filter member {member!r}")
+        # The name can also sit on a data label; the axis label is the leftmost.
+        return min(cut.all(), key=lambda label: label.bounding_box()["x"])
 
     def click_bar(self, root, member, *, expected_count=None):
         self.chart_with_data(root)

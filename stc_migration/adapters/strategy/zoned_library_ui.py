@@ -95,7 +95,10 @@ class ZonedEditor:
         )
 
     def select(self, root):
-        root.locator(".title-text .mstrmojo-EditableLabel:visible").first.click()
+        # Near the label's left edge: a title wider than its visual is cut off on screen,
+        # and the centre of the whole label can fall on the visual to its right.
+        label = root.locator(".title-text .mstrmojo-EditableLabel:visible").first
+        label.click(position={"x": 8, "y": label.bounding_box()["height"] / 2})
 
     def rename(self, root, name):
         self.select(root)

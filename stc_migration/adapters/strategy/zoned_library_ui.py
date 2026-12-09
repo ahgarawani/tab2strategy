@@ -95,10 +95,13 @@ class ZonedEditor:
         )
 
     def select(self, root):
-        # Near the label's left edge: a title wider than its visual is cut off on screen,
-        # and the centre of the whole label can fall on the visual to its right.
+        # The middle of the title's visible part: a title wider than its visual is cut
+        # off on screen, and the centre of the whole label can fall on the visual to its
+        # right. (Its left corner holds the Filter Summary button when filtered.)
         label = root.locator(".title-text .mstrmojo-EditableLabel:visible").first
-        label.click(position={"x": 8, "y": label.bounding_box()["height"] / 2})
+        text, box = label.bounding_box(), root.bounding_box()
+        shown = min(text["x"] + text["width"], box["x"] + box["width"]) - text["x"]
+        label.click(position={"x": shown / 2, "y": text["height"] / 2})
 
     def rename(self, root, name):
         self.select(root)

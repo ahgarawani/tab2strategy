@@ -59,6 +59,10 @@ class ZonedEditor:
 
     def wait_for_data(self):
         self.expect(self.text("Loading Data...")).to_be_hidden(timeout=DATA_LOAD_TIMEOUT)
+        # The viewer shows its own progress: "Loading (78%): Rendering dashboard...".
+        self.expect(
+            self.page.get_by_text(re.compile(r"^Loading \(\d+%\)")).filter(visible=True)
+        ).to_have_count(0, timeout=DATA_LOAD_TIMEOUT)
 
     def chart_with_data(self, root, attempts=3):
         """Refresh until the chart shows data. Live models query through the SDS agent,
@@ -376,11 +380,24 @@ class ZonedEditor:
         # Playwright does not count an SVG tspan as visible; keep those drawn on screen.
         drawn = [label for label in cut.all() if (box := label.bounding_box()) and box["width"] > 0]
         if not drawn:
-            raise ValueError(f"Expected an axis label for filter member {member!r}")
+            self.page.screenshot(path=str(self.output / "zoned-label-failure.png"))
+            shown = root.evaluate(
+                """e => [...e.querySelectorAll('title, tspan, text')].slice(0, 12)
+                .map(n => n.tagName + ':' + (n.textContent || '').trim().slice(0, 30))"""
+            )
+            raise ValueError(
+                f"Expected an axis label for filter member {member!r}; "
+                f"{cut.count()} titled labels, chart shows {shown}"
+            )
         # The name can also sit on a data label; the axis label is the leftmost.
         return min(drawn, key=lambda label: label.bounding_box()["x"])
 
     def click_bar(self, root, member, *, expected_count=None):
+        self.chart_with_data(root)
+        # Drawn: its bars, or the error a refresh deals with.
+        self.expect(
+            root.locator("rect.gm-shape-bar").or_(root.get_by_text(QUERY_ERROR)).first
+        ).to_be_visible(timeout=DATA_LOAD_TIMEOUT)
         self.chart_with_data(root)
         label = self.member_label(root, member)
         label_box = label.bounding_box()

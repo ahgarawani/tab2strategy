@@ -146,6 +146,9 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
         # The open dashboard session and the filter selection last applied to it.
         session = {"mid": open_session(), "selection": None}
 
+        def new_session():
+            session.update(mid=open_session(), selection=None)
+
         def apply_selection(selection):
             require(
                 conn.put(
@@ -198,7 +201,7 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                         return payload
                     time.sleep(VISUAL_RETRY_SECONDS)
                     selection = session["selection"]
-                    session["mid"] = open_session()
+                    new_session()
                     if selection is not None:
                         apply_selection(selection)
                 return payload
@@ -313,6 +316,8 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                         # Several charts filter each other: check the first, middle and last
                         # member of each, and clearing.
                         elements = [elements[0], elements[len(elements) // 2], elements[-1]]
+                    # Each controlling chart starts from the dashboard as opened.
+                    new_session()
                     for element in [*elements, None]:
                         value = element["formValues"][0] if element else None
                         selected = [element] if element else category["elements"]
@@ -341,19 +346,24 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                                 }
                             ],
                         }
-                        current = (
-                            {"selectionStatus": "included", "expression": expression}
-                            if element
-                            else {"selectionStatus": "unfiltered"}
-                        )
-                        apply_selection(
-                            [
-                                {
-                                    "visualizationKey": selector["visualizationKey"],
-                                    "currentSelection": current,
-                                }
-                            ]
-                        )
+                        if element:
+                            apply_selection(
+                                [
+                                    {
+                                        "visualizationKey": selector["visualizationKey"],
+                                        "currentSelection": {
+                                            "selectionStatus": "included",
+                                            "expression": expression,
+                                        },
+                                    }
+                                ]
+                            )
+                        else:
+                            # Cleared, as Tableau shows all. The filter API accepts only
+                            # element selections (every member still filters when the
+                            # chart keeps only some), so a new session, which opens with
+                            # nothing selected, stands for the cleared dashboard.
+                            new_session()
                         checks = {}
                         for chart in plan["charts"]:
                             name = chart["title"]

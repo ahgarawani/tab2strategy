@@ -34,10 +34,11 @@ def attributes(formula):
 
 class SupportedListTests(TestCase):
     def test_new_model_rules_match_the_code(self):
-        keys = {i["key"] for i in items("mosaic-new")}
+        # sheet_aggregate is where metrics come from, not a formula rule: checked below.
+        rules = [i for i in items("mosaic-new") if i["key"] != "sheet_aggregate"]
         returned = literals(onboarded_metrics.rule_name) - {"SUM", "COUNT"}
-        self.assertEqual(keys, returned)
-        for item in items("mosaic-new"):
+        self.assertEqual({i["key"] for i in rules}, returned)
+        for item in rules:
             with self.subTest(item["key"]):
                 example = item["tableau"].split(" or ")[0]
                 self.assertEqual(onboarded_metrics.rule_name(example), item["key"])
@@ -104,3 +105,10 @@ class SupportedTabTests(TestCase):
             with self.subTest(page):
                 self.assertIn(page, PAGE_LABELS)
                 self.assertIn(page, PAGE_KEYS)
+
+
+class SheetAggregateItemTests(TestCase):
+    def test_lists_the_aggregations_the_code_covers(self):
+        (item,) = [i for i in items("mosaic-new") if i["key"] == "sheet_aggregate"]
+        for function in onboarded_metrics.IMPLICIT.values():
+            self.assertIn(function[0], item["needs"])

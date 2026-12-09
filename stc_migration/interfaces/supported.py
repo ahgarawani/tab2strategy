@@ -125,6 +125,17 @@ ITEMS = (
     ),
     _item(
         "mosaic-new",
+        "sheet_aggregate",
+        "A column a sheet aggregates by itself",
+        "Qty Ordered on a sheet, shown as SUM(Qty Ordered); CNTD(Planner Name)",
+        "A metric named as Tableau shows it, by the rules above: Sum([src_qty_ordered]@ID)",
+        "SUM, AVG, COUNT or COUNTD of a column that a sheet of the workbook shows. "
+        "MIN and MAX are not covered yet.",
+        PREVIEW,
+        NEW,
+    ),
+    _item(
+        "mosaic-new",
         "sum_ratio",
         "One total divided by another",
         "SUM([collected_amount])/SUM([billed_amount])",

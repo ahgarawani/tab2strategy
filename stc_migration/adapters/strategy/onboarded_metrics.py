@@ -28,6 +28,42 @@ CONDITIONAL = re.compile(
 )
 
 
+# Tableau's own aggregations of a column, as a sheet names them ([sum:qty:qk]): the
+# Tableau function they mean, and the label Tableau shows for them.
+IMPLICIT = {
+    "sum": ("SUM", "SUM"),
+    "avg": ("AVG", "AVG"),
+    "cnt": ("COUNT", "CNT"),
+    "ctd": ("COUNTD", "CNTD"),
+}
+SHEET_AGGREGATE = re.compile(r"\[([^\[\]]+)\]\.\[(sum|avg|cnt|ctd|min|max):([^:\[\]]+):qk\]")
+
+
+def implicit_metric_id(field_id, derivation):
+    """The source ID of a column aggregated on a sheet without a calculation."""
+    return f"{field_id}:{derivation}"
+
+
+def sheet_aggregates(workbook, datasource_id):
+    """Columns the datasource's sheets aggregate directly, once each, in sheet order:
+    [(field, derivation)]. These are metrics too: Tableau computes SUM(Qty Ordered)
+    when a sheet shows the Qty Ordered column, with no calculated field."""
+    by_name = {
+        f.source_name.strip("[]"): f
+        for f in workbook.fields
+        if f.datasource_id == datasource_id and not f.formula
+    }
+    found = {}
+    for sheet in workbook.worksheets:
+        texts = [sheet.get("rows_expression") or "", sheet.get("columns_expression") or ""]
+        texts += [e.get("column") or "" for e in sheet.get("encodings", ())]
+        for text in texts:
+            for source, derivation, column in SHEET_AGGREGATE.findall(text):
+                if source == datasource_id and column in by_name:
+                    found.setdefault((column, derivation), by_name[column])
+    return [(field, derivation) for (_, derivation), field in found.items()]
+
+
 def rule_name(formula):
     """The rule lower() applies to a Tableau formula, or None when no rule fits.
 
@@ -173,6 +209,34 @@ def plan_metrics(source, base_plan, base_state, groups):
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 _()-]{0,127}", field.caption):
                 raise ValueError("Metric caption needs a reviewed target name")
             formula, reference, datatype, params = lower(field.formula.strip(), attrs)
+        except ValueError as exc:
+            exceptions.append({**identity, "reason": str(exc)})
+            continue
+        metrics.append(
+            {
+                **identity,
+                "formula": formula,
+                "reference_sql": reference,
+                "reference_params": params,
+                "target_data_type": datatype,
+                "action": "add",
+                "id": None,
+            }
+        )
+    for field, derivation in sheet_aggregates(workbook, datasource.id):
+        identity = {
+            "name": f"{IMPLICIT.get(derivation, (derivation.upper(),) * 2)[1]}({field.caption})",
+            "source_id": implicit_metric_id(field.id, derivation),
+            "source_formula": f"{IMPLICIT.get(derivation, (derivation.upper(),))[0]}"
+            f"({field.source_name})",
+            "implicit": True,
+        }
+        try:
+            if derivation not in IMPLICIT:
+                raise ValueError(f"No rule for Tableau's {derivation.upper()} of a column yet")
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 _()-]{0,127}", identity["name"]):
+                raise ValueError("Metric caption needs a reviewed target name")
+            formula, reference, datatype, params = lower(identity["source_formula"], attrs)
         except ValueError as exc:
             exceptions.append({**identity, "reason": str(exc)})
             continue

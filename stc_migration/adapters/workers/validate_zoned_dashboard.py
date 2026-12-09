@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timezone
 import json
+import time
 
 import psycopg
 from psycopg import sql
@@ -12,6 +13,11 @@ from stc_migration.adapters.strategy.onboarded_metrics import equivalent
 from stc_migration.adapters.evidence.run_store import read, write
 from stc_migration.adapters.strategy.model import require
 from stc_migration.adapters.strategy.query import canonical_frame
+
+
+# Reads of a visual whose query returned nothing, and the pause before the next.
+VISUAL_ATTEMPTS = 4
+VISUAL_RETRY_SECONDS = 5
 
 
 def key_for_month(value):
@@ -147,9 +153,17 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
             def visual_data(title):
                 chapter, visual = charts[title]
                 path = f"/api/v2/dossiers/{did}/instances/{mid}/chapters/{chapter}/visualizations/{visual['key']}"
-                return require(
-                    conn.get(endpoint=path, params={"limit": 1000}, timeout=120), {200}
-                ).json()
+                # A live model's query can fail for want of an SDS tunnel when the
+                # instance runs every visual at once; the visual then comes back with no
+                # definition or data. Reading it again runs its query again.
+                for attempt in range(VISUAL_ATTEMPTS):
+                    payload = require(
+                        conn.get(endpoint=path, params={"limit": 1000}, timeout=120), {200}
+                    ).json()
+                    if "definition" in payload and "data" in payload:
+                        return payload
+                    time.sleep(VISUAL_RETRY_SECONDS * (attempt + 1))
+                return payload
 
             def compare_chart(chart, payload, selection=None):
                 title = chart["title"]

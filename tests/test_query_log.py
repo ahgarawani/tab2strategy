@@ -8,9 +8,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from stc_migration.adapters.strategy import operator_translations as ot
-from stc_migration.adapters.tableau import query_log
-from stc_migration.interfaces import supported
+from tab2strategy.adapters.strategy import operator_translations as ot
+from tab2strategy.adapters.tableau import query_log
+from tab2strategy.interfaces import supported
 
 ROOT = Path(__file__).resolve().parents[1]
 QUERY = 'SELECT "t"."agency" AS "agency", COUNT(1) AS "n" FROM "migration_contract"."nyc311_100" "t" GROUP BY 1'
@@ -181,7 +181,7 @@ class ProvisionalTranslationTests(TestCase):
         self.workbook.write_text(text[:at] + calculation + text[at:], encoding="utf-8")
 
     def run_cli(self, *args):
-        from stc_migration.interfaces.control_cli import main
+        from tab2strategy.interfaces.control_cli import main
 
         out = io.StringIO()
         with redirect_stdout(out):

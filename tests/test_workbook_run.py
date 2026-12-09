@@ -4,17 +4,17 @@ import unittest
 from unittest.mock import Mock, patch
 from xml.etree import ElementTree as ET
 
-from stc_migration.interfaces.console import Console
-from stc_migration.adapters.evidence.inventory import Control
-from stc_migration.bootstrap import Pipeline
-from stc_migration.interfaces.workbook_run import run_workbook
+from tab2strategy.interfaces.console import Console
+from tab2strategy.adapters.evidence.inventory import Control
+from tab2strategy.bootstrap import Pipeline
+from tab2strategy.interfaces.workbook_run import run_workbook
 from test_control_cli import fixture
 
 
 class WorkbookRunTests(unittest.TestCase):
     def test_zoned_run_checks_browser_before_creating_dashboard(self):
-        from stc_migration.application.zoned_workflow import run_zoned
-        from stc_migration.domain.errors import PipelineError
+        from tab2strategy.application.zoned_workflow import run_zoned
+        from tab2strategy.domain.errors import PipelineError
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -48,7 +48,7 @@ class WorkbookRunTests(unittest.TestCase):
             create.assert_not_called()
 
     def test_zoned_plan_needing_review_is_saved_without_using_the_run_name(self):
-        from stc_migration.application.zoned_workflow import plan_zoned
+        from tab2strategy.application.zoned_workflow import plan_zoned
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -90,12 +90,12 @@ class WorkbookRunTests(unittest.TestCase):
             tree = ET.parse(source)
             datasource = tree.find("./datasources/datasource")
             datasource.set("name", "ds")
-            datasource.find("connection").set("dbname", "stc_poc")
+            datasource.find("connection").set("dbname", "tab2strategy")
             view = tree.find("./worksheets/worksheet/table/view")
             ET.SubElement(ET.SubElement(view, "datasources"), "datasource", name="ds")
             unused = ET.SubElement(tree.find("datasources"), "datasource", name="another")
             unused_conn = ET.SubElement(
-                unused, "connection", {"class": "postgres", "dbname": "stc_poc"}
+                unused, "connection", {"class": "postgres", "dbname": "tab2strategy"}
             )
             ET.SubElement(unused_conn, "relation", type="table", table="[demo].[unrelated]")
             tree.write(source)
@@ -108,11 +108,11 @@ class WorkbookRunTests(unittest.TestCase):
             }
             with (
                 patch(
-                    "stc_migration.interfaces.workbook_run.credentials",
+                    "tab2strategy.interfaces.workbook_run.credentials",
                     return_value={"STRATEGY_WAREHOUSE_DATASOURCE_ID": datasource_id},
                 ),
                 patch(
-                    "stc_migration.interfaces.workbook_run.discover",
+                    "tab2strategy.interfaces.workbook_run.discover",
                     side_effect=[
                         (1, [{**model, "datasource_id": "C" * 32}]),
                         (1, [model]),
@@ -125,7 +125,7 @@ class WorkbookRunTests(unittest.TestCase):
                 found = run_workbook(pipeline, source, "found")
                 planner.assert_not_called()
                 with patch(
-                    "stc_migration.interfaces.workbook_run.execute_zoned_dashboard",
+                    "tab2strategy.interfaces.workbook_run.execute_zoned_dashboard",
                     return_value={"status": "succeeded", "dashboard_id": "D" * 32},
                 ) as native:
                     zoned = run_workbook(pipeline, source, "native", zoned=True)

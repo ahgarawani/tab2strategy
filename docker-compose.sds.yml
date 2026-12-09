@@ -1,12 +1,12 @@
 # Local POC deployment of the vendor SDS image from secrets/sds/runtime.
 # Docker resources are below vendor sizing; this is an experimental local run.
-name: stc-sds
+name: ${SDS_DOCKER_PROJECT:-t2s-sds}
 services:
   dgs-sds:
     image: dgs-sds:m2610-.-11.6.1000.00564
     pull_policy: never
-    container_name: stc-sds-agent
-    hostname: stc-sds-agent
+    container_name: ${SDS_DOCKER_PROJECT:-t2s-sds}-agent
+    hostname: ${SDS_DOCKER_PROJECT:-t2s-sds}-agent
     restart: unless-stopped
     cpus: 8
     mem_limit: 8g
@@ -29,7 +29,7 @@ networks:
   outbound: {}
   warehouse:
     external: true
-    name: ${STC_DOCKER_PROJECT:-stc-real-platform-poc}_warehouse_private
+    name: ${WAREHOUSE_DOCKER_PROJECT:-tab2strategy}_warehouse_private
 volumes:
   dgs_data: {}
   dgs_logs: {}

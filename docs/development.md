@@ -4,7 +4,7 @@ This guide is for teammates who will test, extend and maintain the tool. You don
 
 ## How the code is organized
 
-The application lives in `stc_migration/`, in four layers. Think of them as rings: inner rings never reach outward.
+The application lives in `tab2strategy/`, in four layers. Think of them as rings: inner rings never reach outward.
 
 ```
 interfaces/    what you type: the ./migrate commands, the terminal screens, worker entry points
@@ -30,23 +30,23 @@ New to the code? Read the [code walkthrough](code-walkthrough.md) first: it foll
 
 | You want to change… | Look in |
 | --- | --- |
-| Which Tableau calculations are converted, and how | [`domain/formulas.py`](../stc_migration/domain/formulas.py) (grammar), [`domain/workbook.py`](../stc_migration/domain/workbook.py) (`compile_workbook`). Then follow [Support a new calculation](how-to/support-a-new-calculation.md). |
-| How the Mosaic model, attributes and metrics are planned or deployed | [`adapters/strategy/deploy.py`](../stc_migration/adapters/strategy/deploy.py) (`plan_model`, `Deployment`) |
-| Which charts and dashboard metrics are accepted | [`domain/metric_rules.py`](../stc_migration/domain/metric_rules.py) (metrics), [`adapters/translation/dashboard_translation.py`](../stc_migration/adapters/translation/dashboard_translation.py), [`adapters/execution/stage_plans.py`](../stc_migration/adapters/execution/stage_plans.py) (`preview_dashboard`) |
-| How workbook XML is read | [`adapters/tableau/workbook_xml.py`](../stc_migration/adapters/tableau/workbook_xml.py) |
-| Stage order, run states, reference pinning | [`application/pipeline.py`](../stc_migration/application/pipeline.py) |
-| How numbers are compared (keys, tolerances, NULLs) | [`domain/reconciliation.py`](../stc_migration/domain/reconciliation.py), [`application/reconciliation.py`](../stc_migration/application/reconciliation.py), [`application/reconcile_mosaic.py`](../stc_migration/application/reconcile_mosaic.py), [`application/reconcile_dashboard.py`](../stc_migration/application/reconcile_dashboard.py) |
+| Which Tableau calculations are converted, and how | [`domain/formulas.py`](../tab2strategy/domain/formulas.py) (grammar), [`domain/workbook.py`](../tab2strategy/domain/workbook.py) (`compile_workbook`). Then follow [Support a new calculation](how-to/support-a-new-calculation.md). |
+| How the Mosaic model, attributes and metrics are planned or deployed | [`adapters/strategy/deploy.py`](../tab2strategy/adapters/strategy/deploy.py) (`plan_model`, `Deployment`) |
+| Which charts and dashboard metrics are accepted | [`domain/metric_rules.py`](../tab2strategy/domain/metric_rules.py) (metrics), [`adapters/translation/dashboard_translation.py`](../tab2strategy/adapters/translation/dashboard_translation.py), [`adapters/execution/stage_plans.py`](../tab2strategy/adapters/execution/stage_plans.py) (`preview_dashboard`) |
+| How workbook XML is read | [`adapters/tableau/workbook_xml.py`](../tab2strategy/adapters/tableau/workbook_xml.py) |
+| Stage order, run states, reference pinning | [`application/pipeline.py`](../tab2strategy/application/pipeline.py) |
+| How numbers are compared (keys, tolerances, NULLs) | [`domain/reconciliation.py`](../tab2strategy/domain/reconciliation.py), [`application/reconciliation.py`](../tab2strategy/application/reconciliation.py), [`application/reconcile_mosaic.py`](../tab2strategy/application/reconcile_mosaic.py), [`application/reconcile_dashboard.py`](../tab2strategy/application/reconcile_dashboard.py) |
 | What a stage actually does in Strategy | `adapters/workers/<stage worker>.py` |
-| Strategy sign-in, REST calls, queries | [`adapters/strategy/sdk.py`](../stc_migration/adapters/strategy/sdk.py), `model.py`, `query.py`, `dashboard.py` |
-| Chart authoring in the Library editor | [`adapters/strategy/library_ui.py`](../stc_migration/adapters/strategy/library_ui.py) |
-| Settings read from `.env` | [`adapters/environment/settings_file.py`](../stc_migration/adapters/environment/settings_file.py) lists every setting with its explanation. After adding one, regenerate the template: `./dev env --print-example > .env.example` (a test checks they match). |
-| Command names, options and help text | [`interfaces/control_cli.py`](../stc_migration/interfaces/control_cli.py), [`interfaces/interface_catalog.py`](../stc_migration/interfaces/interface_catalog.py) |
-| Terminal screens, glossary entries | [`interfaces/terminal_workspace.py`](../stc_migration/interfaces/terminal_workspace.py), [`interfaces/glossary.py`](../stc_migration/interfaces/glossary.py) |
+| Strategy sign-in, REST calls, queries | [`adapters/strategy/sdk.py`](../tab2strategy/adapters/strategy/sdk.py), `model.py`, `query.py`, `dashboard.py` |
+| Chart authoring in the Library editor | [`adapters/strategy/library_ui.py`](../tab2strategy/adapters/strategy/library_ui.py) |
+| Settings read from `.env` | [`adapters/environment/settings_file.py`](../tab2strategy/adapters/environment/settings_file.py) lists every setting with its explanation. After adding one, regenerate the template: `./dev env --print-example > .env.example` (a test checks they match). |
+| Command names, options and help text | [`interfaces/control_cli.py`](../tab2strategy/interfaces/control_cli.py), [`interfaces/interface_catalog.py`](../tab2strategy/interfaces/interface_catalog.py) |
+| Terminal screens, glossary entries | [`interfaces/terminal_workspace.py`](../tab2strategy/interfaces/terminal_workspace.py), [`interfaces/glossary.py`](../tab2strategy/interfaces/glossary.py) |
 | Warehouse tables and demo data | `warehouse/*.sql` (see [warehouse/README](../warehouse/README.md)) |
 | A new chart type | [Add a chart type](how-to/add-a-chart-type.md) |
 | A new stage or `./migrate` command | [Add a stage or a command](how-to/add-a-stage-or-command.md) |
 
-To trace a command, start at its `add_parser` line in [`interfaces/control_cli.py`](../stc_migration/interfaces/control_cli.py) and follow the function it calls.
+To trace a command, start at its `add_parser` line in [`interfaces/control_cli.py`](../tab2strategy/interfaces/control_cli.py) and follow the function it calls.
 
 ## Day-to-day workflow
 
@@ -86,7 +86,7 @@ git status        # review what changed
 git diff          # read your own diff
 ```
 
-Never commit `.env`, anything under `secrets/`, `inputs/` or `outputs/`, or real STC data. Git ignores them by default; don't force them in.
+Never commit `.env`, anything under `secrets/`, `inputs/` or `outputs/`, or real client data. Git ignores them by default; don't force them in.
 
 ### 4. Commit and share
 

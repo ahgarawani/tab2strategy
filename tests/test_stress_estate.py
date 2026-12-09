@@ -8,9 +8,9 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from stc_migration.adapters.translation.dashboard_translation import plan_visual_dashboard
-from stc_migration.domain.visual_ir import instructions
-from stc_migration.adapters.warehouse.stress_validation import evaluate
+from tab2strategy.adapters.translation.dashboard_translation import plan_visual_dashboard
+from tab2strategy.domain.visual_ir import instructions
+from tab2strategy.adapters.warehouse.stress_validation import evaluate
 
 
 def workbook():
@@ -195,7 +195,7 @@ class VerticalResponseContracts(unittest.TestCase):
         )
 
     def decode(self, data):
-        from stc_migration.adapters.strategy.query import canonical_frame
+        from tab2strategy.adapters.strategy.query import canonical_frame
 
         attr = data["definition"]["grid"]["columns"][0]
         metric = data["definition"]["grid"]["columns"][1]["elements"][0]

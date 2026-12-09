@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 from unittest import TestCase
 
-from stc_migration.adapters.strategy.onboarded_metrics import (
+from tab2strategy.adapters.strategy.onboarded_metrics import (
     implicit_metric_id,
     lower,
     sheet_aggregates,

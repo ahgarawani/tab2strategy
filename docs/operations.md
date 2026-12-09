@@ -32,7 +32,7 @@ Review the physical source table, field identities, aggregation and selected das
 
 - A run in `needs_reference` can take an export later: `./migrate configure requests --tableau-export inputs/requests.tsv`, or `--validation PROFILE.json`.
 - For `needs_review`, inspect the exceptions, then correct the source or resolve the unsupported case. Use a new run name for revised inputs.
-- `./migrate plan-zoned --partial` plans only the charts that recipes cover, and lists every other sheet or object in the plan's `omitted` list with the reason. Use it for a dashboard with maps, images, buttons or table calculations; build the omitted parts by hand or with the `stc-replicate-dashboards` skill.
+- `./migrate plan-zoned --partial` plans only the charts that recipes cover, and lists every other sheet or object in the plan's `omitted` list with the reason. Use it for a dashboard with maps, images, buttons or table calculations; build the omitted parts by hand or with the `t2s-replicate-dashboards` skill.
 - `./migrate plan-zoned` exits with 0 when its plan is ready to run, 3 when it needs review and 2 on an error. A plan that needs review is saved as `outputs/zoned_runs/<name>/review.json` and doesn't use up the run name.
 
 ## Execute and reconcile
@@ -77,7 +77,7 @@ A `.twbx` built on a Tableau extract carries its data as `.hyper` files, which t
 
 - The preview lists the database (`wb_sales`), each table (`extract_data.<table>`) with its row count, and every column with its new name. Column names become plain (`Request ID` becomes `request_id`): the Mosaic rules need plain names.
 - `--apply` creates the database, copies every row, gives the three read-only users access, and compares the row count and the number of values in every column with the extract (✓ per table). It writes `inputs/Sales (PostgreSQL).twbx`: the same workbook, reading the database instead of the extract, with every field renamed to its new column and its original name kept as the caption, so Tableau Desktop shows the same names. Running `--apply` again for the same workbook skips it (and only rewrites the copy if it is missing); if the database was deleted, it loads it again; if the workbook changed, it stops. `--replace` drops and reloads a database the tool created.
-- `--datasource` creates the database's own Strategy datasource, `STC_<database>_SDS`, through the SDS agent you already run ([SDS setup](sds-setup.md)), or skips it if it exists. It writes to Strategy.
+- `--datasource` creates the database's own Strategy datasource, `T2S_<database>_SDS`, through the SDS agent you already run ([SDS setup](sds-setup.md)), or skips it if it exists. It writes to Strategy.
 
 From then on, work with the `(PostgreSQL)` copy. Every command on it uses its database and datasource automatically: the tool keeps the list in `outputs/warehouse/databases.json` and switches `PGDATABASE` and `STRATEGY_WAREHOUSE_DATASOURCE_ID` for that command only. In the TUI, select the `.twbx` on the **Workbooks** tab and press **I**.
 

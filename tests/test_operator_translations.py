@@ -9,9 +9,9 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from stc_migration.adapters.strategy import operator_translations as ot
-from stc_migration.adapters.strategy.onboarded_metrics import lower
-from stc_migration.interfaces import supported
+from tab2strategy.adapters.strategy import operator_translations as ot
+from tab2strategy.adapters.strategy.onboarded_metrics import lower
+from tab2strategy.interfaces import supported
 
 ROOT = Path(__file__).resolve().parents[1]
 FORMULA = 'AVG(DATEDIFF("hour", [opened_at], [resolved_at]))'
@@ -163,7 +163,7 @@ class TranslateCommandTests(TestCase):
         self.addCleanup(self.tmp.cleanup)
         for target, value in (
             (ot, "PATH"),
-            ("stc_migration.interfaces.mosaic_models.warehouse_evaluator", None),
+            ("tab2strategy.interfaces.mosaic_models.warehouse_evaluator", None),
         ):
             if target is ot:
                 patcher = patch.object(ot, "PATH", self.path)
@@ -184,7 +184,7 @@ class TranslateCommandTests(TestCase):
         self.workbook.write_text(text[:at] + calculation + text[at:], encoding="utf-8")
 
     def run_cli(self, *args):
-        from stc_migration.interfaces.control_cli import main
+        from tab2strategy.interfaces.control_cli import main
 
         out = io.StringIO()
         with redirect_stdout(out):

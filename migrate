@@ -7,4 +7,4 @@ if [ ! -x "$PROJECT_DIR/.venv/bin/python" ]; then
   echo "Python environment missing. Run ./init first." >&2
   exit 2
 fi
-exec "$PROJECT_DIR/.venv/bin/python" -m stc_migration "$@"
+exec "$PROJECT_DIR/.venv/bin/python" -m tab2strategy "$@"

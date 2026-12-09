@@ -7,9 +7,9 @@ import stat
 from tempfile import TemporaryDirectory
 import unittest
 
-from stc_migration.adapters.environment import settings_file as env
-from stc_migration.adapters.strategy.settings import credentials
-from stc_migration.interfaces import env_wizard
+from tab2strategy.adapters.environment import settings_file as env
+from tab2strategy.adapters.strategy.settings import credentials
+from tab2strategy.interfaces import env_wizard
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_ID = "A" * 32
@@ -64,7 +64,7 @@ class SettingsFileTests(unittest.TestCase):
         self.assertNotIn("PGADMIN_PASSWORD", filled)
         self.assertIn("POC_READER_PASSWORD", filled)
         self.assertGreaterEqual(len(values["POC_READER_PASSWORD"]), 24)
-        self.assertEqual(values["PGDATABASE"], "stc_poc")
+        self.assertEqual(values["PGDATABASE"], "tab2strategy")
         self.assertTrue(env.group_status(values, "warehouse")[0])
         self.assertFalse(env.group_status(values, "strategy")[0])
 
@@ -80,8 +80,8 @@ class SettingsFileTests(unittest.TestCase):
 
     def test_tool_reads_quoted_values_without_quotes(self):
         with TemporaryDirectory() as directory:
-            (Path(directory) / ".env").write_text("STC_TEST_ONLY_SETTING='a b'\n")
-            self.assertEqual(credentials(directory)["STC_TEST_ONLY_SETTING"], "a b")
+            (Path(directory) / ".env").write_text("T2S_TEST_ONLY_SETTING='a b'\n")
+            self.assertEqual(credentials(directory)["T2S_TEST_ONLY_SETTING"], "a b")
 
     def test_checks_explain_bad_values(self):
         self.assertIn("https", env.check(env.BY_KEY["STRATEGY_LIBRARY_URL"], "http://x"))

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from stc_migration.adapters.strategy.dashboard import plan_grid, report_body, GridDeployment
+from tab2strategy.adapters.strategy.dashboard import plan_grid, report_body, GridDeployment
 
 
 class DashboardTests(unittest.TestCase):
@@ -99,7 +99,7 @@ class DashboardTests(unittest.TestCase):
                 GridDeployment(NoWrites(), plan, d)
 
     def sql_plan(self):
-        from stc_migration.adapters.strategy.dashboard import plan_sql_projection
+        from tab2strategy.adapters.strategy.dashboard import plan_sql_projection
 
         ir = copy.deepcopy(self.ir)
         ir["fields"][0]["caption"] = "Agency"
@@ -118,7 +118,7 @@ class DashboardTests(unittest.TestCase):
         return plan_sql_projection(grid, semantic, ir), semantic, ir, grid
 
     def test_sql_fallback_preserves_count_input_and_allocates_report_local_ids(self):
-        from stc_migration.adapters.strategy.dashboard import plan_sql_projection
+        from tab2strategy.adapters.strategy.dashboard import plan_sql_projection
 
         plan, semantic, ir, grid = self.sql_plan()
         self.assertIn('COUNT("unique_key")', plan["source_sql"])
@@ -132,7 +132,7 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("id", body["dataSource"]["table"]["metrics"][0])
 
     def test_sql_projection_rejects_unsupported_semantics_and_identifiers(self):
-        from stc_migration.adapters.strategy.dashboard import plan_sql_projection
+        from tab2strategy.adapters.strategy.dashboard import plan_sql_projection
 
         _, semantic, ir, grid = self.sql_plan()
         for kind in ["sum", "calculated_input", "identifier", "hash", "date_group"]:
@@ -180,7 +180,7 @@ class DashboardTests(unittest.TestCase):
 
         if not importlib.util.find_spec("mstrio"):
             self.skipTest("Optional Strategy SDK parser required")
-        from stc_migration.adapters.strategy.query import canonical_frame
+        from tab2strategy.adapters.strategy.query import canonical_frame
 
         response = json.loads(
             (Path(__file__).parent / "fixtures/strategy_dashboard_agency_response.json").read_text()

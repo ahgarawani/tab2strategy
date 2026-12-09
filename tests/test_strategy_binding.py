@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from stc_migration.adapters.strategy.binding import check_binding
+from tab2strategy.adapters.strategy.binding import check_binding
 
 
 class Response:

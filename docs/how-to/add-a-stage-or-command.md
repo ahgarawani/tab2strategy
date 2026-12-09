@@ -19,7 +19,7 @@ flowchart LR
 
 ### 1. Describe it
 
-Add the stage to `STAGES` at the top of [`application/pipeline.py`](../../stc_migration/application/pipeline.py): a short key, the title `status` shows, and a one-line description. Say whether it writes to Strategy.
+Add the stage to `STAGES` at the top of [`application/pipeline.py`](../../tab2strategy/application/pipeline.py): a short key, the title `status` shows, and a one-line description. Say whether it writes to Strategy.
 
 ```python
 "permission-check": (
@@ -34,19 +34,19 @@ In `MigrationPipeline.plan()` (same file), the route decides the list of stage k
 
 ### 3. Give it a command line
 
-In [`adapters/execution/stage_plans.py`](../../stc_migration/adapters/execution/stage_plans.py), `stage_commands()` returns one command per stage key. Add yours with `worker_command("permission_check", "--dashboard", target)`. Pass paths inside the run folder; never secrets.
+In [`adapters/execution/stage_plans.py`](../../tab2strategy/adapters/execution/stage_plans.py), `stage_commands()` returns one command per stage key. Add yours with `worker_command("permission_check", "--dashboard", target)`. Pass paths inside the run folder; never secrets.
 
 ### 4. Add the entry module
 
-Create `stc_migration/interfaces/commands/permission_check.py`. Keep it thin: read options with `argparse`, then call the worker. Copy [`deploy_mosaic.py`](../../stc_migration/interfaces/commands/deploy_mosaic.py) as a pattern.
+Create `tab2strategy/interfaces/commands/permission_check.py`. Keep it thin: read options with `argparse`, then call the worker. Copy [`deploy_mosaic.py`](../../tab2strategy/interfaces/commands/deploy_mosaic.py) as a pattern.
 
 ### 5. Write the worker
 
-Create `stc_migration/adapters/workers/permission_check.py` with the real work:
+Create `tab2strategy/adapters/workers/permission_check.py` with the real work:
 
-- Read settings with `worker_settings()` from [`adapters/strategy/settings.py`](../../stc_migration/adapters/strategy/settings.py).
+- Read settings with `worker_settings()` from [`adapters/strategy/settings.py`](../../tab2strategy/adapters/strategy/settings.py).
 - Write results as JSON into the run folder, for example `dashboard/permissions.json`.
-- If the stage changes anything in Strategy, record each call before making it, as `Deployment` in [`deploy.py`](../../stc_migration/adapters/strategy/deploy.py) does ([decision 5](../decisions.md#5-journal-before-every-outside-change)).
+- If the stage changes anything in Strategy, record each call before making it, as `Deployment` in [`deploy.py`](../../tab2strategy/adapters/strategy/deploy.py) does ([decision 5](../decisions.md#5-journal-before-every-outside-change)).
 - Exit with 0 on success and non-zero on failure. Print a clear reason: it lands in the stage log.
 
 Put any rule that does not need Strategy, such as "which permissions must match", in `domain/` so it can be tested offline.
@@ -61,7 +61,7 @@ Put any rule that does not need Strategy, such as "which permissions must match"
 
 ### 1. Define it
 
-In [`interfaces/control_cli.py`](../../stc_migration/interfaces/control_cli.py), `build_parser()`, add a subparser with a `help` text and its options:
+In [`interfaces/control_cli.py`](../../tab2strategy/interfaces/control_cli.py), `build_parser()`, add a subparser with a `help` text and its options:
 
 ```python
 report = sub.add_parser("report", help="Summarize all runs as a table")
@@ -70,7 +70,7 @@ report.add_argument("--state", help="Only runs in this state")
 
 ### 2. Give it a place in the terminal screen
 
-Every command must appear in the terminal UI, and a test checks it. In [`interfaces/interface_catalog.py`](../../stc_migration/interfaces/interface_catalog.py):
+Every command must appear in the terminal UI, and a test checks it. In [`interfaces/interface_catalog.py`](../../tab2strategy/interfaces/interface_catalog.py):
 
 - `COMMAND_PAGES`: the page it belongs to, for example `"report": "Overview"`.
 - `LABELS`: a readable label.

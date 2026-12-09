@@ -1,5 +1,5 @@
 import unittest
-from stc_migration.domain.visual_presentation import requirements
+from tab2strategy.domain.visual_presentation import requirements
 
 
 class PresentationTests(unittest.TestCase):

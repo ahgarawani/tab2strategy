@@ -17,4 +17,4 @@ select = ["F", "E9", "E711", "E712", "E721", "E741"]
 
 [tool.ruff.lint.per-file-ignores]
 # Package modules re-export names that other modules and tests import from them.
-"stc_migration/**" = ["F401"]
+"tab2strategy/**" = ["F401"]

@@ -6,10 +6,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from xml.etree import ElementTree as ET
 
-from stc_migration.adapters.strategy.onboarded_metrics import implicit_metric_id
-from stc_migration.adapters.tableau.workbook_xml import TABLEAU_USER, parse_workbook
-from stc_migration.adapters.translation.zoned_dashboard import compile_zones
-from stc_migration.domain.workbook import normalize
+from tab2strategy.adapters.strategy.onboarded_metrics import implicit_metric_id
+from tab2strategy.adapters.tableau.workbook_xml import TABLEAU_USER, parse_workbook
+from tab2strategy.adapters.translation.zoned_dashboard import compile_zones
+from tab2strategy.domain.workbook import normalize
 
 WORKBOOK = """
 <workbook>

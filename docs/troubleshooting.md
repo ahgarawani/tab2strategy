@@ -51,7 +51,7 @@ Provisioning found a reader password that is still a placeholder. Run `./dev env
 `./dev warehouse` found a warehouse started by another copy of the project on this machine, with other passwords. Starting this copy's warehouse would take it over and reset its passwords, so it stopped. Choose one:
 
 - Use that warehouse: copy its warehouse settings into this copy's `.env` with `./dev env --review`, then run `./init --no-warehouse`.
-- Give this copy its own warehouse: set `STC_DOCKER_PROJECT` to a new name and `PGHOST_PORT` to a free port with `./dev env --review`, then run `./dev warehouse`.
+- Give this copy its own warehouse: set `WAREHOUSE_DOCKER_PROJECT` to a new name and `PGHOST_PORT` to a free port with `./dev env --review`, then run `./dev warehouse`.
 
 See [Two copies on one machine](setup-windows.md#two-copies-on-one-machine).
 
@@ -76,7 +76,7 @@ docker compose down -v      # deletes the warehouse data volume
 The warehouse loads demo data only the first time it starts with an empty volume. If yours was created before the example was added, load it once, then provision again so the read-only users can see it:
 
 ```bash
-docker compose exec -T warehouse psql -U poc_owner -d stc_poc < warehouse/03_example_requests.sql
+docker compose exec -T warehouse psql -U poc_owner -d tab2strategy < warehouse/03_example_requests.sql
 docker compose --profile provision run --rm provision
 ```
 
@@ -153,6 +153,6 @@ Resume its saved plan rather than planning again: in the TUI, **F2 → Execute n
 
 Skipped tests need optional parts. The number skipped varies with what is installed. The [development guide](development.md#tests) lists how to include them. Skips are normal for offline work.
 
-### `ModuleNotFoundError: No module named 'stc_migration'`
+### `ModuleNotFoundError: No module named 'tab2strategy'`
 
 Python isn't running from the repository folder. Use `./migrate` and `./dev`, which set this up, or start Python from the repository folder. If `.venv` is missing, run `./init`. In VS Code, select the `.venv` interpreter: open the command palette, run **Python: Select Interpreter** and choose `.venv/bin/python`.

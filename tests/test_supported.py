@@ -7,11 +7,11 @@ import re
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from stc_migration.adapters.strategy import mosaic_extension, onboarded_metrics
-from stc_migration.adapters.strategy.zoned_library_ui import GALLERY
-from stc_migration.adapters.translation.zoned_dashboard import CHART_NAMES
-from stc_migration.domain import metric_rules
-from stc_migration.interfaces import supported
+from tab2strategy.adapters.strategy import mosaic_extension, onboarded_metrics
+from tab2strategy.adapters.strategy.zoned_library_ui import GALLERY
+from tab2strategy.adapters.translation.zoned_dashboard import CHART_NAMES
+from tab2strategy.domain import metric_rules
+from tab2strategy.interfaces import supported
 
 ROOT = Path(__file__).resolve().parents[1]
 NUMBERS = {"billed_amount", "collected_amount", "minutes_down", "writeoff_amount"}
@@ -103,7 +103,7 @@ class SupportedListTests(TestCase):
 
 class SupportedTabTests(TestCase):
     def test_every_tab_has_a_label_and_footer_keys(self):
-        from stc_migration.interfaces.terminal_workspace import NAV_PAGES, PAGE_KEYS, PAGE_LABELS
+        from tab2strategy.interfaces.terminal_workspace import NAV_PAGES, PAGE_KEYS, PAGE_LABELS
 
         for page in NAV_PAGES:
             with self.subTest(page):

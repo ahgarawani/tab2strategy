@@ -23,7 +23,7 @@ flowchart TD
 
 **Decision.** Migration is deterministic Python: the same workbook always gives the same plan. Anything the rules cannot convert with certainty becomes a review item instead of a best guess.
 
-**Why (stated).** A migration that is sometimes wrong cannot be trusted at estate scale, and a person must be able to explain every converted number. The [migration policy](migration-policy.md) makes this binding; `compile_workbook` stamps its output "deterministic Python; no AI or desktop automation" ([workbook.py](../stc_migration/domain/workbook.py)).
+**Why (stated).** A migration that is sometimes wrong cannot be trusted at estate scale, and a person must be able to explain every converted number. The [migration policy](migration-policy.md) makes this binding; `compile_workbook` stamps its output "deterministic Python; no AI or desktop automation" ([workbook.py](../tab2strategy/domain/workbook.py)).
 
 **Cost.** Coverage grows only as fast as rules are written and verified. Many real dashboards produce review items today.
 
@@ -35,7 +35,7 @@ flowchart TD
 
 **Decision.** A run compares what Strategy returns with both the warehouse (reference SQL) and an export taken from Tableau itself. A validation profile without a Tableau export is refused.
 
-**Why (stated).** The code says "warehouse-only checks do not qualify this pipeline" ([pipeline.py](../stc_migration/application/pipeline.py), `attach_profile`). Comparing Strategy with SQL alone proves Strategy computes the SQL, not that it matches what users saw in Tableau. The Tableau export catches differences in Tableau's own logic, such as NULL handling and data-source filters.
+**Why (stated).** The code says "warehouse-only checks do not qualify this pipeline" ([pipeline.py](../tab2strategy/application/pipeline.py), `attach_profile`). Comparing Strategy with SQL alone proves Strategy computes the SQL, not that it matches what users saw in Tableau. The Tableau export catches differences in Tableau's own logic, such as NULL handling and data-source filters.
 
 **Cost.** Someone must export a crosstab from Tableau for every migrated chart.
 
@@ -45,13 +45,13 @@ flowchart TD
 
 **Decision.** `plan` copies the workbook, reference SQL, Tableau exports and validation profile into the run folder and records their SHA-256 digests. `verify_inputs` checks them again before every stage. A changed input means a new run, never a silently updated one.
 
-**Why (stated).** Evidence is only meaningful if it is tied to the exact inputs it was computed from ([pipeline.py](../stc_migration/application/pipeline.py), `attach_profile`, `verify_inputs`).
+**Why (stated).** Evidence is only meaningful if it is tied to the exact inputs it was computed from ([pipeline.py](../tab2strategy/application/pipeline.py), `attach_profile`, `verify_inputs`).
 
 **Cost.** Fixing a reference file means planning again under a new run name.
 
 ## 4. Run each stage as a separate process
 
-**Decision.** Stages that talk to Strategy run as child Python processes (`python -m stc_migration.interfaces.commands.<worker>`), started by [process.py](../stc_migration/adapters/execution/process.py). The parent records the result in the run journal.
+**Decision.** Stages that talk to Strategy run as child Python processes (`python -m tab2strategy.interfaces.commands.<worker>`), started by [process.py](../tab2strategy/adapters/execution/process.py). The parent records the result in the run journal.
 
 **Why (stated in [architecture](architecture.md)).** A crash, hang or browser failure in one stage cannot corrupt the run's records. A stuck stage can be stopped. Every stage leaves its own log. **Inferred:** it also keeps heavy vendor libraries (the Strategy SDK, Playwright) out of the console, so offline commands start fast and work without them.
 
@@ -61,7 +61,7 @@ flowchart TD
 
 **Decision.** Each Strategy REST call is recorded as `pending` before it is sent. A call that fails without an answer is marked `outcome_unknown`, because Strategy may have acted anyway. Model objects are built inside a Strategy changeset, which stays invisible until it is committed, and the commit is journaled first. Reuse refuses any journal with pending or unknown steps.
 
-**Why (stated).** Strategy has no transactions across calls. Without the journal, a failure halfway would leave unknown objects behind and a resume could create duplicates ([deploy.py](../stc_migration/adapters/strategy/deploy.py), `Deployment`; [pipeline.py](../stc_migration/application/pipeline.py), `reuse_model`).
+**Why (stated).** Strategy has no transactions across calls. Without the journal, a failure halfway would leave unknown objects behind and a resume could create duplicates ([deploy.py](../tab2strategy/adapters/strategy/deploy.py), `Deployment`; [pipeline.py](../tab2strategy/application/pipeline.py), `reuse_model`).
 
 **Cost.** More files per run, and recovery sometimes needs a person to check the target.
 
@@ -69,7 +69,7 @@ flowchart TD
 
 **Decision.** The SHA-256 of a plan goes into the names and descriptions of the objects it creates. An output folder refuses to mix plans.
 
-**Why (stated).** Rerunning the same plan can then find and reuse its own objects instead of creating duplicates, and objects can be traced back to the plan that made them ([deploy.py](../stc_migration/adapters/strategy/deploy.py)).
+**Why (stated).** Rerunning the same plan can then find and reuse its own objects instead of creating duplicates, and objects can be traced back to the plan that made them ([deploy.py](../tab2strategy/adapters/strategy/deploy.py)).
 
 **Cost.** Any change to a plan produces new objects. Old ones must be retired deliberately (`tools/cleanup_demo_estate.py`).
 
@@ -85,7 +85,7 @@ flowchart TD
 
 **Decision.** The default route accepts one unfiltered horizontal bar with a `COUNT` of a text column. Other aggregates are converted by the semantic rules but not deployed on this route.
 
-**Why (stated).** Cached (in-memory) Mosaic was verified only for `COUNT` of text columns. Strategy's `ApplyAgg` returned NULL for cached conditional ratios during vendor testing ([deploy.py](../stc_migration/adapters/strategy/deploy.py), near `plan_model`). The route also refuses to fall back to SQL silently ([stage_plans.py](../stc_migration/adapters/execution/stage_plans.py)). Only behaviour verified against real Strategy counts as supported.
+**Why (stated).** Cached (in-memory) Mosaic was verified only for `COUNT` of text columns. Strategy's `ApplyAgg` returned NULL for cached conditional ratios during vendor testing ([deploy.py](../tab2strategy/adapters/strategy/deploy.py), near `plan_model`). The route also refuses to fall back to SQL silently ([stage_plans.py](../tab2strategy/adapters/execution/stage_plans.py)). Only behaviour verified against real Strategy counts as supported.
 
 **Cost.** Most dashboards are not yet eligible for the default route. See [Gaps and next steps](roadmap.md).
 
@@ -93,7 +93,7 @@ flowchart TD
 
 **Decision.** The `visual` stage opens the Strategy Library editor in a headless Chromium browser (Playwright) and builds the chart through the same menus a person would use. The steps are recorded as a versioned recipe, and the saved chart is reopened and checked.
 
-**Why (stated).** The tool generates "no private Strategy API definitions" ([dashboard_translation.py](../stc_migration/adapters/translation/dashboard_translation.py)). **Inferred:** Strategy's public REST API does not offer a supported way to define a dashboard visualization, so writing the internal dashboard definition directly would depend on undocumented formats. The editor produces exactly what a person would have built. The [migration policy](migration-policy.md) requires each automated pattern to be kept as a recipe with its qualification evidence.
+**Why (stated).** The tool generates "no private Strategy API definitions" ([dashboard_translation.py](../tab2strategy/adapters/translation/dashboard_translation.py)). **Inferred:** Strategy's public REST API does not offer a supported way to define a dashboard visualization, so writing the internal dashboard definition directly would depend on undocumented formats. The editor produces exactly what a person would have built. The [migration policy](migration-policy.md) requires each automated pattern to be kept as a recipe with its qualification evidence.
 
 **Cost.** The automation is sensitive to Strategy UI changes, and a Strategy upgrade can break it. That is why every saved chart is reopened and its values are reconciled.
 
@@ -109,7 +109,7 @@ flowchart TD
 
 **Decision.** Docker runs one PostgreSQL warehouse. Tableau Desktop, Strategy (through SDS) and the tool's reference queries all read it, each with its own read-only user.
 
-**Why (inferred).** The comparison is only fair when every side reads the same data. A local, synthetic warehouse makes this repeatable without STC data or access to STC systems.
+**Why (inferred).** The comparison is only fair when every side reads the same data. A local, synthetic warehouse makes this repeatable without client data or access to client systems.
 
 **Cost.** Strategy Cloud cannot reach a laptop on its own, which is why the SDS agent exists ([decision 12](#12-reach-the-local-warehouse-from-strategy-cloud-through-sds)).
 
@@ -123,7 +123,7 @@ flowchart TD
 
 ## 13. An Ossie semantic model next to the Strategy plan
 
-**Decision.** Extraction also writes a candidate model in Ossie, an open semantic-model format, and checks it against the pinned schema in `stc_migration/resources/ossie/`.
+**Decision.** Extraction also writes a candidate model in Ossie, an open semantic-model format, and checks it against the pinned schema in `tab2strategy/resources/ossie/`.
 
 **Why (inferred).** Ossie gives a vendor-neutral record of what the workbook *means*, independent of how Strategy implements it. This makes the conversion reviewable and reusable for another target.
 

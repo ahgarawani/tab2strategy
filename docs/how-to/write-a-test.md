@@ -9,6 +9,7 @@ Tests are grouped in classes in files named `test_*.py`. Each method whose name 
 ```python
 import unittest
 
+
 class ExampleTests(unittest.TestCase):
     def test_unsupported_calculation_is_routed_to_review(self):
         # 1. Arrange: prepare inputs
@@ -38,9 +39,9 @@ This plans a migration in a temporary folder. The fake runner records stage call
 import io, tempfile, unittest
 from pathlib import Path
 
-from stc_migration.bootstrap import Pipeline
-from stc_migration.interfaces.console import Console
-from tests.test_control_cli import fixture   # builds a one-chart workbook
+from tab2strategy.bootstrap import Pipeline
+from tab2strategy.interfaces.console import Console
+from tests.test_control_cli import fixture  # builds a one-chart workbook
 
 
 class MyPlanTests(unittest.TestCase):
@@ -76,7 +77,7 @@ In VS Code, open the **Testing** panel, find the test and click run, or debug to
 - **Test the edge that matters.** For a rule, include an input where the right and wrong behaviour give different answers. For counts, that means NULLs and duplicates.
 - **Test refusals too.** Unsupported inputs must go to review. Assert the status or the error message.
 - **Keep tests offline.** Don't read `.env`, call Strategy or rely on files in `outputs/`. Use `tempfile.TemporaryDirectory()` for files.
-- **Add fixtures carefully.** A new Strategy response fixture must be real, sanitized (no tokens, cookies, passwords or STC data) and described in `tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md`.
+- **Add fixtures carefully.** A new Strategy response fixture must be real, sanitized (no tokens, cookies, passwords or client data) and described in `tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md`.
 - **Mark optional dependencies.** If a test needs the Strategy SDK, decorate the class with `@unittest.skipUnless(importlib.util.find_spec("mstrio"), "...")`, like the existing ones.
 
 See also: [Development guide: tests](../development.md#tests) · [Strategy response fixtures and their provenance](../../tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md) · [Support a new calculation](support-a-new-calculation.md) · [Add a chart type](add-a-chart-type.md)

@@ -7,8 +7,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from stc_migration.interfaces.control_cli import build_parser, STATES
-from stc_migration.interfaces.terminal_workspace import (
+from tab2strategy.interfaces.control_cli import build_parser, STATES
+from tab2strategy.interfaces.terminal_workspace import (
     Workspace,
     CommandJob,
     JobProgress,
@@ -16,7 +16,7 @@ from stc_migration.interfaces.terminal_workspace import (
     lines_for,
     render,
 )
-from stc_migration.interfaces.terminal_menu import read_key
+from tab2strategy.interfaces.terminal_menu import read_key
 from test_terminal_menu import Keys, Screen
 
 
@@ -128,7 +128,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_layout_regions_and_content_at_supported_sizes(self):
         from types import SimpleNamespace
-        from stc_migration.interfaces.terminal_workspace import Row
+        from tab2strategy.interfaces.terminal_workspace import Row
 
         class Canvas(Display):
             def erase(self):
@@ -188,7 +188,7 @@ class WorkspaceTests(unittest.TestCase):
         screen = Display([], height=18, width=72)
         render(screen, Terminal, self.app, 0)
         self.assertTrue(any("No recorded runs" in str(line) for line in screen.lines))
-        with patch("stc_migration.interfaces.terminal_workspace.document") as inspector:
+        with patch("tab2strategy.interfaces.terminal_workspace.document") as inspector:
             run_workspace(Display([ord("?"), ord("q")]), Terminal, self.app)
         self.assertEqual(self.app.page, "Overview")
         help_text = inspector.call_args.args[3]
@@ -196,7 +196,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("F3: what the last operation printed", help_text)
 
     def test_workflow_navigation_and_nested_run_return(self):
-        from stc_migration.interfaces.terminal_workspace import NAV_PAGES
+        from tab2strategy.interfaces.terminal_workspace import NAV_PAGES
 
         self.assertEqual(
             NAV_PAGES[:5], ("Overview", "Inventory", "Pipeline", "Reviews", "Artifacts")
@@ -238,7 +238,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.app.nav_page(), "Pipeline")
         self.assertIn("Status: Pending", self.app.readable_detail())
         self.assertNotIn('"status":', self.app.readable_detail())
-        with patch("stc_migration.interfaces.terminal_workspace.document") as viewer:
+        with patch("tab2strategy.interfaces.terminal_workspace.document") as viewer:
             run_workspace(Display([ord("d"), ord("q")]), Terminal, self.app)
         self.assertEqual(viewer.call_args.args[3], self.app.detail)
         self.assertIn("Raw data", viewer.call_args.args[2])
@@ -325,7 +325,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_native_dashboard_preview_gates_execution(self):
         from types import SimpleNamespace
-        from stc_migration.interfaces.terminal_workspace import prepare_selected_dashboard
+        from tab2strategy.interfaces.terminal_workspace import prepare_selected_dashboard
 
         screen = Display([])
         item = SimpleNamespace(data={"parent": "workbook:1", "name": "Service Impact Explorer"})
@@ -350,9 +350,9 @@ class WorkspaceTests(unittest.TestCase):
         with (
             patch.object(self.app, "query", side_effect=[{"path": "demo.twb"}, plan] * 2) as query,
             patch.object(self.app, "start") as start,
-            patch("stc_migration.interfaces.terminal_workspace.edit_text", return_value="demo"),
+            patch("tab2strategy.interfaces.terminal_workspace.edit_text", return_value="demo"),
             patch(
-                "stc_migration.interfaces.terminal_workspace.document", side_effect=[False, True]
+                "tab2strategy.interfaces.terminal_workspace.document", side_effect=[False, True]
             ) as preview,
         ):
             prepare_selected_dashboard(screen, Terminal, self.app, item)
@@ -368,7 +368,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_unqualified_zoned_preview_does_not_offer_execution(self):
         from types import SimpleNamespace
-        from stc_migration.interfaces.terminal_workspace import prepare_selected_dashboard
+        from tab2strategy.interfaces.terminal_workspace import prepare_selected_dashboard
 
         item = SimpleNamespace(data={"parent": "workbook:1", "name": "Service Desk"})
         plan = {
@@ -392,9 +392,9 @@ class WorkspaceTests(unittest.TestCase):
         with (
             patch.object(self.app, "query", side_effect=[{"path": "demo.twb"}, plan]),
             patch.object(self.app, "start") as start,
-            patch("stc_migration.interfaces.terminal_workspace.edit_text", return_value="preview"),
+            patch("tab2strategy.interfaces.terminal_workspace.edit_text", return_value="preview"),
             patch(
-                "stc_migration.interfaces.terminal_workspace.document", return_value=True
+                "tab2strategy.interfaces.terminal_workspace.document", return_value=True
             ) as preview,
         ):
             prepare_selected_dashboard(Display([]), Terminal, self.app, item)
@@ -427,7 +427,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_worksheet_preview_plans_one_chart_within_the_dashboard(self):
         from types import SimpleNamespace
 
-        from stc_migration.interfaces.terminal_workspace import prepare_selected_dashboard
+        from tab2strategy.interfaces.terminal_workspace import prepare_selected_dashboard
 
         self.app.inventory_scope = [("workbook:1", "Demo"), ("dashboard:1", "Network")]
         worksheet = SimpleNamespace(data={"name": "Downtime by region"})
@@ -454,8 +454,8 @@ class WorkspaceTests(unittest.TestCase):
                 ],
             ) as query,
             patch.object(self.app, "start") as start,
-            patch("stc_migration.interfaces.terminal_workspace.edit_text", return_value="solo"),
-            patch("stc_migration.interfaces.terminal_workspace.document", return_value=True),
+            patch("tab2strategy.interfaces.terminal_workspace.edit_text", return_value="solo"),
+            patch("tab2strategy.interfaces.terminal_workspace.document", return_value=True),
         ):
             prepare_selected_dashboard(Display([]), Terminal, self.app, worksheet, worksheet=True)
             self.assertEqual(
@@ -475,7 +475,7 @@ class WorkspaceTests(unittest.TestCase):
             start.assert_called_once_with(["run-zoned", "solo"])
 
     def test_workbook_form_confirms_before_starting_zoned_execution(self):
-        from stc_migration.interfaces.terminal_workspace import action_form
+        from tab2strategy.interfaces.terminal_workspace import action_form
 
         action = next(item for item in self.app.actions if item.command == "run-workbook")
         self.app.forms[action.command] = {
@@ -487,13 +487,13 @@ class WorkspaceTests(unittest.TestCase):
         command = action.arguments(self.app.forms[action.command])
         self.assertIn("--zoned", command)
         with (
-            patch("stc_migration.interfaces.terminal_workspace.form", return_value=command),
+            patch("tab2strategy.interfaces.terminal_workspace.form", return_value=command),
             patch(
-                "stc_migration.interfaces.terminal_workspace.document",
+                "tab2strategy.interfaces.terminal_workspace.document",
                 side_effect=[False, True, True],
             ) as confirmation,
             patch(
-                "stc_migration.interfaces.terminal_workspace.edit_text",
+                "tab2strategy.interfaces.terminal_workspace.edit_text",
                 side_effect=["telecom-typo", "telecom"],
             ),
             patch.object(self.app, "start") as start,
@@ -539,7 +539,7 @@ class WorkspaceTests(unittest.TestCase):
             width=130,
         )
         with patch(
-            "stc_migration.interfaces.terminal_workspace.form",
+            "tab2strategy.interfaces.terminal_workspace.form",
             side_effect=AssertionError("Unexpected form"),
         ):
             self.assertEqual(run_workspace(screen, Terminal, self.app), 0)
@@ -560,7 +560,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(read_key(screen, Terminal), Terminal.KEY_F5)
 
     def test_execution_is_an_explicit_job_and_does_not_block_navigation(self):
-        with patch("stc_migration.interfaces.terminal_workspace.CommandJob") as job:
+        with patch("tab2strategy.interfaces.terminal_workspace.CommandJob") as job:
             job.return_value.code = None
             self.app.navigate("Debug")
             self.app.debug_action("step")
@@ -635,7 +635,7 @@ class SettingsPageTests(unittest.TestCase):
     def test_settings_page_hides_secrets_and_explains_read_only_rows(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / ".env").write_text(
-                "STRATEGY_PASSWORD=hunter2-secret\nSTRATEGY_PROJECT_ID=short\nPGDATABASE=stc_poc\n"
+                "STRATEGY_PASSWORD=hunter2-secret\nSTRATEGY_PROJECT_ID=short\nPGDATABASE=tab2strategy\n"
             )
             app = Workspace(Path(tmp), build_parser(), STATES, Backend(), color=False)
             app.navigate("Settings")
@@ -666,7 +666,7 @@ class ModelsConfirmationTests(unittest.TestCase):
     def test_upload_confirmation_names_no_warehouse_and_shows_the_upload(self):
         from types import SimpleNamespace
 
-        from stc_migration.interfaces.terminal_workspace import models_apply_text, uploading
+        from tab2strategy.interfaces.terminal_workspace import models_apply_text, uploading
 
         self.assertTrue(uploading(["models", "--source", "a.twbx", "--serve-mode", "upload"]))
         self.assertTrue(uploading(["models", "--serve-mode=upload"]))

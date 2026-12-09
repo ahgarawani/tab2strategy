@@ -4,12 +4,12 @@ This repository migrates Tableau workbooks to Strategy (MicroStrategy) Cloud: Ta
 
 ## Rules that always apply
 
-1. **Ask before every write to Strategy**, each time, naming the Strategy host and project (`./migrate doctor --live` shows them). These write: `./migrate run`, `resume`, `run-workbook`, `run-zoned`, `models --apply`, `import-extract --datasource`, `debug … step|continue|rerun`, the Strategy scripts in `tools/` and the workers in `stc_migration/interfaces/commands/`. A preview is always available: run it first and show it. In the TUI, never press Enter on a plan preview without the user's go-ahead.
+1. **Ask before every write to Strategy**, each time, naming the Strategy host and project (`./migrate doctor --live` shows them). These write: `./migrate run`, `resume`, `run-workbook`, `run-zoned`, `models --apply`, `import-extract --datasource`, `debug … step|continue|rerun`, the Strategy scripts in `tools/` and the workers in `tab2strategy/interfaces/commands/`. A preview is always available: run it first and show it. In the TUI, never press Enter on a plan preview without the user's go-ahead.
 2. **Ask before local changes that are hard to undo**: `./init` or `./dev env` in a repository the user already uses, `import-extract --apply --replace` (drops a database), deleting anything under `outputs/`. Do not stop or change the user's running Docker containers.
-3. **Never commit** `.env`, `.env.*`, `secrets/`, `inputs/`, `outputs/`, workbooks, extracts, Tableau logs or real STC data. Commit only on a branch, and only when asked.
+3. **Never commit** `.env`, `.env.*`, `secrets/`, `inputs/`, `outputs/`, workbooks, extracts, Tableau logs or real client data. Commit only on a branch, and only when asked.
 4. **Never print secrets.** `./migrate settings` hides them; a person enters one with `./migrate settings KEY --stdin`.
 5. **Deterministic first.** The pipeline is deterministic Python ([migration policy](docs/migration-policy.md), binding). Use its commands for everything they cover. Agent help is a **temporary exception** for the gaps ([decision 1](docs/decisions.md#1-fixed-rules-no-ai-no-guessing)): label it as agent-assisted, check it, and capture what you learn as a translation, a recipe or a model spec so the pipeline does it alone next time.
-6. **Tableau's numbers decide.** Matching the warehouse proves only that Strategy computes our SQL. Get Tableau's readings where you can (skill `stc-capture-tableau-readings`). Anything without them is provisional: never a permanent rule.
+6. **Tableau's numbers decide.** Matching the warehouse proves only that Strategy computes our SQL. Get Tableau's readings where you can (skill `t2s-capture-tableau-readings`). Anything without them is provisional: never a permanent rule.
 
 ## Find your way
 
@@ -32,17 +32,17 @@ Both Claude Code and Codex load these from the repository (`.claude/skills/` and
 
 | Skill | Use it to |
 | --- | --- |
-| `stc-migrate-workbook` | migrate a whole workbook: pipeline first, other skills for the gaps, then a report of what was deterministic, agent-assisted or not migrated |
-| `stc-import-workbook-data` | bring a .twbx's extract data into its own PostgreSQL database and connect it to Strategy |
-| `stc-capture-tableau-readings` | get Tableau's own numbers from Tableau Desktop's log, or gently from Tableau Desktop |
-| `stc-translate-calculations` | translate calculations no rule converts, as reusable operator translations |
-| `stc-model-schema-in-mosaic` | model several tables, keys and relationships in Mosaic, and record a model spec |
-| `stc-replicate-dashboards` | rebuild dashboards no recipe covers, then capture new chart recipes |
-| `stc-diagnose-run` | find out, read-only, why a run failed |
-| `stc-triage-reviews` | explain review items and draft decisions for a person |
-| `stc-graduate-rules` | turn repeated translations into built-in rules |
-| `stc-setup-instance` | set up a clone and an own Strategy instance |
-| `stc-cleanup-plan` | draft an exact-ID plan to retire objects an experiment created |
+| `t2s-migrate-workbook` | migrate a whole workbook: pipeline first, other skills for the gaps, then a report of what was deterministic, agent-assisted or not migrated |
+| `t2s-import-workbook-data` | bring a .twbx's extract data into its own PostgreSQL database and connect it to Strategy |
+| `t2s-capture-tableau-readings` | get Tableau's own numbers from Tableau Desktop's log, or gently from Tableau Desktop |
+| `t2s-translate-calculations` | translate calculations no rule converts, as reusable operator translations |
+| `t2s-model-schema-in-mosaic` | model several tables, keys and relationships in Mosaic, and record a model spec |
+| `t2s-replicate-dashboards` | rebuild dashboards no recipe covers, then capture new chart recipes |
+| `t2s-diagnose-run` | find out, read-only, why a run failed |
+| `t2s-triage-reviews` | explain review items and draft decisions for a person |
+| `t2s-graduate-rules` | turn repeated translations into built-in rules |
+| `t2s-setup-instance` | set up a clone and an own Strategy instance |
+| `t2s-cleanup-plan` | draft an exact-ID plan to retire objects an experiment created |
 
 ## Changing the code
 
@@ -54,4 +54,4 @@ Both Claude Code and Codex load these from the repository (`.claude/skills/` and
 
 - **Codex** runs commands in a sandbox. Strategy calls need network access and the warehouse needs the Docker socket; both are blocked in the default `workspace-write` sandbox. See [docs/agents.md](docs/agents.md#codex) for the settings, and ask the user rather than escalating on your own.
 - **Claude Code** asks before commands that are not allowed in its settings; keep it that way for every Strategy write.
-- **Computer use and browsers:** reuse an existing window, open at most one, close what you opened, and warn the user before you start (skill `stc-capture-tableau-readings`).
+- **Computer use and browsers:** reuse an existing window, open at most one, close what you opened, and warn the user before you start (skill `t2s-capture-tableau-readings`).

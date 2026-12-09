@@ -30,8 +30,8 @@ The two-way arrow represents one HTTPS connection opened by SDS. Cloud queries r
 
 1. The agent runs as a Docker container (`docker-compose.sds.yml`). It joins the warehouse's private network, so it reaches PostgreSQL at host `warehouse`, port `5432`. Nothing new is opened on the PC: its own web pages listen only on `127.0.0.1`.
 2. The agent is **registered** with the Strategy Cloud tenant, which gives it an agent ID and name. Strategy then knows where to send queries for it.
-3. Inside the agent, a **local database login** named `STC_POC_PostgreSQL_RO` holds the real `poc_strategy_ro` password. Strategy refers to the login by name only.
-4. In Strategy, a **datasource** named `STC_POC_PostgreSQL_SDS` points at the agent: its connection string names the agent (`USING_DGC_ID`, `USING_DGC_NAME`), and its password is a placeholder that the agent replaces. The ID of this datasource is `STRATEGY_WAREHOUSE_DATASOURCE_ID` in `.env`, which the migration uses to verify bindings.
+3. Inside the agent, a **local database login** named `<prefix>_RO` (`T2S_PostgreSQL_RO` by default; the prefix is the `STRATEGY_SDS_DATASOURCE_PREFIX` setting) holds the real `poc_strategy_ro` password. Strategy refers to the login by name only.
+4. In Strategy, a **datasource** named `<prefix>_SDS` (`T2S_PostgreSQL_SDS` by default) points at the agent: its connection string names the agent (`USING_DGC_ID`, `USING_DGC_NAME`), and its password is a placeholder that the agent replaces. The ID of this datasource is `STRATEGY_WAREHOUSE_DATASOURCE_ID` in `.env`, which the migration uses to verify bindings.
 
 ## How it was set up
 
@@ -59,7 +59,7 @@ docker compose -f docker-compose.sds.yml ps dgs-sds
 ```
 
 The start script loads the pinned vendor image when missing and applies the same
-volume ownership preparation as the supplied launcher. The SDS Compose file declares the existing `stc-sds` project so Compose reuses the registered agent and its named volumes.
+volume ownership preparation as the supplied launcher. The SDS Compose file names its project with the `SDS_DOCKER_PROJECT` setting (`t2s-sds` by default; the container is that name plus `-agent`). Keep the name an agent was started with, so Compose reuses the registered agent and its named volumes.
 Stop with `docker compose -f docker-compose.sds.yml stop dgs-sds`; do not remove volumes
 unless intentionally deleting the agent registration and stored logins.
 
@@ -70,7 +70,7 @@ remains independently deployable and loopback-published for Tableau.
 
 ## Strategy warehouse binding
 
-The local SDS database login STC_POC_PostgreSQL_RO is created using the real
+The local SDS database login `<prefix>_RO` is created using the real
 poc_strategy_ro credentials stored locally. No actual warehouse password was sent
 to Strategy Cloud. The vendor's documented Mosaic configuration uses:
 
@@ -79,11 +79,11 @@ to Strategy Cloud. The vendor's documented Mosaic configuration uses:
 | Database | PostgreSQL |
 | Host | warehouse |
 | Port | 5432 |
-| Database name | stc_poc |
-| Gateway Agent | stc-sds-agent |
+| Database name | tab2strategy |
+| Gateway Agent | `<SDS_DOCKER_PROJECT>-agent` (`t2s-sds-agent` by default) |
 | Authentication | Standard |
 | Use Vault | Disabled |
-| Username in Mosaic SDS connection | STC_POC_PostgreSQL_RO (local SDS login name) |
+| Username in Mosaic SDS connection | `<prefix>_RO` (local SDS login name) |
 | Password in Mosaic SDS connection | Non-secret placeholder, replaced by SDS |
 
 The supported UI path is Mosaic Studio > Sources > Add Database > PostgreSQL >

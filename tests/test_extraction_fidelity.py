@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile, unittest
-from stc_migration.adapters.tableau.workbook_xml import parse_workbook
-from stc_migration.adapters.translation.semantic_compiler import normalize
+from tab2strategy.adapters.tableau.workbook_xml import parse_workbook
+from tab2strategy.adapters.translation.semantic_compiler import normalize
 
 
 class ExtractionTests(unittest.TestCase):

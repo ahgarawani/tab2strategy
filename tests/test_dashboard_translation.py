@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import unittest
 from decimal import Decimal
-from stc_migration.adapters.translation.dashboard_translation import (
+from tab2strategy.adapters.translation.dashboard_translation import (
     compile_dashboard_metric,
     plan_dashboard,
 )
@@ -39,7 +39,7 @@ class TranslationTests(unittest.TestCase):
     def test_tableau_action_filter_reads_only_qualified_saved_states(self):
         from xml.etree import ElementTree as ET
 
-        from stc_migration.adapters.tableau.workbook_xml import TABLEAU_USER, saved_action_filter
+        from tab2strategy.adapters.tableau.workbook_xml import TABLEAU_USER, saved_action_filter
 
         node = ET.fromstring(
             '<filter xmlns:user="http://www.tableausoftware.com/xml/user" '
@@ -64,9 +64,9 @@ class TranslationTests(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from xml.etree import ElementTree as ET
 
-        from stc_migration.adapters.tableau.workbook_xml import TABLEAU_USER, parse_workbook
-        from stc_migration.adapters.translation.zoned_dashboard import compile_zones
-        from stc_migration.domain.workbook import normalize
+        from tab2strategy.adapters.tableau.workbook_xml import TABLEAU_USER, parse_workbook
+        from tab2strategy.adapters.translation.zoned_dashboard import compile_zones
+        from tab2strategy.domain.workbook import normalize
 
         root = ET.fromstring("""
             <workbook>
@@ -225,7 +225,7 @@ class TranslationTests(unittest.TestCase):
     )
     def test_sql_boundary_and_null_semantics_against_postgres(self):
         import psycopg
-        from stc_migration.adapters.strategy.settings import worker_settings as load_settings
+        from tab2strategy.adapters.strategy.settings import worker_settings as load_settings
 
         s = load_settings()
         sql = compile_dashboard_metric(source_ir(), "avg")["sql_expression"]
@@ -242,7 +242,7 @@ class TranslationTests(unittest.TestCase):
         with psycopg.connect(
             host="127.0.0.1",
             port=s.get("PGHOST_PORT", "54329"),
-            dbname=s.get("PGDATABASE", "stc_poc"),
+            dbname=s.get("PGDATABASE", "tab2strategy"),
             user="poc_migration_ro",
             password=s["POC_READER_PASSWORD"],
         ) as pg:
@@ -255,7 +255,7 @@ class TranslationTests(unittest.TestCase):
     def test_native_layout_and_metric_plan_comes_from_selected_dashboard(self):
         import tempfile
         import xml.etree.ElementTree as ET
-        from stc_migration.adapters.strategy.dashboard import report_body
+        from tab2strategy.adapters.strategy.dashboard import report_body
 
         root = ET.Element("workbook")
         ds = ET.SubElement(ET.SubElement(root, "datasources"), "datasource", name="ds")

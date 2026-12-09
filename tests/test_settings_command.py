@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from stc_migration.interfaces.control_cli import main
+from tab2strategy.interfaces.control_cli import main
 
 
 class SettingsCommandTests(TestCase):
@@ -23,7 +23,7 @@ class SettingsCommandTests(TestCase):
     def setUp(self):
         self.tmp = TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        (self.root / ".env").write_text("STRATEGY_PASSWORD=old-secret\nPGDATABASE=stc_poc\n")
+        (self.root / ".env").write_text("STRATEGY_PASSWORD=old-secret\nPGDATABASE=tab2strategy\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -57,7 +57,7 @@ class SettingsCommandTests(TestCase):
     def test_warehouse_settings_and_unknown_names_are_refused(self):
         self.assertEqual(self.run_cli(self.root, "PGDATABASE", "other")[0], 2)
         self.assertEqual(self.run_cli(self.root, "NOT_A_SETTING")[0], 2)
-        self.assertIn("PGDATABASE=stc_poc", (self.root / ".env").read_text())
+        self.assertIn("PGDATABASE=tab2strategy", (self.root / ".env").read_text())
 
     def test_only_one_way_to_give_a_value(self):
         self.assertEqual(self.run_cli(self.root, "STRATEGY_PROJECT_ID", "x", "--clear")[0], 2)

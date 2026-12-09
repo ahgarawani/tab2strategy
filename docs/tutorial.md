@@ -127,7 +127,7 @@ This one is supported, so it reaches **Needs Tableau reference**. No genuine exp
 With the warehouse running, run the reference query by hand and compare it with the export above:
 
 ```bash
-docker compose exec -T warehouse psql -U poc_owner -d stc_poc < examples/requests/reference.sql
+docker compose exec -T warehouse psql -U poc_owner -d tab2strategy < examples/requests/reference.sql
 ```
 
 You should get the same nine agencies and counts. During a live run, the tool does the same query through the read-only `poc_migration_ro` user. It then adds a third column: what Strategy returns.

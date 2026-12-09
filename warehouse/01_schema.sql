@@ -1,4 +1,4 @@
--- Deterministic, fully synthetic STC-style datasets. ALL amounts and names fabricated.
+-- Deterministic, fully synthetic telecom-style datasets. ALL amounts and names fabricated.
 -- Source-system analogues are separate schemas in one independent PostgreSQL service.
 CREATE SCHEMA crm;
 CREATE SCHEMA billing;

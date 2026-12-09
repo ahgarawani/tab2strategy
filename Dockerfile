@@ -5,4 +5,4 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
-CMD ["python", "-m", "stc_migration.interfaces.platform_cli", "provision"]
+CMD ["python", "-m", "tab2strategy.interfaces.platform_cli", "provision"]

@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from stc_migration.interfaces import operator_warnings as ow
+from tab2strategy.interfaces import operator_warnings as ow
 
 GOOD = (
     "STRATEGY_LIBRARY_URL=https://strategy.example.com/MicroStrategyLibrary\n"
@@ -11,7 +11,7 @@ GOOD = (
     "STRATEGY_WAREHOUSE_DATASOURCE_ID=" + "B" * 32 + "\n"
     "STRATEGY_DASHBOARD_TEMPLATE_ID=" + "C" * 32 + "\n"
     "STRATEGY_USERNAME=someone\nSTRATEGY_PASSWORD=secret\n"
-    "PGDATABASE=stc_poc\nPGADMIN_USER=poc_owner\nPGHOST_PORT=54329\n"
+    "PGDATABASE=tab2strategy\nPGADMIN_USER=poc_owner\nPGHOST_PORT=54329\n"
     "PGADMIN_PASSWORD=long-enough-pass-1\nTABLEAU_READER_PASSWORD=long-enough-pass-2\nSTRATEGY_READER_PASSWORD=long-enough-pass-3\n"
     "POC_READER_PASSWORD=long-enough-pass-4\n"
 )

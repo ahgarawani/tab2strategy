@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from stc_migration.adapters.tableau.query_log import desktop_log_folders
+from tab2strategy.adapters.tableau.query_log import desktop_log_folders
 
 
 class DesktopLogFolderTests(TestCase):

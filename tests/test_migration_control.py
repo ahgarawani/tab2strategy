@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from stc_migration.adapters.evidence.inventory import Control
+from tab2strategy.adapters.evidence.inventory import Control
 
 
 def source(path, formula="COUNT([key])", caption="Revenue"):

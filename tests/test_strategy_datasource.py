@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from stc_migration.adapters.strategy.datasource import SDSPostgres, provision
+from tab2strategy.adapters.strategy.datasource import SDSPostgres, provision
 
 
 class Response:
@@ -46,7 +46,7 @@ class Connection:
 class DatasourceTests(unittest.TestCase):
     def setUp(self):
         self.config = SDSPostgres(
-            "00000000-0000-4000-8000-000000000001", "stc-sds-agent", "stc_poc"
+            "00000000-0000-4000-8000-000000000001", "t2s-sds-agent", "tab2strategy"
         )
 
     def test_create_and_reuse_without_duplicate_writes(self):
@@ -68,7 +68,7 @@ class DatasourceTests(unittest.TestCase):
 
     def test_connection_values_reject_injection_and_use_placeholder_only(self):
         with self.assertRaises(ValueError):
-            SDSPostgres(self.config.agent_id, "agent;other=value", "stc_poc")
+            SDSPostgres(self.config.agent_id, "agent;other=value", "tab2strategy")
         self.assertEqual(
             self.config.test_body()["database"]["login"]["password"], "sds-placeholder"
         )

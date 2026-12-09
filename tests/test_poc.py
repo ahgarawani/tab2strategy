@@ -7,8 +7,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from decimal import Decimal
 
-from stc_migration.application.reconciliation import compare
-from stc_migration.adapters.translation import ossie
+from tab2strategy.application.reconciliation import compare
+from tab2strategy.adapters.translation import ossie
 
 
 class TestOssieCandidates(unittest.TestCase):
@@ -19,7 +19,7 @@ class TestOssieCandidates(unittest.TestCase):
             obj = yaml.safe_load(ossie.candidate(model_id))
             self.assertEqual(obj["version"], "0.3.0.dev0")
             ossie.validate_candidate(obj)
-            self.assertTrue(obj["datasets"][0]["source"].startswith("PG_STC_POC.mart."))
+            self.assertTrue(obj["datasets"][0]["source"].startswith("PG_WAREHOUSE.mart."))
             self.assertTrue(obj["metrics"])
             for metric in obj["metrics"]:
                 self.assertEqual(metric["expression"]["dialects"][0]["dialect"], "ANSI_SQL")

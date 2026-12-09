@@ -6,13 +6,13 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
 
-from stc_migration.adapters.workers.onboard_mosaic_table import make_plan
-from stc_migration.interfaces import mosaic_models
+from tab2strategy.adapters.workers.onboard_mosaic_table import make_plan
+from tab2strategy.interfaces import mosaic_models
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUESTS = ROOT / "examples/requests/requests.twb"
 TABLE = "migration_contract.nyc311_100"
-SETTINGS = {"STRATEGY_WAREHOUSE_DATASOURCE_ID": "A" * 32, "PGDATABASE": "stc_poc"}
+SETTINGS = {"STRATEGY_WAREHOUSE_DATASOURCE_ID": "A" * 32, "PGDATABASE": "tab2strategy"}
 
 
 def write(path, data):
@@ -108,7 +108,7 @@ class OnboardingPlanTests(TestCase):
             table="s.t",
             joins=(),
             custom_sql=None,
-            connection={"class": "postgres", "dbname": "stc_poc"},
+            connection={"class": "postgres", "dbname": "tab2strategy"},
         )
 
         def field(name, hidden=False):
@@ -133,5 +133,5 @@ class OnboardingPlanTests(TestCase):
             ],
             source_sha256="x",
         )
-        plan = make_plan(workbook, "s.t", "A" * 32, "folder", "stc_poc", "Test")
+        plan = make_plan(workbook, "s.t", "A" * 32, "folder", "tab2strategy", "Test")
         self.assertEqual([a["column"] for a in plan["attributes"]], ["agency", "borough"])

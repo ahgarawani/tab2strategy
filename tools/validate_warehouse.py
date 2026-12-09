@@ -24,7 +24,7 @@ def main():
         with psycopg.connect(
             host=os.getenv("PGHOST", "127.0.0.1"),
             port=os.getenv("PGPORT", "54329"),
-            dbname=os.getenv("PGDATABASE", "stc_poc"),
+            dbname=os.getenv("PGDATABASE", "tab2strategy"),
             user=role,
             password=os.environ[password_var],
             connect_timeout=10,

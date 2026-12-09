@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from stc_migration.interfaces import mosaic_models
+from tab2strategy.interfaces import mosaic_models
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "examples/requests/requests.twb"
@@ -45,13 +45,13 @@ class ServeModeTests(unittest.TestCase):
 
     def test_the_default_plan_is_unchanged(self):
         # Models already started in memory must keep their plan fingerprint.
-        from stc_migration.adapters.tableau.workbook_xml import parse_workbook
-        from stc_migration.adapters.workers.onboard_mosaic_table import make_plan
-        from stc_migration.domain.workbook import normalize
+        from tab2strategy.adapters.tableau.workbook_xml import parse_workbook
+        from tab2strategy.adapters.workers.onboard_mosaic_table import make_plan
+        from tab2strategy.domain.workbook import normalize
 
         workbook = normalize(parse_workbook(SOURCE))
         table = next(s.table for s in workbook.sources if s.table)
-        args = (workbook, table, "A" * 32, "B" * 32, "stc_poc", "Req")
+        args = (workbook, table, "A" * 32, "B" * 32, "tab2strategy", "Req")
         self.assertEqual(make_plan(*args), make_plan(*args, "in_memory"))
         self.assertEqual(make_plan(*args)["serve_mode"], "in_memory")
         self.assertNotEqual(

@@ -1,5 +1,5 @@
 import unittest
-from stc_migration.adapters.strategy.sdk import library_base, probe
+from tab2strategy.adapters.strategy.sdk import library_base, probe
 
 
 class SDKTests(unittest.TestCase):

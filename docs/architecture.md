@@ -37,25 +37,25 @@ flowchart LR
     A --> F["Run files and inventory"]
 ```
 
-The launcher `./migrate` and `python -m stc_migration` enter the same console. For a named run, the interface constructs a pipeline with a workspace and console. The composition root supplies its external operations. Other console commands, including inventory and standalone workers, can call their adapters directly. [Console](../stc_migration/interfaces/control_cli.py) · [Composition root](../stc_migration/bootstrap.py)
+The launcher `./migrate` and `python -m tab2strategy` enter the same console. For a named run, the interface constructs a pipeline with a workspace and console. The composition root supplies its external operations. Other console commands, including inventory and standalone workers, can call their adapters directly. [Console](../tab2strategy/interfaces/control_cli.py) · [Composition root](../tab2strategy/bootstrap.py)
 
 | Component | Contract and concrete behavior |
 | --- | --- |
-| Domain | Workbook definitions, scoped field identities, dependency resolution, physical model matching and visual rules operate on values. A field ID hashes the workbook key, kind, source ID and source name. Equal captions in two datasources can identify different fields. [Workbook](../stc_migration/domain/workbook.py) · [Model matching](../stc_migration/domain/model_bindings.py) |
-| Application | `MigrationPipeline` owns plan validation, stage order and run transitions. `MigrationPorts` supplies extraction, planning, credentials, storage and execution. `RunStore` provides JSON reads and writes, hashing, locking and time. `StageExecutor` accepts a command, log path, progress callback, working directory and redactor, and returns an exit code. [Pipeline](../stc_migration/application/pipeline.py) · [Port definitions](../stc_migration/application/ports.py) |
-| Adapters | The Tableau adapter reads workbook XML. Stage planning selects package worker commands. The process adapter starts each child in the chosen workspace and streams redacted output to the stage log. SDK, browser and database adapters own external calls. [Tableau reader](../stc_migration/adapters/tableau/workbook_xml.py) · [Stage plans](../stc_migration/adapters/execution/stage_plans.py) · [Process execution](../stc_migration/adapters/execution/process.py) |
-| Reconciliation | The model and dashboard use cases accept query functions or a dashboard gateway. The gateway returns query results and a journal that can save evidence and checkpoint target state. The dashboard use case checkpoints results before conditional publication. [Model checks](../stc_migration/application/reconcile_mosaic.py) · [Dashboard checks](../stc_migration/application/reconcile_dashboard.py) |
+| Domain | Workbook definitions, scoped field identities, dependency resolution, physical model matching and visual rules operate on values. A field ID hashes the workbook key, kind, source ID and source name. Equal captions in two datasources can identify different fields. [Workbook](../tab2strategy/domain/workbook.py) · [Model matching](../tab2strategy/domain/model_bindings.py) |
+| Application | `MigrationPipeline` owns plan validation, stage order and run transitions. `MigrationPorts` supplies extraction, planning, credentials, storage and execution. `RunStore` provides JSON reads and writes, hashing, locking and time. `StageExecutor` accepts a command, log path, progress callback, working directory and redactor, and returns an exit code. [Pipeline](../tab2strategy/application/pipeline.py) · [Port definitions](../tab2strategy/application/ports.py) |
+| Adapters | The Tableau adapter reads workbook XML. Stage planning selects package worker commands. The process adapter starts each child in the chosen workspace and streams redacted output to the stage log. SDK, browser and database adapters own external calls. [Tableau reader](../tab2strategy/adapters/tableau/workbook_xml.py) · [Stage plans](../tab2strategy/adapters/execution/stage_plans.py) · [Process execution](../tab2strategy/adapters/execution/process.py) |
+| Reconciliation | The model and dashboard use cases accept query functions or a dashboard gateway. The gateway returns query results and a journal that can save evidence and checkpoint target state. The dashboard use case checkpoints results before conditional publication. [Model checks](../tab2strategy/application/reconcile_mosaic.py) · [Dashboard checks](../tab2strategy/application/reconcile_dashboard.py) |
 
 ## From workbook to executable plan
 
 1. **Select and snapshot.** Planning creates a named folder under a nonblocking lock, copies the TWB or TWBX, and records its digest. Extraction writes the workbook intermediate representation (IR). When several dashboards exist, the operator selects one.
 2. **Compile the route.** The planner resolves the selected chart to its worksheet, fields and metrics. For the default Mosaic route it accepts one unfiltered horizontal bar with a qualified metric. It writes semantic and visual previews with target IDs unresolved. A rejected plan keeps its extraction and a review reason.
 3. **Pin the references.** A supplied validation profile associates warehouse SQL, group keys, metric aliases, tolerances and Tableau exports. The simple supported route can derive a profile from an export. The run stores snapshots and digests. A plan awaiting references enters `needs_reference`. A plan with accepted references enters `ready`.
-4. **Verify the binding.** Workbook-wide assessment follows worksheet datasource references to physical tables and matches the configured Strategy datasource ID and the complete set of schema-qualified tables. A mixed profile must identify an eligible base model. Missing or unverifiable source identity requires review. Schema onboarding is a separate operator action. [Workbook routing](../stc_migration/application/workbook_run.py) · [Stage construction](../stc_migration/adapters/execution/stage_plans.py)
+4. **Verify the binding.** Workbook-wide assessment follows worksheet datasource references to physical tables and matches the configured Strategy datasource ID and the complete set of schema-qualified tables. A mixed profile must identify an eligible base model. Missing or unverifiable source identity requires review. Schema onboarding is a separate operator action. [Workbook routing](../tab2strategy/application/workbook_run.py) · [Stage construction](../tab2strategy/adapters/execution/stage_plans.py)
 
 ### The workbook IR
 
-`extraction/workbook_ir.json` is the tool's record of the workbook, produced by `normalize()` in [`domain/workbook.py`](../stc_migration/domain/workbook.py):
+`extraction/workbook_ir.json` is the tool's record of the workbook, produced by `normalize()` in [`domain/workbook.py`](../tab2strategy/domain/workbook.py):
 
 ```mermaid
 classDiagram
@@ -101,12 +101,12 @@ classDiagram
 | Route | Execution after extraction | Selection rule |
 | --- | --- | --- |
 | Mosaic | `model → model-check → dashboard → visual → dashboard-check` | Verify and reuse the existing model binding. Reconcile grouped results and author the qualified native bar. |
-| Mixed | Same stage keys as Mosaic | A whole-dashboard validation profile identifies the base model, existing metric IDs and approved additive changes. The mixed adapter supplies the preview and validation inputs. [Mixed workflow](../stc_migration/adapters/execution/mixed_workflow.py) |
+| Mixed | Same stage keys as Mosaic | A whole-dashboard validation profile identifies the base model, existing metric IDs and approved additive changes. The mixed adapter supplies the preview and validation inputs. [Mixed workflow](../tab2strategy/adapters/execution/mixed_workflow.py) |
 | SQL | `dashboard → visual → dashboard-check` | Explicit route selection compiles the dashboard plan against SQL. Model deployment and model reconciliation are omitted. |
-| Workbook | Assess each dashboard and create named child runs for eligible profiles | One workbook journal links per-dashboard outcomes, including unresolved inputs and reviews. [Workbook workflow](../stc_migration/application/workbook_run.py) |
-| Zoned | Dedicated plan and run under `outputs/zoned_runs/` | Compile supported dashboard zones and template requirements, create the verified dashboard, then invoke the route-specific authoring and validation workers. [Zoned workflow](../stc_migration/application/zoned_workflow.py) |
+| Workbook | Assess each dashboard and create named child runs for eligible profiles | One workbook journal links per-dashboard outcomes, including unresolved inputs and reviews. [Workbook workflow](../tab2strategy/application/workbook_run.py) |
+| Zoned | Dedicated plan and run under `outputs/zoned_runs/` | Compile supported dashboard zones and template requirements, create the verified dashboard, then invoke the route-specific authoring and validation workers. [Zoned workflow](../tab2strategy/application/zoned_workflow.py) |
 
-During visual authoring the worker records the adapter revision, input plan hash, target IDs, ordered operations and verification references in a versioned recipe. Reopening the saved object checks what persisted. Query reconciliation checks the values against the references. Acceptance of layout, interaction and security coverage requires its own evidence. AI-assisted qualification takes place outside migration execution. [Recipe writer](../stc_migration/adapters/workers/author_visual_dashboard.py) · [Qualification scope](operations.md#execute-and-reconcile)
+During visual authoring the worker records the adapter revision, input plan hash, target IDs, ordered operations and verification references in a versioned recipe. Reopening the saved object checks what persisted. Query reconciliation checks the values against the references. Acceptance of layout, interaction and security coverage requires its own evidence. AI-assisted qualification takes place outside migration execution. [Recipe writer](../tab2strategy/adapters/workers/author_visual_dashboard.py) · [Qualification scope](operations.md#execute-and-reconcile)
 
 ## Persistence and recovery
 
@@ -152,14 +152,14 @@ sequenceDiagram
     P->>J: stage = succeeded or failed
 ```
 
-Execution reacquires the run lock, reloads state, verifies the original workbook and pinned snapshots, and checks the retirement ledger before starting a worker. Stage transitions use temporary-file replacement for the JSON journal. A nonzero exit records the diagnostic and stops subsequent stages. A keyboard interrupt marks the active stage interrupted. An external save can succeed before a local checkpoint is written, so recovery uses target IDs, worker journals and saved-object evidence to decide where to resume. The debugger can stop at a stage boundary and inspect or replay it. [Run store](../stc_migration/adapters/evidence/run_store.py) · [Debugger](operations.md#diagnose-resume-or-revise)
+Execution reacquires the run lock, reloads state, verifies the original workbook and pinned snapshots, and checks the retirement ledger before starting a worker. Stage transitions use temporary-file replacement for the JSON journal. A nonzero exit records the diagnostic and stops subsequent stages. A keyboard interrupt marks the active stage interrupted. An external save can succeed before a local checkpoint is written, so recovery uses target IDs, worker journals and saved-object evidence to decide where to resume. The debugger can stop at a stage boundary and inspect or replay it. [Run store](../tab2strategy/adapters/evidence/run_store.py) · [Debugger](operations.md#diagnose-resume-or-revise)
 
-Estate inventory lives in a separate SQLite database at `outputs/control/state.sqlite`. Its objects and findings support discovery, while decisions and events retain operator actions. For an individual execution, use the named run’s journal and reconciliation evidence. [Inventory adapter](../stc_migration/adapters/evidence/inventory.py)
+Estate inventory lives in a separate SQLite database at `outputs/control/state.sqlite`. Its objects and findings support discovery, while decisions and events retain operator actions. For an individual execution, use the named run’s journal and reconciliation evidence. [Inventory adapter](../tab2strategy/adapters/evidence/inventory.py)
 
 ## Code layout
 
 ```
-stc_migration/
+tab2strategy/
   domain/          rules on plain values; no I/O
   application/     use cases and ports.py
   adapters/        implementations of the ports, grouped by the system they talk to
@@ -172,7 +172,7 @@ stc_migration/
     execution/       stage commands per route and the worker process runner
     workers/         the stage workers that run as separate processes
   interfaces/      ./migrate console, terminal UI, Docker provisioning CLI
-    commands/        one entry module per stage worker (python -m stc_migration.interfaces.commands.<name>)
+    commands/        one entry module per stage worker (python -m tab2strategy.interfaces.commands.<name>)
   bootstrap.py     composition root: wires adapters into the pipeline
   workspace.py     selects the operator workspace
   resources/ossie/ pinned Ossie schema with licence and provenance
@@ -201,7 +201,7 @@ Each ring may use the rings inside it, never the ones outside. `bootstrap.py` is
 
 ## Project folders
 
-The tool runs from this folder; it is not installed as a pip package. Dependencies are listed in `requirements.txt` (offline work), `requirements-dev.txt` (tests and linting) and `requirements-live.txt` (Strategy SDK, browser automation, screenshot comparison). The folder is also the workspace: `inputs/`, `outputs/`, `config/` and `.env` live here. Stage workers receive the same folder through `STC_MIGRATION_WORKSPACE`. [Workspace selection](../stc_migration/workspace.py)
+The tool runs from this folder; it is not installed as a pip package. Dependencies are listed in `requirements.txt` (offline work), `requirements-dev.txt` (tests and linting) and `requirements-live.txt` (Strategy SDK, browser automation, screenshot comparison). The folder is also the workspace: `inputs/`, `outputs/`, `config/` and `.env` live here. Stage workers receive the same folder through `T2S_WORKSPACE`. [Workspace selection](../tab2strategy/workspace.py)
 
 | Checkout location | Owner and purpose |
 | --- | --- |

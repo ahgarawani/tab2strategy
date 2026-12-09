@@ -10,13 +10,13 @@ The local PostgreSQL warehouse is independent of Tableau and Strategy. Both read
 The container runs these files in name order, **only the first time** it starts with an empty data volume. To load a new or changed file into an existing warehouse, run it by hand:
 
 ```bash
-docker compose exec -T warehouse psql -U poc_owner -d stc_poc < warehouse/03_example_requests.sql
+docker compose exec -T warehouse psql -U poc_owner -d tab2strategy < warehouse/03_example_requests.sql
 docker compose --profile provision run --rm provision   # re-grant the read-only users
 ```
 
 To start from scratch, `docker compose down -v` deletes the data volume. The next start reloads everything. This also deletes any data you added.
 
-Provisioning (`stc_migration/interfaces/platform_cli.py`, `provision`) creates three read-only users with passwords from `.env`:
+Provisioning (`tab2strategy/interfaces/platform_cli.py`, `provision`) creates three read-only users with passwords from `.env`:
 
 - `poc_tableau_ro` for Tableau;
 - `poc_strategy_ro` for Strategy through SDS;

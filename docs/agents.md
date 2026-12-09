@@ -16,21 +16,21 @@ Agents ask before every write to Strategy, naming the host and project. Previews
 
 | Skill | Purpose | Deterministic part it drives |
 | --- | --- | --- |
-| `stc-migrate-workbook` | Migrate a whole .twb or .twbx; report what was deterministic, agent-assisted or not migrated, and what the pipeline gains | all of the commands below |
-| `stc-import-workbook-data` | Bring a .twbx's extract data into its own PostgreSQL database, reachable by Strategy through SDS | `./migrate import-extract` |
-| `stc-capture-tableau-readings` | Get Tableau's own numbers without a Tableau Server | `./migrate tableau-readings` |
-| `stc-translate-calculations` | Translate calculations no rule converts | `./migrate translate`, `models` |
-| `stc-model-schema-in-mosaic` | Model several tables, keys and relationships in Mosaic | `./migrate models` (single tables) |
-| `stc-replicate-dashboards` | Rebuild dashboards no recipe covers, then add recipes | `./migrate run-workbook --zoned` |
-| `stc-diagnose-run` | Explain a failed run, read-only | `status`, `debug`, `inspect` |
-| `stc-triage-reviews` | Explain review items, draft decisions | `reviews`, `review-template` |
-| `stc-graduate-rules` | Turn repeated translations into built-in rules | the Mosaic rules |
-| `stc-setup-instance` | Set up a clone and an own Strategy instance | `./init`, `doctor` |
-| `stc-cleanup-plan` | Draft an exact-ID plan to retire an experiment's objects | `tools/cleanup_demo_estate.py` |
+| `t2s-migrate-workbook` | Migrate a whole .twb or .twbx; report what was deterministic, agent-assisted or not migrated, and what the pipeline gains | all of the commands below |
+| `t2s-import-workbook-data` | Bring a .twbx's extract data into its own PostgreSQL database, reachable by Strategy through SDS | `./migrate import-extract` |
+| `t2s-capture-tableau-readings` | Get Tableau's own numbers without a Tableau Server | `./migrate tableau-readings` |
+| `t2s-translate-calculations` | Translate calculations no rule converts | `./migrate translate`, `models` |
+| `t2s-model-schema-in-mosaic` | Model several tables, keys and relationships in Mosaic | `./migrate models` (single tables) |
+| `t2s-replicate-dashboards` | Rebuild dashboards no recipe covers, then add recipes | `./migrate run-workbook --zoned` |
+| `t2s-diagnose-run` | Explain a failed run, read-only | `status`, `debug`, `inspect` |
+| `t2s-triage-reviews` | Explain review items, draft decisions | `reviews`, `review-template` |
+| `t2s-graduate-rules` | Turn repeated translations into built-in rules | the Mosaic rules |
+| `t2s-setup-instance` | Set up a clone and an own Strategy instance | `./init`, `doctor` |
+| `t2s-cleanup-plan` | Draft an exact-ID plan to retire an experiment's objects | `tools/cleanup_demo_estate.py` |
 
 The skills live in `.agents/skills/` (Codex reads them there) and are copied to `.claude/skills/` (Claude Code). Edit the first, then run `.venv/bin/python tools/sync_skills.py`; a test fails while the copies differ.
 
-Ask in plain words, for example *"migrate inputs/Sales.twbx"* or *"why did run sales-1208 fail?"*; the agent picks the skill. You can also name one: `/stc-migrate-workbook` in Claude Code, `$stc-migrate-workbook` in Codex.
+Ask in plain words, for example *"migrate inputs/Sales.twbx"* or *"why did run sales-1208 fail?"*; the agent picks the skill. You can also name one: `/t2s-migrate-workbook` in Claude Code, `$t2s-migrate-workbook` in Codex.
 
 ## A migration with agent help
 

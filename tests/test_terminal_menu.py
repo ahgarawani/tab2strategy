@@ -5,10 +5,10 @@ import textwrap
 import unittest
 from unittest.mock import patch
 
-from stc_migration.interfaces.control_cli import build_parser, main, STATES
-from stc_migration.interfaces.interface_catalog import catalog, PAGES
-from stc_migration.interfaces.glossary import entries, lookup
-from stc_migration.interfaces.terminal_menu import form, rows_for_page
+from tab2strategy.interfaces.control_cli import build_parser, main, STATES
+from tab2strategy.interfaces.interface_catalog import catalog, PAGES
+from tab2strategy.interfaces.glossary import entries, lookup
+from tab2strategy.interfaces.terminal_menu import form, rows_for_page
 
 
 class Keys:
@@ -174,13 +174,13 @@ class MenuTests(unittest.TestCase):
         with (
             patch("sys.stdin", Terminal()),
             patch("sys.stdout", Terminal()),
-            patch("stc_migration.interfaces.control_cli.tui", return_value=0) as ui,
+            patch("tab2strategy.interfaces.control_cli.tui", return_value=0) as ui,
         ):
             self.assertEqual(main([]), 0)
             ui.assert_called_once()
         with (
             patch("sys.stdout", io.StringIO()),
-            patch("stc_migration.interfaces.control_cli.tui") as ui,
+            patch("tab2strategy.interfaces.control_cli.tui") as ui,
         ):
             self.assertEqual(main(["menu", "--json"]), 2)
             ui.assert_not_called()

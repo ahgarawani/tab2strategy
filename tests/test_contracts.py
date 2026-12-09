@@ -4,9 +4,9 @@ from pathlib import Path
 from decimal import Decimal
 import yaml
 from jsonschema import ValidationError
-from stc_migration.adapters.translation.ossie import candidate, validate_candidate
-from stc_migration.application.reconciliation import compare
-from stc_migration.adapters.tableau.workbook_xml import parse_workbook
+from tab2strategy.adapters.translation.ossie import candidate, validate_candidate
+from tab2strategy.application.reconciliation import compare
+from tab2strategy.adapters.tableau.workbook_xml import parse_workbook
 
 
 class ContractTests(unittest.TestCase):
@@ -45,7 +45,7 @@ class ContractTests(unittest.TestCase):
             p = Path(d) / "fixture.twb"
             p.write_text("""<workbook><datasources><datasource name="s">
               <connection class="federated"><named-connections><named-connection name="pg">
-              <connection class="postgres" dbname="stc_poc" password="secret"/>
+              <connection class="postgres" dbname="tab2strategy" password="secret"/>
               </named-connection></named-connections>
               <relation connection="pg" type="table" table="[public_data].[nyc311]"/>
               </connection><object-graph><objects><object><properties>
@@ -73,7 +73,7 @@ class ContractTests(unittest.TestCase):
 
 class NumericPrecisionEvidenceTests(unittest.TestCase):
     def test_rate_difference_is_reported_even_when_tolerance_accepts_it(self):
-        from stc_migration.application.reconciliation import compare
+        from tab2strategy.application.reconciliation import compare
         from decimal import Decimal
         import tempfile
         from pathlib import Path

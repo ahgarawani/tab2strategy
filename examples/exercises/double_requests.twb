@@ -24,7 +24,7 @@
       <connection class='federated'>
         <named-connections>
           <named-connection caption='127.0.0.1' name='postgres.197r6t11jxmwfs14dfep80vsnka3'>
-            <connection authentication='username-password' class='postgres' dbname='stc_poc' one-time-sql='' port='54329' server='127.0.0.1' username='poc_tableau_ro' />
+            <connection authentication='username-password' class='postgres' dbname='tab2strategy' one-time-sql='' port='54329' server='127.0.0.1' username='poc_tableau_ro' />
           </named-connection>
         </named-connections>
         <relation connection='postgres.197r6t11jxmwfs14dfep80vsnka3' name='nyc311' table='[migration_contract].[nyc311_100]' type='table' />

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from stc_migration.adapters.strategy.deploy import plan_model, Deployment
+from tab2strategy.adapters.strategy.deploy import plan_model, Deployment
 
 
 def workbook(path):
@@ -242,7 +242,7 @@ class DeployTests(unittest.TestCase):
 
     def test_plan_revision_guard_preserves_existing_target_journal(self):
         import json
-        from stc_migration.adapters.strategy.deploy import guard_existing_plan
+        from tab2strategy.adapters.strategy.deploy import guard_existing_plan
 
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "deployment.json"

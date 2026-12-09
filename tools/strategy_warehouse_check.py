@@ -7,9 +7,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from stc_migration.adapters.strategy.binding import check_binding
-from stc_migration.adapters.strategy.settings import worker_settings as load_settings
-from stc_migration.adapters.strategy.sdk import connect as connection
+from tab2strategy.adapters.strategy.binding import check_binding
+from tab2strategy.adapters.strategy.settings import worker_settings as load_settings
+from tab2strategy.adapters.strategy.sdk import connect as connection
 
 
 def main():
@@ -44,7 +44,7 @@ def main():
                 with psycopg.connect(
                     host="127.0.0.1",
                     port=settings.get("PGHOST_PORT", "54329"),
-                    dbname=settings.get("PGDATABASE", "stc_poc"),
+                    dbname=settings.get("PGDATABASE", "tab2strategy"),
                     user="poc_migration_ro",
                     password=settings["POC_READER_PASSWORD"],
                 ) as pg:

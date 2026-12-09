@@ -1,10 +1,10 @@
-name: ${STC_DOCKER_PROJECT:-stc-real-platform-poc}
+name: ${WAREHOUSE_DOCKER_PROJECT:-tab2strategy}
 services:
   warehouse:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${PGDATABASE:-stc_poc}
+      POSTGRES_DB: ${PGDATABASE:-tab2strategy}
       POSTGRES_USER: ${PGADMIN_USER:-poc_owner}
       POSTGRES_PASSWORD: ${PGADMIN_PASSWORD:?Copy .env.example to .env and set a strong PGADMIN_PASSWORD}
     ports:
@@ -14,7 +14,7 @@ services:
       - ./warehouse/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./warehouse/03_example_requests.sql:/docker-entrypoint-initdb.d/03_example_requests.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-stc_poc} && psql -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-stc_poc} -tAc "SELECT 1 FROM mart.finance_vs_target LIMIT 1" | grep -q 1']
+      test: ["CMD-SHELL", 'pg_isready -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-tab2strategy} && psql -U ${PGADMIN_USER:-poc_owner} -d ${PGDATABASE:-tab2strategy} -tAc "SELECT 1 FROM mart.finance_vs_target LIMIT 1" | grep -q 1']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -28,17 +28,17 @@ services:
     environment:
       PGHOST: warehouse
       PGPORT: 5432
-      PGDATABASE: ${PGDATABASE:-stc_poc}
+      PGDATABASE: ${PGDATABASE:-tab2strategy}
       PGUSER: ${PGADMIN_USER:-poc_owner}
       PGPASSWORD: ${PGADMIN_PASSWORD}
       TABLEAU_READER_PASSWORD: ${TABLEAU_READER_PASSWORD:?Set TABLEAU_READER_PASSWORD}
       STRATEGY_READER_PASSWORD: ${STRATEGY_READER_PASSWORD:?Set STRATEGY_READER_PASSWORD}
       POC_READER_PASSWORD: ${POC_READER_PASSWORD:?Set POC_READER_PASSWORD}
     volumes:
-      - ./stc_migration:/app/stc_migration:ro
+      - ./tab2strategy:/app/tab2strategy:ro
       - ./config:/app/config:ro
       - ./outputs:/app/outputs
-    command: ["python", "-m", "stc_migration.interfaces.platform_cli", "provision"]
+    command: ["python", "-m", "tab2strategy.interfaces.platform_cli", "provision"]
     networks: [warehouse_private]
 
 networks:

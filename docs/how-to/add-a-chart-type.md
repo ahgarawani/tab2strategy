@@ -19,11 +19,11 @@ flowchart LR
 
 | Step | File | Today's rule |
 | --- | --- | --- |
-| 1. Accept the source worksheet | [`adapters/translation/dashboard_translation.py`](../../stc_migration/adapters/translation/dashboard_translation.py) (`plan_visual_dashboard`) and [`adapters/strategy/mosaic_visual.py`](../../stc_migration/adapters/strategy/mosaic_visual.py) | Only mark types `Bar` or `Automatic`; no sorts, extra encodings or filters. The plan sets `"visualization": "horizontal_bar"`. |
-| 2. Name the target visual | [`domain/visual_ir.py`](../../stc_migration/domain/visual_ir.py), `GALLERY` | Maps a visual key to the Library gallery tab and button: `"horizontal_bar": ("Bar", "Horizontal Bar Chart", ...)`. `vertical_bar`, `pie` and `grid` already have entries but are not qualified. |
-| 3. Allow it on the route | [`adapters/execution/stage_plans.py`](../../stc_migration/adapters/execution/stage_plans.py), `preview_dashboard` | Refuses anything but `horizontal_bar`. |
-| 4. Build it in the editor | [`adapters/workers/author_visual_dashboard.py`](../../stc_migration/adapters/workers/author_visual_dashboard.py), helpers in [`adapters/strategy/library_ui.py`](../../stc_migration/adapters/strategy/library_ui.py) | Recorded steps such as `step("horizontal_bar")`: open "Change Visualization", choose the **Bar** tab, click **Horizontal Bar Chart**, then check the chart's `aria-roledescription`. |
-| 5. Check the saved chart | [`application/reconcile_dashboard.py`](../../stc_migration/application/reconcile_dashboard.py) | Reopens the saved dashboard, reads the chart's values and compares them with the references. |
+| 1. Accept the source worksheet | [`adapters/translation/dashboard_translation.py`](../../tab2strategy/adapters/translation/dashboard_translation.py) (`plan_visual_dashboard`) and [`adapters/strategy/mosaic_visual.py`](../../tab2strategy/adapters/strategy/mosaic_visual.py) | Only mark types `Bar` or `Automatic`; no sorts, extra encodings or filters. The plan sets `"visualization": "horizontal_bar"`. |
+| 2. Name the target visual | [`domain/visual_ir.py`](../../tab2strategy/domain/visual_ir.py), `GALLERY` | Maps a visual key to the Library gallery tab and button: `"horizontal_bar": ("Bar", "Horizontal Bar Chart", ...)`. `vertical_bar`, `pie` and `grid` already have entries but are not qualified. |
+| 3. Allow it on the route | [`adapters/execution/stage_plans.py`](../../tab2strategy/adapters/execution/stage_plans.py), `preview_dashboard` | Refuses anything but `horizontal_bar`. |
+| 4. Build it in the editor | [`adapters/workers/author_visual_dashboard.py`](../../tab2strategy/adapters/workers/author_visual_dashboard.py), helpers in [`adapters/strategy/library_ui.py`](../../tab2strategy/adapters/strategy/library_ui.py) | Recorded steps such as `step("horizontal_bar")`: open "Change Visualization", choose the **Bar** tab, click **Horizontal Bar Chart**, then check the chart's `aria-roledescription`. |
+| 5. Check the saved chart | [`application/reconcile_dashboard.py`](../../tab2strategy/application/reconcile_dashboard.py) | Reopens the saved dashboard, reads the chart's values and compares them with the references. |
 
 ## Steps
 

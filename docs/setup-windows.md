@@ -18,9 +18,9 @@ It also adds four Windows commands, so you can work from any terminal:
 | Command | Does |
 | --- | --- |
 | `migrate` | `./migrate` in the project, inside Ubuntu: `migrate`, `migrate status`, and so on |
-| `stc-dev` | `./dev` in the project: `stc-dev test`, `stc-dev env` |
-| `stc-shell` | An Ubuntu terminal in the project folder |
-| `stc-code` | Opens the project in VS Code through its WSL extension ([step 5](#5-install-vs-code-recommended)) |
+| `t2s-dev` | `./dev` in the project: `t2s-dev test`, `t2s-dev env` |
+| `t2s-shell` | An Ubuntu terminal in the project folder |
+| `t2s-code` | Opens the project in VS Code through its WSL extension ([step 5](#5-install-vs-code-recommended)) |
 
 Options: `-Yes` installs without asking, `-Distro` picks another WSL distribution, `-InitArgs --live` adds the live parts ([step 7](#7-connect-to-strategy-only-when-you-need-live-runs)). Run `Get-Help bootstrap\windows.ps1 -Detailed` for the list.
 
@@ -102,7 +102,7 @@ It ends with **All set**, or with a short list of what still needs attention. Fi
 The warehouse listens on `127.0.0.1:54329`. Docker Desktop makes that address work from Windows too. To look at the data yourself, open a SQL prompt inside the container:
 
 ```bash
-docker compose exec warehouse psql -U poc_owner -d stc_poc \
+docker compose exec warehouse psql -U poc_owner -d tab2strategy \
   -c "SELECT agency, COUNT(unique_key) FROM migration_contract.nyc311_100 GROUP BY agency ORDER BY agency;"
 ```
 
@@ -125,7 +125,7 @@ Leave `PGADMIN_PASSWORD` alone once the warehouse has started. The warehouse kee
 
 ### Connect Tableau Desktop (optional)
 
-The example workbooks connect to PostgreSQL at `127.0.0.1`, port `54329`, database `stc_poc`, user `poc_tableau_ro`. The password is your `TABLEAU_READER_PASSWORD`: open `.env` in VS Code to copy it. With the warehouse running, Tableau Desktop on Windows can open them directly. This is how you make your own Tableau exports.
+The example workbooks connect to PostgreSQL at `127.0.0.1`, port `54329`, database `tab2strategy`, user `poc_tableau_ro`. The password is your `TABLEAU_READER_PASSWORD`: open `.env` in VS Code to copy it. With the warehouse running, Tableau Desktop on Windows can open them directly. This is how you make your own Tableau exports.
 
 `./migrate tableau-readings` reads Tableau Desktop's logs straight from your Windows `Documents\My Tableau Repository\Logs`, so there is nothing to copy ([Capture Tableau's numbers](operations.md#capture-tableaus-numbers)).
 
@@ -156,8 +156,8 @@ Run records are not shared. Every clone starts with its own empty `outputs/`, so
 
 ### Two copies on one machine
 
-Each copy of the project runs its own warehouse under its own Docker project name (`STC_DOCKER_PROJECT` in `.env`) and port. A new `.env` gets a name of its own and a free port, so a second copy never touches the first copy's warehouse. If a copy would take over another's warehouse, `./dev warehouse` stops and says so.
+Each copy of the project runs its own warehouse under its own Docker project name (`WAREHOUSE_DOCKER_PROJECT` in `.env`) and port. A new `.env` gets a name of its own and a free port, so a second copy never touches the first copy's warehouse. If a copy would take over another's warehouse, `./dev warehouse` stops and says so.
 
-To share one warehouse between two copies on the same machine instead, copy the warehouse settings of the copy that started it, including `STC_DOCKER_PROJECT`, into the other copy's `.env` with `./dev env --review`. Then set up the other copy with `./init --no-warehouse`.
+To share one warehouse between two copies on the same machine instead, copy the warehouse settings of the copy that started it, including `WAREHOUSE_DOCKER_PROJECT`, into the other copy's `.env` with `./dev env --review`. Then set up the other copy with `./init --no-warehouse`.
 
 Next: work through the [tutorial](tutorial.md).

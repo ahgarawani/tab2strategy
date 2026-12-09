@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from stc_migration.adapters.strategy import upload as uploads
-from stc_migration.interfaces import uploaded_models
+from tab2strategy.adapters.strategy import upload as uploads
+from tab2strategy.interfaces import uploaded_models
 
 TABLE = {
     "file": "Data/Extracts/store.hyper",
@@ -89,7 +89,7 @@ class ResumeTests(unittest.TestCase):
         self.plan = uploads.make_plan(TABLE, "a" * 64, "F" * 32, "Store")
 
     def run_table(self, output, state=None):
-        from stc_migration.adapters.workers import upload_extract as worker
+        from tab2strategy.adapters.workers import upload_extract as worker
 
         if state is not None:
             output.mkdir(parents=True, exist_ok=True)
@@ -140,7 +140,7 @@ class ResumeTests(unittest.TestCase):
             self.assertTrue(state["uploaded"])
 
     def test_record_of_another_plan_is_refused(self):
-        from stc_migration.adapters.workers import upload_extract as worker
+        from tab2strategy.adapters.workers import upload_extract as worker
 
         with tempfile.TemporaryDirectory() as d:
             output = Path(d) / "sales"
@@ -243,7 +243,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertIn("--apply", text)
 
     def test_models_command_offers_upload(self):
-        from stc_migration.interfaces import control_cli
+        from tab2strategy.interfaces import control_cli
 
         parser = control_cli.build_parser() if hasattr(control_cli, "build_parser") else None
         if parser is None:

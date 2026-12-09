@@ -11,12 +11,12 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 import zipfile
 
-from stc_migration.interfaces.console import Console
-from stc_migration.interfaces.control_cli import main, artifact_path
-from stc_migration.bootstrap import Pipeline
-from stc_migration.domain.errors import PipelineError
-from stc_migration.adapters.evidence.run_store import locked, read
-from stc_migration.adapters.strategy.deploy import plan_model
+from tab2strategy.interfaces.console import Console
+from tab2strategy.interfaces.control_cli import main, artifact_path
+from tab2strategy.bootstrap import Pipeline
+from tab2strategy.domain.errors import PipelineError
+from tab2strategy.adapters.evidence.run_store import locked, read
+from tab2strategy.adapters.strategy.deploy import plan_model
 import sys
 
 
@@ -397,7 +397,7 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(data["error"])
 
     def test_rejected_attempt_is_reviewable_before_sync(self):
-        from stc_migration.adapters.evidence.inventory import Control
+        from tab2strategy.adapters.evidence.inventory import Control
 
         fixture(self.source, "COUNTD([unique_key])")
         with self.assertRaises(ValueError):
@@ -420,11 +420,11 @@ class PipelineTests(unittest.TestCase):
             control.close()
 
     def test_normal_cli_run_captures_replayable_stage_ir(self):
-        from stc_migration.bootstrap import Debugger
+        from tab2strategy.bootstrap import Debugger
 
         self.plan()
         with (
-            patch("stc_migration.interfaces.control_cli.Pipeline", return_value=self.pipeline),
+            patch("tab2strategy.interfaces.control_cli.Pipeline", return_value=self.pipeline),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             code = main(["run", "lab", "--until", "model", "--json"], self.root)

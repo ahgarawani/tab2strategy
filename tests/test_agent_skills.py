@@ -51,7 +51,7 @@ class AgentSkillTests(TestCase):
             self.assertIn(f"`{path.parent.name}`", agents)
 
     def test_commands_the_skills_name_exist(self):
-        from stc_migration.interfaces.control_cli import build_parser
+        from tab2strategy.interfaces.control_cli import build_parser
         import argparse
 
         parser = build_parser()

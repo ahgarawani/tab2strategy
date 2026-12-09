@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from stc_migration.bootstrap import Pipeline
-from stc_migration.interfaces.console import Console
+from tab2strategy.bootstrap import Pipeline
+from tab2strategy.interfaces.console import Console
 
 REPO = Path(__file__).resolve().parents[1]
 

@@ -7,10 +7,10 @@ from unittest import TestCase, skipUnless
 from unittest.mock import patch
 import zipfile
 
-from stc_migration.adapters.tableau import extract_import
-from stc_migration.adapters.tableau.workbook_xml import parse_workbook
-from stc_migration.adapters.warehouse import databases
-from stc_migration.domain.workbook import normalize
+from tab2strategy.adapters.tableau import extract_import
+from tab2strategy.adapters.tableau.workbook_xml import parse_workbook
+from tab2strategy.adapters.warehouse import databases
+from tab2strategy.domain.workbook import normalize
 
 try:
     import tableauhyperapi  # noqa: F401
@@ -288,7 +288,7 @@ class ActivateTests(TestCase):
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=False):
             root = Path(tmp)
             os.environ.pop("PGDATABASE", None)
-            settings = {"PGDATABASE": "stc_poc"}
+            settings = {"PGDATABASE": "tab2strategy"}
             with patch.object(databases, "workbook_databases", return_value={"wb_grid"}):
                 self.assertIsNone(databases.activate(root, "w.twbx", settings))
                 databases.record(root, "wb_grid", datasource_id="D" * 32)
@@ -296,13 +296,13 @@ class ActivateTests(TestCase):
                 self.assertEqual(os.environ["PGDATABASE"], "wb_grid")
                 self.assertEqual(os.environ["STRATEGY_WAREHOUSE_DATASOURCE_ID"], "D" * 32)
             self.assertEqual(databases.datasource_ids(root), {"D" * 32})
-            with patch.object(databases, "workbook_databases", return_value={"stc_poc"}):
+            with patch.object(databases, "workbook_databases", return_value={"tab2strategy"}):
                 os.environ.pop("PGDATABASE")
                 self.assertIsNone(databases.activate(root, "w.twbx", settings))
                 self.assertNotIn("PGDATABASE", os.environ)
 
     def test_main_restores_the_settings_after_the_command(self):
-        from stc_migration.interfaces import control_cli
+        from tab2strategy.interfaces import control_cli
 
         with (
             patch.dict(os.environ, {"PGDATABASE": "before"}),

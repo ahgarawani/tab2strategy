@@ -1,7 +1,7 @@
 import copy, json, tempfile, unittest, importlib.util
 from pathlib import Path
 from unittest.mock import patch
-from stc_migration.adapters.strategy.query import canonical_frame, query_model, normalize_null_key
+from tab2strategy.adapters.strategy.query import canonical_frame, query_model, normalize_null_key
 
 FIXTURE = Path(__file__).parent / "fixtures/strategy_mosaic_agency_response.json"
 
@@ -58,7 +58,7 @@ class QueryTests(unittest.TestCase):
         }
         with (
             tempfile.TemporaryDirectory() as d,
-            patch("stc_migration.adapters.strategy.query.time.sleep"),
+            patch("tab2strategy.adapters.strategy.query.time.sleep"),
         ):
             frame = query_model(Conn(), state, "agency", d)
             self.assertEqual(len(frame), 17)

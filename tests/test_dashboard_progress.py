@@ -4,11 +4,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from stc_migration.adapters.environment import settings_file
-from stc_migration.adapters.translation.zoned_dashboard import dashboard_readiness
-from stc_migration.domain import progress
-from stc_migration.interfaces.dashboard_progress import dashboard_progress, render_lines
-from stc_migration.interfaces.terminal_workspace import result_message, zoned_plan_text
+from tab2strategy.adapters.environment import settings_file
+from tab2strategy.adapters.translation.zoned_dashboard import dashboard_readiness
+from tab2strategy.domain import progress
+from tab2strategy.interfaces.dashboard_progress import dashboard_progress, render_lines
+from tab2strategy.interfaces.terminal_workspace import result_message, zoned_plan_text
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "examples"
@@ -83,7 +83,7 @@ class ReadinessTests(TestCase):
         self.assertIn("need a person first", text)
 
     def test_needs_a_person_only_changes_unfinished_dashboards(self):
-        from stc_migration.interfaces.dashboard_progress import effective_status
+        from tab2strategy.interfaces.dashboard_progress import effective_status
 
         manual = {"metrics": [{"state": "manual"}], "charts": [], "other": []}
         automatic = {"metrics": [{"state": "ready"}], "charts": [], "other": []}
@@ -94,7 +94,7 @@ class ReadinessTests(TestCase):
         self.assertEqual(effective_status("running", manual).key, "running")
 
     def test_statuses_of_every_dashboard(self):
-        from stc_migration.interfaces.dashboard_progress import dashboard_statuses
+        from tab2strategy.interfaces.dashboard_progress import dashboard_statuses
 
         objects = [
             {"id": "w1", "kind": "workbook", "path": "exercises/double_requests.twb"},
@@ -247,7 +247,7 @@ class UserTestFindingsTests(TestCase):
         return path
 
     def test_a_filter_card_is_not_another_copy_of_its_chart(self):
-        from stc_migration.adapters.translation.zoned_dashboard import compile_zones
+        from tab2strategy.adapters.translation.zoned_dashboard import compile_zones
 
         with TemporaryDirectory() as tmp:
             path = self._with_filter_card(tmp)
@@ -256,8 +256,8 @@ class UserTestFindingsTests(TestCase):
             self.assertIn("Filter card", [item["name"] for item in ready["other"]])
             from dataclasses import asdict
 
-            from stc_migration.adapters.tableau.workbook_xml import parse_workbook
-            from stc_migration.domain.workbook import normalize
+            from tab2strategy.adapters.tableau.workbook_xml import parse_workbook
+            from tab2strategy.domain.workbook import normalize
 
             ir = asdict(normalize(parse_workbook(path)))
             model = {
@@ -272,7 +272,7 @@ class UserTestFindingsTests(TestCase):
                 compile_zones(path, model, "Pipeline Categorized Requests", "A" * 32)
 
     def test_metrics_already_in_mosaic_count_as_ready(self):
-        from stc_migration.interfaces.dashboard_progress import mosaic_metrics, with_mosaic
+        from tab2strategy.interfaces.dashboard_progress import mosaic_metrics, with_mosaic
 
         with TemporaryDirectory() as tmp:
             folder = Path(tmp) / "outputs/mosaic/m/t"
@@ -325,7 +325,7 @@ class UserTestFindingsTests(TestCase):
         self.assertIn("A later plan, retest, was made but not run.", result["notes"][0])
 
     def test_help_puts_guides_first_and_folds_developer_topics(self):
-        from stc_migration.interfaces.terminal_workspace import help_rows
+        from tab2strategy.interfaces.terminal_workspace import help_rows
 
         glossary = [
             {"key": "grain", "section": "terms", "title": "Grain", "description": "Rows."},
@@ -341,7 +341,7 @@ class UserTestFindingsTests(TestCase):
         self.assertIn("Shown on screen as: ! Needs attention", state.data["text"])
 
     def test_wrapped_prose_does_not_gain_stray_indents(self):
-        from stc_migration.interfaces.terminal_workspace import lines_for
+        from tab2strategy.interfaces.terminal_workspace import lines_for
 
         prose = lines_for("word " * 30, 40)
         self.assertTrue(all(not line.startswith(" ") for line in prose))

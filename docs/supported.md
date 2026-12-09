@@ -9,7 +9,7 @@ This is the list of what the tool can rebuild on its own today: the rules that t
 
 The same list is on the TUI's **Supported** tab and from `./migrate supported`. Both also show how often your own checked models and dashboards use each item.
 
-This page is generated from [`stc_migration/interfaces/supported.py`](../stc_migration/interfaces/supported.py). After changing that list, run `./migrate supported --markdown > docs/supported.md`; a test fails while they differ. Tests also fail if a rule or recipe in the code is missing from the list. To add one, see [Support a new calculation](how-to/support-a-new-calculation.md) and [Add a chart type](how-to/add-a-chart-type.md).
+This page is generated from [`tab2strategy/interfaces/supported.py`](../tab2strategy/interfaces/supported.py). After changing that list, run `./migrate supported --markdown > docs/supported.md`; a test fails while they differ. Tests also fail if a rule or recipe in the code is missing from the list. To add one, see [Support a new calculation](how-to/support-a-new-calculation.md) and [Add a chart type](how-to/add-a-chart-type.md).
 
 ## Mosaic, new model
 
@@ -26,7 +26,7 @@ Rules used when the tool creates a Mosaic model for a warehouse table and turns 
 | **A total divided by a fixed number** (`sum_scaled`) | `SUM([minutes_down])/60.0` | `Sum([src_minutes_down]@ID) / 60.0` | A number column and a positive number, such as 60 for minutes to hours. | ✓ Checked in Strategy |
 | **Rows with one value: count or share** (`conditional_rows`) | `SUM(IF [state] = "Open" THEN 1 ELSE 0 END) or AVG(IF … THEN 1 ELSE 0 END)` | `Sum(Case([src_state]@ID = "Open", 1, 0))` | A text column compared with one fixed value. SUM counts the rows; AVG gives their share. | ✓ Checked in Strategy |
 
-Code: `stc_migration/adapters/strategy/onboarded_metrics.py (rule_name, lower)`
+Code: `tab2strategy/adapters/strategy/onboarded_metrics.py (rule_name, lower)`
 
 ## Mosaic, add to a model
 
@@ -39,7 +39,7 @@ Rules used when a dashboard needs a metric that an existing Mosaic model does no
 | **Share of rows with one value** (`conditional_row_rate`) | `AVG(IF [status] = "Closed" THEN 1 ELSE 0 END)` | `Avg(Case([src_status]@ID = "Closed", 1, 0))` | A text column compared with one fixed value. | ✓ Checked in Strategy |
 | **How many values repeat** (`repeat_records`) | `COUNT([request_id]) - COUNTD([request_id])` | `NullToZero(Count<Distinct=False>(…)) - NullToZero(Count<Distinct=True>(…))` | The same text column on both sides. | ✓ Checked in Strategy |
 
-Code: `stc_migration/adapters/strategy/mosaic_extension.py (compile_metric)`
+Code: `tab2strategy/adapters/strategy/mosaic_extension.py (compile_metric)`
 
 ## Mosaic, preview
 
@@ -50,7 +50,7 @@ Rules the tool can plan, shown in a plan preview, but cannot add to a model in a
 | **Average hours between two times** (`avg_hour_boundaries_v1`) | `AVG(DATEDIFF('hour', [opened_at], [resolved_at]))` | Planned as SQL on whole hours; not yet added to a model. | Two date-and-time columns. | ○ Preview only |
 | **Share done within an hour limit** (`fraction_within_hour_limit_v1`) | `AVG(IF NOT ISNULL([resolved_at]) THEN IF DATEDIFF('hour', [opened_at], [resolved_at]) <= [Parameters].[Target hours] THEN 1 ELSE 0 END END)` | Planned as SQL with the parameter's chosen value; not yet added to a model. | Two date-and-time columns and a whole-number list parameter. | ○ Preview only |
 
-Code: `stc_migration/domain/metric_rules.py (hour_metric_reference)`
+Code: `tab2strategy/domain/metric_rules.py (hour_metric_reference)`
 
 ## Mosaic, operator translations
 
@@ -73,7 +73,7 @@ Recipes for rebuilding one Tableau chart as a Strategy visualization on the Mosa
 | **Area chart** (`area`) | Area mark, a date by month on one axis, the measure on the other. | An area chart by month. | A date column shown by month. | ✓ Checked in Strategy |
 | **Pie chart** (`pie`) | Pie mark, a category on Color, the measure on Angle (size). | A pie chart. | A text category from the same table. | ✓ Checked in Strategy |
 
-Code: `stc_migration/adapters/translation/zoned_dashboard.py (chart_shape)`
+Code: `tab2strategy/adapters/translation/zoned_dashboard.py (chart_shape)`
 
 ## Dashboard
 
@@ -89,4 +89,4 @@ Recipes for the dashboard around the charts.
 | **Part of a dashboard** (`partial_plan`) | A dashboard with sheets or objects no recipe covers yet: maps, images, buttons. | ./migrate plan-zoned --partial builds what recipes cover and lists the rest, with the reason, as left out. | At least one chart filter between the charts it builds. | ○ Preview only |
 | **Parameter control** (`parameter_control`) | A parameter control on the dashboard. | A selector that sets the parameter's value. | A whole-number list parameter. | ○ Preview only |
 
-Code: `stc_migration/adapters/translation/zoned_dashboard.py (compile_zones)`
+Code: `tab2strategy/adapters/translation/zoned_dashboard.py (compile_zones)`

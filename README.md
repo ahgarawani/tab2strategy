@@ -1,4 +1,4 @@
-# STC Tableau-to-Strategy migration
+# tab2strategy: Tableau-to-Strategy migration
 
 This tool moves Tableau dashboards to Strategy and proves the numbers still match.
 
@@ -70,7 +70,7 @@ Run `./migrate` with no arguments for an interactive terminal screen, or `./migr
 
 | Path | Contents |
 | --- | --- |
-| `stc_migration/` | The application. [Architecture](docs/architecture.md) explains its four layers. |
+| `tab2strategy/` | The application. [Architecture](docs/architecture.md) explains its four layers. |
 | `tests/` | Offline automated tests, plus `fixtures/` with sanitized Strategy responses ([provenance](tests/fixtures/STRATEGY_RESPONSE_PROVENANCE.md)). |
 | `examples/` | Synthetic workbooks, a genuine Tableau export and a validation profile for the tutorial. [examples/README](examples/README.md) |
 | `config/` | Inventory settings and the synthetic pilot catalog. [config/README](config/README.md) |

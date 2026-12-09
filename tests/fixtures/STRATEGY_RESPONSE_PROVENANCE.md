@@ -3,7 +3,7 @@
 strategy_mosaic_agency_response.json is a real REST v2 cube-instance response
 from the POC live Mosaic model, captured on 2026-11-12 (Cairo date). It contains
 17 public NYC311 agency groups and two source-derived metrics. It contains no
-production STC data, credentials or authentication cookies. Object identifiers
+production client data, credentials or authentication cookies. Object identifiers
 belong to the synthetic/public-data POC. Runtime evidence is retained under
 outputs/mosaic/nyc311_resolution/validation. Used offline to check SDK parsing,
 complete-result handling, exact request totals and asynchronous query handling.

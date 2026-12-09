@@ -12,11 +12,11 @@ A formula passes through three places. All three must accept it before a dashboa
 
 | Step | File | What it decides | Result if no rule matches |
 | --- | --- | --- | --- |
-| 1. Semantic rule | `stc_migration/domain/workbook.py`, function `compile_workbook`; grammar in `domain/formulas.py` | Is this formula understood, and what is its SQL meaning? Each success records a rule name such as `direct_aggregate_v1`. | `manual_review` in `exceptions.json` |
-| 2. Strategy metric | `stc_migration/adapters/strategy/deploy.py`, function `plan_model` | Which Strategy metric formula and data type represent it in a Mosaic model? Checks differ for cached (`in_memory`) and live (`connect_live`) models. | `target_manual_review` |
-| 3. Dashboard metric | `stc_migration/domain/metric_rules.py`, function `compile_dashboard_metric` | Can a chart on a dashboard use it, and with which SQL expression? | Plan stops: *Dashboard metric has no verified aggregate rule* |
+| 1. Semantic rule | `tab2strategy/domain/workbook.py`, function `compile_workbook`; grammar in `domain/formulas.py` | Is this formula understood, and what is its SQL meaning? Each success records a rule name such as `direct_aggregate_v1`. | `manual_review` in `exceptions.json` |
+| 2. Strategy metric | `tab2strategy/adapters/strategy/deploy.py`, function `plan_model` | Which Strategy metric formula and data type represent it in a Mosaic model? Checks differ for cached (`in_memory`) and live (`connect_live`) models. | `target_manual_review` |
+| 3. Dashboard metric | `tab2strategy/domain/metric_rules.py`, function `compile_dashboard_metric` | Can a chart on a dashboard use it, and with which SQL expression? | Plan stops: *Dashboard metric has no verified aggregate rule* |
 
-Measures on the dashboard-layout route become Mosaic metrics through two other rule sets: `rule_name` and `lower` in `adapters/strategy/onboarded_metrics.py`, when the tool creates a model for a table, and `compile_metric` in `adapters/strategy/mosaic_extension.py`, when it adds a metric to an existing model. Whichever rule set you change, add the rule to `ITEMS` in `stc_migration/interfaces/supported.py` and regenerate [the list](../supported.md) with `./migrate supported --markdown > docs/supported.md`. `tests/test_supported.py` fails until the list matches the code.
+Measures on the dashboard-layout route become Mosaic metrics through two other rule sets: `rule_name` and `lower` in `adapters/strategy/onboarded_metrics.py`, when the tool creates a model for a table, and `compile_metric` in `adapters/strategy/mosaic_extension.py`, when it adds a metric to an existing model. Whichever rule set you change, add the rule to `ITEMS` in `tab2strategy/interfaces/supported.py` and regenerate [the list](../supported.md) with `./migrate supported --markdown > docs/supported.md`. `tests/test_supported.py` fails until the list matches the code.
 
 The `mosaic` route also requires, in `adapters/execution/stage_plans.py` (`preview_dashboard`), that the chart's metric appears among the planned Mosaic metrics.
 
@@ -45,8 +45,9 @@ def test_countd_on_physical_column_is_a_candidate(self):
         requests = next(m for m in mappings if m["caption"] == "Requests")
         self.assertEqual(requests["status"], "candidate")
         self.assertEqual(requests["rule"], "distinct_count_v1")
-        expressions = [m["expression"]["dialects"][0]["expression"]
-                       for m in model["datasets"][0]["metrics"]]
+        expressions = [
+            m["expression"]["dialects"][0]["expression"] for m in model["datasets"][0]["metrics"]
+        ]
         self.assertIn('COUNT(DISTINCT "key")', expressions)
 ```
 
@@ -66,7 +67,7 @@ In `domain/formulas.py`, add a pattern that matches only the exact form:
 DISTINCT_COUNT = re.compile(r"COUNTD\s*\(\s*\[([^\[\]]+)\]\s*\)", re.I)
 ```
 
-In `domain/workbook.py`, add `DISTINCT_COUNT` to the `from stc_migration.domain.formulas import (...)` list at the top. Then, inside `compile_workbook`, add a branch next to the existing `aggregate` and `ratio` ones. Give it a new, versioned rule name. Only reference physical columns, through the existing `physical()` helper:
+In `domain/workbook.py`, add `DISTINCT_COUNT` to the `from tab2strategy.domain.formulas import (...)` list at the top. Then, inside `compile_workbook`, add a branch next to the existing `aggregate` and `ratio` ones. Give it a new, versioned rule name. Only reference physical columns, through the existing `physical()` helper:
 
 ```python
 distinct = DISTINCT_COUNT.fullmatch(f.formula.strip())

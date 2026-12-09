@@ -2,7 +2,7 @@ import copy
 import json
 from pathlib import Path
 import unittest
-from stc_migration.domain.strategy_authoring_contract import verify_template_structure
+from tab2strategy.domain.strategy_authoring_contract import verify_template_structure
 
 
 class TemplateContractTests(unittest.TestCase):

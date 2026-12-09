@@ -7,8 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from stc_migration.adapters.environment import settings_file
-from stc_migration.adapters.strategy.sdk import probe
+from tab2strategy.adapters.environment import settings_file
+from tab2strategy.adapters.strategy.sdk import probe
 
 
 def main():

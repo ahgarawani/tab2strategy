@@ -28,7 +28,7 @@ The [support-a-new-calculation](how-to/support-a-new-calculation.md) and [add-a-
 
 ### Mosaic schema modeling
 
-**Gap.** `./migrate models` creates one model per table, with an attribute per column and the metrics the rules or translations cover. It does not model several tables in one model, keys, relationships (the joins of a workbook or the foreign keys of a database), hierarchies, or calculated attributes (Tableau's calculated dimensions: labels, buckets, groups). Until it does, the agent skill `stc-model-schema-in-mosaic` builds such models by hand and records each one as `outputs/mosaic_specs/<database>/model.json`. A schema-modeling module should read the database's schema and the workbook's relationships, produce that same spec deterministically, create the model through the REST API, and check every table and relationship against the warehouse; the recorded specs are its test cases.
+**Gap.** `./migrate models` creates one model per table, with an attribute per column and the metrics the rules or translations cover. It does not model several tables in one model, keys, relationships (the joins of a workbook or the foreign keys of a database), hierarchies, or calculated attributes (Tableau's calculated dimensions: labels, buckets, groups). Until it does, the agent skill `t2s-model-schema-in-mosaic` builds such models by hand and records each one as `outputs/mosaic_specs/<database>/model.json`. A schema-modeling module should read the database's schema and the workbook's relationships, produce that same spec deterministically, create the model through the REST API, and check every table and relationship against the warehouse; the recorded specs are its test cases.
 
 ### Uploaded data in Mosaic
 
@@ -76,7 +76,7 @@ The IR (`extraction/workbook_ir.json`, built in `domain/workbook.py`) is sound f
 
 ### Other known gaps in the code
 
-- The target source name `PG_STC_POC` is hard-coded (`pipeline.py`, `deploy.py`).
+- The target source name `PG_WAREHOUSE` is hard-coded (`pipeline.py`, `deploy.py`).
 - `plan_dashboard` (the older two-chart layout) is superseded by `plan_visual_dashboard` and is used only by the `sql` route. Move that route to the newer plan and remove the old one.
 - About 335 public functions, mostly outside the core modules, have no docstring.
 - Chart authoring depends on the Strategy Library editor's UI. A Strategy upgrade can break it ([decision 9](decisions.md#9-author-charts-by-driving-the-library-editor-in-a-browser)). Each upgrade needs the live checks to be rerun.

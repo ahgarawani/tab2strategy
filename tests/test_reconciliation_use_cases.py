@@ -5,9 +5,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
-from stc_migration.application.reconcile_dashboard import reconcile_dashboard
-from stc_migration.application.reconcile_mosaic import reconcile_mosaic
-from stc_migration.adapters.evidence.run_store import read, write
+from tab2strategy.application.reconcile_dashboard import reconcile_dashboard
+from tab2strategy.application.reconcile_mosaic import reconcile_mosaic
+from tab2strategy.adapters.evidence.run_store import read, write
 
 
 class ReconciliationTests(unittest.TestCase):

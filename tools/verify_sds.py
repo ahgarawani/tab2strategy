@@ -10,8 +10,12 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from stc_migration.adapters.strategy.settings import worker_settings as load_settings
-from stc_migration.adapters.strategy.sdk import library_base
+from tab2strategy.adapters.strategy.settings import worker_settings as load_settings
+from tab2strategy.adapters.strategy.sdk import library_base
+from tab2strategy.adapters.strategy.settings import credentials
+
+# The agent's container: SDS_DOCKER_PROJECT plus -agent, as docker-compose.sds.yml names it.
+AGENT = (credentials(ROOT).get("SDS_DOCKER_PROJECT") or "t2s-sds") + "-agent"
 
 
 def docker(*args, env=None):
@@ -32,7 +36,7 @@ def main():
         "strategy_warehouse_query_verified": False,
     }
     checks = report["checks"]
-    info = json.loads(docker("inspect", "stc-sds-agent"))[0]
+    info = json.loads(docker("inspect", AGENT))[0]
     checks["container"] = {
         k: info["State"][k] for k in ("Status", "Running", "OOMKilled", "ExitCode")
     }
@@ -74,7 +78,7 @@ def main():
             "run",
             "--rm",
             "--network",
-            "container:stc-sds-agent",
+            "container:" + AGENT,
             "-e",
             "PGPASSWORD",
             "postgres:16-alpine",
@@ -84,7 +88,7 @@ def main():
             "-U",
             "poc_strategy_ro",
             "-d",
-            settings.get("PGDATABASE", "stc_poc"),
+            settings.get("PGDATABASE", "tab2strategy"),
             "-v",
             "ON_ERROR_STOP=1",
             "-tAc",
@@ -104,7 +108,7 @@ def main():
     url = library_base(settings["STRATEGY_LIBRARY_URL"]) + "/api/status"
     status = docker(
         "exec",
-        "stc-sds-agent",
+        AGENT,
         "curl",
         "--silent",
         "--show-error",

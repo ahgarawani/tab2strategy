@@ -1,7 +1,7 @@
 import json, importlib.util
 from pathlib import Path
 import unittest
-from stc_migration.adapters.strategy.visual_validation import query_charts
+from tab2strategy.adapters.strategy.visual_validation import query_charts
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

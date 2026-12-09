@@ -10,9 +10,9 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from stc_migration.adapters.strategy.model import GUID, require
-from stc_migration.adapters.strategy.settings import worker_settings as load_settings
-from stc_migration.adapters.strategy.sdk import connect as connection
+from tab2strategy.adapters.strategy.model import GUID, require
+from tab2strategy.adapters.strategy.settings import worker_settings as load_settings
+from tab2strategy.adapters.strategy.sdk import connect as connection
 
 
 def main():

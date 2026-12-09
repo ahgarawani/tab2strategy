@@ -7,8 +7,8 @@ Prepare a Windows PC for the migration tool, which runs inside Ubuntu (WSL).
   2. Installs Docker Desktop with winget and checks that Ubuntu can reach it.
   3. Runs bootstrap/linux-macos.sh inside Ubuntu: installs git, Python and the GitHub
      CLI there, clones the project into Ubuntu's own file system and runs ./init.
-  4. Adds Windows commands that run the tool in Ubuntu: migrate, stc-dev, stc-shell
-     and stc-code.
+  4. Adds Windows commands that run the tool in Ubuntu: migrate, t2s-dev, t2s-shell
+     and t2s-code.
 
 Safe to run again: whatever is already in place is kept. When a step needs a restart
 or a sign-in, the script says so and stops; run it again afterwards.
@@ -177,7 +177,7 @@ $unixScript = Join-Path $PSScriptRoot 'linux-macos.sh'
 if (-not (Test-Path $unixScript)) { Stop-Setup "Keep linux-macos.sh next to this script; both are in the project's bootstrap folder." }
 # Hand the script to Ubuntu with Linux line endings, whatever this copy has.
 $text = [IO.File]::ReadAllText($unixScript) -replace "`r`n", "`n"
-$linuxTemp = Invoke-Ubuntu @('mktemp', '/tmp/stc-bootstrap.XXXXXX')
+$linuxTemp = Invoke-Ubuntu @('mktemp', '/tmp/t2s-bootstrap.XXXXXX')
 if (-not $linuxTemp) { Stop-Setup "Could not write a temporary file in $Distro." }
 $uncTemp = "\\wsl.localhost\$Distro" + ($linuxTemp -replace '/', '\')
 if (-not (Test-Path (Split-Path $uncTemp))) { $uncTemp = "\\wsl$\$Distro" + ($linuxTemp -replace '/', '\') }
@@ -196,15 +196,15 @@ $null = Invoke-Ubuntu @('rm', '-f', $linuxTemp)
 # ---------------------------------------------------------------------------------------
 Write-Step '4. Windows commands'
 $project = "$linuxFolder/" + [IO.Path]::GetFileNameWithoutExtension($RepoUrl)
-$bin = Join-Path $env:LOCALAPPDATA 'stc-migration\bin'
+$bin = Join-Path $env:LOCALAPPDATA 'tab2strategy\bin'
 $commands = [ordered]@{
     'migrate.cmd'   = "wsl.exe -d $Distro --cd `"$project`" -- ./migrate %*"
-    'stc-dev.cmd'   = "wsl.exe -d $Distro --cd `"$project`" -- ./dev %*"
-    'stc-shell.cmd' = "wsl.exe -d $Distro --cd `"$project`""
-    'stc-code.cmd'  = "wsl.exe -d $Distro --cd `"$project`" -- code ."
+    't2s-dev.cmd'   = "wsl.exe -d $Distro --cd `"$project`" -- ./dev %*"
+    't2s-shell.cmd' = "wsl.exe -d $Distro --cd `"$project`""
+    't2s-code.cmd'  = "wsl.exe -d $Distro --cd `"$project`" -- code ."
 }
 if ($CheckOnly -or $NoHelpers) {
-    Write-Note "Would add migrate, stc-dev, stc-shell and stc-code to $bin"
+    Write-Note "Would add migrate, t2s-dev, t2s-shell and t2s-code to $bin"
 } elseif ($null -eq (Invoke-Ubuntu @('test', '-x', "$project/migrate"))) {
     Write-Note "The project is not at $project yet, so the Windows commands were not added."
 } else {
@@ -213,7 +213,7 @@ if ($CheckOnly -or $NoHelpers) {
         $body = "@echo off`r`nrem Runs the migration tool inside $Distro. Made by bootstrap\windows.ps1.`r`n" + $commands[$name] + "`r`n"
         [IO.File]::WriteAllText((Join-Path $bin $name), $body, (New-Object Text.ASCIIEncoding))
     }
-    Write-Ok "Added migrate, stc-dev, stc-shell and stc-code in $bin"
+    Write-Ok "Added migrate, t2s-dev, t2s-shell and t2s-code in $bin"
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (($userPath -split ';') -notcontains $bin) {
         if (Confirm-Change 'Add them to your PATH, so they work in any new terminal?') {
@@ -232,6 +232,6 @@ if ($CheckOnly) { Write-Host 'Nothing was changed (-CheckOnly).'; exit 0 }
 if ($status -ne 0) { Stop-Setup "Setup inside $Distro did not finish; see the messages above, fix them and run this script again." }
 Write-Host 'Ready. In a new terminal:' -ForegroundColor Green
 Write-Host '  migrate        open the migration console (runs in Ubuntu)'
-Write-Host '  stc-code       open the project in VS Code (install its WSL extension)'
-Write-Host '  stc-shell      an Ubuntu terminal in the project folder'
+Write-Host '  t2s-code       open the project in VS Code (install its WSL extension)'
+Write-Host '  t2s-shell      an Ubuntu terminal in the project folder'
 Write-Host 'Tableau Desktop logs are read straight from your Documents folder: no copying needed.'

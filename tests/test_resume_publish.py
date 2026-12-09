@@ -3,7 +3,7 @@
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from stc_migration.adapters.strategy.deploy import Deployment
+from tab2strategy.adapters.strategy.deploy import Deployment
 
 
 class Response:
@@ -133,7 +133,7 @@ class EndedSessionTests(TestCase):
             self.assertFalse([c for c in strategy.calls if c[0] == "post"])
 
     def test_a_reload_counts_only_once_newer_than_its_request(self):
-        from stc_migration.adapters.strategy.deploy import cube_loaded
+        from tab2strategy.adapters.strategy.deploy import cube_loaded
 
         loaded = {"status": 17478, "size": 4096, "modificationTime": "2026-12-09 11:40:00"}
         self.assertTrue(cube_loaded(loaded))

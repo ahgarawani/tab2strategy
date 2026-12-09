@@ -41,36 +41,9 @@ services:
     command: ["python", "-m", "stc_migration.interfaces.platform_cli", "provision"]
     networks: [warehouse_private]
 
-  migration:
-    build: .
-    depends_on:
-      warehouse: {condition: service_healthy}
-    environment:
-      PGHOST: warehouse
-      PGPORT: 5432
-      PGDATABASE: ${PGDATABASE:-stc_poc}
-      PGUSER: poc_migration_ro
-      PGPASSWORD: ${POC_READER_PASSWORD}
-      TABLEAU_SERVER_URL: ${TABLEAU_SERVER_URL:-}
-      TABLEAU_SITE_ID: ${TABLEAU_SITE_ID:-}
-      TABLEAU_PAT_NAME: ${TABLEAU_PAT_NAME:-}
-      TABLEAU_PAT_SECRET: ${TABLEAU_PAT_SECRET:-}
-      STRATEGY_LIBRARY_URL: ${STRATEGY_LIBRARY_URL:-}
-      STRATEGY_PROJECT_ID: ${STRATEGY_PROJECT_ID:-}
-      STRATEGY_USERNAME: ${STRATEGY_USERNAME:-}
-      STRATEGY_PASSWORD: ${STRATEGY_PASSWORD:-}
-    volumes:
-      - ./stc_migration:/app/stc_migration:ro
-      - ./config:/app/config:ro
-      - ./inputs:/app/inputs
-      - ./outputs:/app/outputs
-    command: ["python", "-m", "stc_migration.interfaces.platform_cli", "run-local"]
-    networks: [warehouse_private, integration_outbound]
-
 networks:
   warehouse_private:
     internal: true
   warehouse_host: {}
-  integration_outbound: {}
 volumes:
   pgdata: {}

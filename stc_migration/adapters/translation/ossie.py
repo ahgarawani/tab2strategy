@@ -99,9 +99,3 @@ def validate_candidate(document):
     schema_path = files("stc_migration").joinpath("resources", "ossie", "ossie-schema.json")
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator(schema).validate(document)
-
-
-def build_all(out: Path):
-    out.mkdir(parents=True, exist_ok=True)
-    for model in VIEW_FIELDS:
-        (out / f"{model}_candidate_ossie.yaml").write_text(candidate(model), encoding="utf-8")

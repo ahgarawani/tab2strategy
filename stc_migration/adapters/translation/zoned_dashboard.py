@@ -12,12 +12,89 @@ from stc_migration.domain.metric_rules import compile_dashboard_metric, integer_
 from stc_migration.adapters.strategy.dashboard import GridDeployment
 from stc_migration.adapters.strategy.model import GUID
 from stc_migration.adapters.tableau.workbook_xml import (
+    TABLEAU_USER,
     _xml_content,
     parse_workbook,
     saved_action_filter,
 )
 
-FIELD = re.compile(r"\[([^\]]+)\]\.\[(usr|none|tmn):([^:\]]+):(?:nk|qk)\]")
+FIELD = re.compile(r"\[([^\]]+)\]\.\[(usr|none|tmn|sum|avg|cnt|ctd):([^:\]]+):(?:nk|qk)\]")
+# A measure on a sheet: a calculated field (usr) or Tableau's own aggregation of a column.
+AGGREGATED = ("usr", "sum", "avg", "cnt", "ctd")
+# Calculations that only style marks: Tableau's "is this the last mark" highlight.
+HIGHLIGHT = re.compile(r"\s*LAST\(\)\s*=\s*0\s*", re.I)
+COLUMN_COPY = re.compile(r"\s*\[([A-Za-z_][A-Za-z_0-9]*)\]\s*")
+LAYOUT_ZONES = {"layout-basic", "layout-flow", "empty"}
+
+
+def presentation_only(sheet, fields):
+    """Encodings that change how marks look but not which numbers a sheet shows, each
+    with the difference it leaves: tooltips, and colour by a last-mark highlight."""
+    found = {}
+    for encoding in sheet["encodings"]:
+        column = encoding.get("column", "")
+        match = FIELD.fullmatch(column)
+        if encoding["channel"] == "tooltip":
+            found[column] = "Tooltip contents are Strategy's defaults."
+        elif encoding["channel"] == "color" and match and match[2] == "usr":
+            field = fields.get((match[1], match[3]))
+            if field and HIGHLIGHT.fullmatch(field.get("formula") or ""):
+                found[column] = "The latest mark is not highlighted (a Tableau table calculation)."
+    return found
+
+
+def physical_attribute(fields, source_id, name):
+    """The workbook field a sheet groups by; a calculated copy of one column
+    (Customer = [destination]) stands for that column."""
+    field = fields[source_id, name]
+    copy = COLUMN_COPY.fullmatch(field.get("formula") or "")
+    if copy and (source_id, copy[1]) in fields:
+        return fields[source_id, copy[1]]
+    return field
+
+
+def measure_metric_id(fields, measure):
+    """The model metric's source ID for a measure pill."""
+    from stc_migration.adapters.strategy.onboarded_metrics import implicit_metric_id
+
+    field = fields[measure[1], measure[3]]
+    return field["id"] if measure[2] == "usr" else implicit_metric_id(field["id"], measure[2])
+
+
+def sheet_filter(node):
+    """What one worksheet filter is: ("action", action, member, datasource, column) for
+    the trace a dashboard filter action leaves (member None when cleared; datasource and
+    column None when the action filters on several fields), ("fixed", datasource, column,
+    members) for keep-only members of a column, or None when no recipe covers it."""
+    saved = saved_action_filter(node)
+    if saved is not None:
+        return ("action", saved.action, saved.member, saved.datasource, saved.column)
+    groups = list(node)
+    column = re.fullmatch(r"\[([^\]]+)\]\.\[(?:Action \(.+\))\]", node.get("column", ""))
+    if column and len(groups) == 1 and node.get("class") == "categorical":
+        group = groups[0]
+        action = group.get(TABLEAU_USER + "ui-action-filter")
+        if action and group.get(TABLEAU_USER + "ui-enumeration") == "all":
+            return ("action", action, None, None, None)
+    fixed = re.fullmatch(r"\[([^\]]+)\]\.\[none:([^:\]]+):nk\]", node.get("column", ""))
+    if fixed and node.get("class") == "categorical" and len(groups) == 1:
+        group = groups[0]
+        members = (
+            [group]
+            if group.get("function") == "member"
+            else list(group)
+            if group.get("function") == "union"
+            else []
+        )
+        values = [re.fullmatch(r'"([^"\\]*)"', m.get("member", "")) for m in members]
+        if (
+            members
+            and all(m.get("function") == "member" for m in members)
+            and all(values)
+            and group.get(TABLEAU_USER + "ui-enumeration") == "inclusive"
+        ):
+            return ("fixed", fixed[1], fixed[2], [value[1] for value in values])
+    return None
 
 
 def page_fingerprints(source):
@@ -60,11 +137,13 @@ def page_fingerprints(source):
     return result
 
 
-def chart_shape(sheet):
+def chart_shape(sheet, presentation=()):
     """Return (visual, category field, measure field) for a worksheet a chart recipe covers.
 
-    Raises ValueError naming what no recipe covers yet. The zoned compiler and the
-    readiness check both use this, so the prediction matches what a run does.
+    presentation lists encoding columns that only style marks (presentation_only); they
+    are left out here and recorded by the caller. Raises ValueError naming what no recipe
+    covers yet. The zoned compiler and the readiness check both use this, so the
+    prediction matches what a run does.
     """
     if sheet["sorts"] or len(sheet["mark_types"]) != 1:
         raise ValueError(f"Sorts or composite marks require a qualified rule on {sheet['name']}")
@@ -72,13 +151,27 @@ def chart_shape(sheet):
     row, col = (FIELD.fullmatch(expression) for expression in expressions)
     if any(raw and not field for raw, field in zip(expressions, (row, col), strict=True)):
         raise ValueError("Worksheet shelf expression requires a qualified rule")
-    encoding = {e["channel"]: FIELD.fullmatch(e.get("column", "")) for e in sheet["encodings"]}
-    if len(encoding) != len(sheet["encodings"]):
+    encodings = [e for e in sheet["encodings"] if e.get("column", "") not in presentation]
+    encoding = {e["channel"]: FIELD.fullmatch(e.get("column", "")) for e in encodings}
+    if len(encoding) != len(encodings):
         raise ValueError("Duplicate mark channels require a qualified rule")
     mark = sheet["mark_types"][0]
     attr = None
-    if mark == "Text" and set(encoding) == {"text"} and not col:
+    if mark in ("Text", "Automatic") and set(encoding) == {"text"} and not col:
         visual, attr, measure = ("grid" if row else "kpi"), row, encoding["text"]
+    elif (
+        mark == "Automatic"
+        and row
+        and col
+        and row[2] == "none"
+        and col[2] in AGGREGATED
+        and encoding
+        and set(encoding) <= {"color", "text"}
+        and all(e and e[0] == col[0] for e in encoding.values())
+    ):
+        # Tableau draws a measure against a category as bars; colour and label are the
+        # same measure. The caller records the labels and colour scale.
+        visual, attr, measure = "horizontal_bar", row, col
     elif mark in ("Bar", "Line", "Area") and row and col and not encoding:
         attr, measure = (row, col) if row[2] == "none" else (col, row)
         visual = (
@@ -92,7 +185,7 @@ def chart_shape(sheet):
         raise ValueError(f"Unsupported visual binding on {sheet['name']}")
     if (
         not measure
-        or measure[2] != "usr"
+        or measure[2] not in AGGREGATED
         or (attr and (attr[1] != measure[1] or attr[2] not in ("none", "tmn")))
     ):
         raise ValueError(f"Unqualified worksheet field binding on {sheet['name']}")
@@ -287,7 +380,49 @@ def dashboard_readiness(source, dashboard):
     return {"charts": charts, "metrics": list(metrics.values()), "other": list(other.values())}
 
 
-def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_only=False):
+def _chart(sheet, raw_worksheets, fields, attrs, metrics, worksheet):
+    """One sheet's chart: its filters, shape, metric, grouping and recorded extras."""
+    filters = {"action": [], "fixed": []}
+    nodes = raw_worksheets[sheet["name"]].findall(".//filter") if sheet["filters"] else []
+    for node in nodes:
+        kind = sheet_filter(node)
+        if kind is None or (worksheet is not None and kind[0] == "action"):
+            raise ValueError(f"Worksheet filter requires a qualified rule on {sheet['name']}")
+        if kind[0] == "action":
+            filters["action"].append((kind[1], kind[2:]))
+        else:
+            _, datasource, column, members = kind
+            field = physical_attribute(fields, datasource, column)
+            filters["fixed"].append({"attribute": attrs[field["id"]], "members": members})
+    presentation = presentation_only(sheet, fields)
+    visual, attr, measure = chart_shape(sheet, presentation)
+    metric_id = measure_metric_id(fields, measure)
+    group = attrs[physical_attribute(fields, attr[1], attr[3])["id"]] if attr else None
+    extras = {}
+    if presentation:
+        extras["differences"] = sorted(set(presentation.values()))
+    if visual == "horizontal_bar":
+        styled = {
+            e["channel"]
+            for e in sheet["encodings"]
+            if e.get("column") == measure[0] and e["channel"] in ("text", "color")
+        }
+        if "text" in styled:
+            extras["labels"] = True
+        if "color" in styled:
+            extras["color_by_value"] = True
+    return filters, visual, attr, measure, metric_id, group, extras
+
+
+def compile_zones(
+    source, model, dashboard, folder, *, worksheet=None, preview_only=False, partial=False
+):
+    """Plan a native Strategy dashboard for a Tableau dashboard, zone by zone.
+
+    With partial, a sheet or object no recipe covers is left out and listed in
+    plan["omitted"] with its reason, instead of stopping the plan: what remains is
+    built by the pipeline, and the rest by hand or a later recipe.
+    """
     inventory = parse_workbook(source)
     ir = asdict(normalize(inventory))
     if (
@@ -318,12 +453,29 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
     metrics = {m["source_id"]: m for m in model["metrics"]}
     charts, text, dependencies = [], [], set()
     parameters, missing_metrics, timestamp_month_axes = {}, {}, []
+    omitted, seen = [], set()
+
+    def leave_out(name, reason):
+        if not partial:
+            raise ValueError(reason)
+        omitted.append({"name": name, "reason": reason})
+
     for zone in page.findall("./zones/zone//zone"):
         if worksheet is not None and zone.get("name") != worksheet:
             continue
         sheet = worksheets.get(zone.get("name"))
-        if sheet and zone.get("type-v2"):
-            raise ValueError(f"Unsupported Tableau dashboard zone: {zone.get('type-v2')}")
+        kind = zone.get("type-v2")
+        if sheet and kind:
+            leave_out(
+                f"{ZONE_NAMES.get(kind, kind)} of {sheet['name']}",
+                f"Unsupported Tableau dashboard zone: {kind}",
+            )
+            continue
+        if sheet and sheet["name"] in seen:
+            continue
+        if not sheet and kind in LAYOUT_ZONES:
+            # Containers only group zones whose positions are already absolute.
+            continue
         box = {key: int(zone.attrib[key]) for key in ("x", "y", "w", "h")}
         if worksheet is not None:
             box = {"x": 0, "y": 0, "w": 100000, "h": 100000}
@@ -337,44 +489,56 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
                     parameters[name] = {**integer_list_parameter(ir, name), "zone": box}
                     continue
             if zone.get("type-v2") != "text":
-                raise ValueError(
-                    f"Unsupported Tableau dashboard zone: {zone.get('type-v2') or 'unknown'}"
+                leave_out(
+                    ZONE_NAMES.get(kind or "unknown", kind or "unknown"),
+                    f"Unsupported Tableau dashboard zone: {zone.get('type-v2') or 'unknown'}",
                 )
+                continue
             runs = [
                 {"text": run.text or "", "style": dict(run.attrib)}
                 for run in zone.findall(".//run")
             ]
             text.append({"zone": box, "runs": runs})
             continue
-        if sheet["filters"]:
-            source_filters = raw_worksheets[sheet["name"]].findall(".//filter")
-            saved = saved_action_filter(source_filters[0]) if len(source_filters) == 1 else None
-            if worksheet is not None or saved is None:
-                raise ValueError(f"Worksheet filter requires a qualified rule on {sheet['name']}")
-            saved_filters[sheet["name"]] = saved
-        visual, attr, measure = chart_shape(sheet)
+        seen.add(sheet["name"])
+        try:
+            chart = _chart(sheet, raw_worksheets, fields, attrs, metrics, worksheet)
+        except (ValueError, KeyError) as error:
+            reason = str(error) if isinstance(error, ValueError) else f"No model field {error}"
+            if not partial:
+                raise
+            omitted.append({"name": sheet["name"], "reason": reason})
+            continue
+        chart_filters, visual, attr, measure, metric_id, group, extras = chart
+        saved_filters.update({(sheet["name"], a): m for a, m in chart_filters["action"]})
         source_id = measure[1]
         dependencies.add(source_id)
-        metric_id = fields[source_id, measure[3]]["id"]
         metric = metrics.get(metric_id)
         if metric is None:
             if not preview_only or worksheet is not None or not ir["parameters"]:
-                raise ValueError(f"No reconciled Mosaic metric for {sheet['name']}")
+                leave_out(sheet["name"], f"No reconciled Mosaic metric for {sheet['name']}")
+                continue
             reference = compile_dashboard_metric(ir, metric_id)
             if reference["rule"] not in {"avg_hour_boundaries_v1", "fraction_within_hour_limit_v1"}:
                 raise ValueError(f"No reconciled Mosaic metric for {sheet['name']}")
             missing_metrics[metric_id] = reference
             metric = {**reference, "id": None}
-        group = attrs[fields[source_id, attr[3]]["id"]] if attr else None
         grain = "month" if attr and attr[2] == "tmn" else "member" if attr else "total"
         allowed_types = {"date"} if grain == "month" else {"string"}
-        if grain == "month" and preview_only and worksheet is None and ir["parameters"]:
-            allowed_types.add("datetime")
-        if (visual in ("line", "area")) != (grain == "month") or (
-            group and group["datatype"] not in allowed_types
+        if grain == "month" and (
+            partial or (preview_only and worksheet is None and ir["parameters"])
         ):
-            raise ValueError(f"Unqualified target grain on {sheet['name']}")
-        if grain == "month" and group["datatype"] == "datetime":
+            allowed_types.add("datetime")
+        if (
+            (visual in ("line", "area") and grain != "month")
+            or (grain == "month" and visual not in ("line", "area", "vertical_bar"))
+            or (group and group["datatype"] not in allowed_types)
+        ):
+            leave_out(sheet["name"], f"Unqualified target grain on {sheet['name']}")
+            continue
+        if grain == "month" and group["datatype"] == "datetime" and not partial:
+            # A partial plan is checked by its own live run: the editor makes the month
+            # attribute and the validator compares calendar months.
             timestamp_month_axes.append(sheet["name"])
         styles = [fmt for rule in sheet["styles"] for fmt in rule["formats"]]
         color = next((f["value"] for f in styles if f["attr"] == "mark-color"), None)
@@ -393,10 +557,28 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
                 "source_zone": box,
                 "color": color,
                 "number_format": number,
+                **extras,
+                **({"fixed_filters": chart_filters["fixed"]} if chart_filters["fixed"] else {}),
             }
         )
-    expected_charts = 1 if worksheet is not None else len(page.findall(".//zone[@name]"))
-    if len(dependencies) != 1 or len(charts) != expected_charts:
+    expected_charts = (
+        1
+        if worksheet is not None
+        else len(
+            {
+                z.get("name")
+                for z in page.findall(".//zone[@name]")
+                if z.get("name") in worksheets and not z.get("type-v2")
+            }
+        )
+        if partial
+        else len(page.findall(".//zone[@name]"))
+    )
+    built = {c["source_worksheet"] for c in charts}
+    left = {o["name"] for o in omitted}
+    if len(dependencies) != 1 or len(charts) + len(left & worksheets.keys() - built) != (
+        expected_charts
+    ):
         raise ValueError(
             "Expected a complete single-datasource dashboard with unique worksheet zones"
         )
@@ -414,6 +596,40 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
         params = {p.get("name"): p.get("value") for p in command.findall("param")}
         controller = action_source.get("worksheet")
         members = {chart["source_worksheet"]: chart for chart in charts}
+        if controller is None:
+            # Every sheet of the dashboard filters every other, except those excluded.
+            excluded = {node.get("name") for node in action_source.findall("exclude-sheet")}
+            if (
+                activation.attrib != {"auto-clear": "true", "type": "on-select"}
+                or command.get("command") != "tsc:tsl-filter"
+                or params.get("special-fields") != "all"
+                or params.get("target") != dashboard
+                or set(filter(None, (params.get("exclude") or "").split(","))) != excluded
+            ):
+                leave_out(
+                    "Filter action " + (action.get("caption") or action.get("name")),
+                    "Dashboard action requires a separate translation rule",
+                )
+                continue
+            sources = [c for c in charts if c["source_worksheet"] not in excluded]
+            for chart in sources:
+                targets = [c["source_worksheet"] for c in sources if c is not chart]
+                if chart["grain"] != "total" and targets:
+                    filters.append(
+                        {
+                            "source_worksheet": chart["source_worksheet"],
+                            "targets": targets,
+                            "clear": "show_all",
+                        }
+                    )
+            for (sheet_name, name), (member, *_) in saved_filters.items():
+                if name == action.get("name"):
+                    if member is not None:
+                        raise ValueError(
+                            "A saved selection of a dashboard-wide action requires qualification."
+                        )
+                    confirmed_filters.add((sheet_name, name))
+            continue
         if (
             activation.attrib != {"auto-clear": "true", "type": "on-select"}
             or command.get("command") != "tsc:tsl-filter"
@@ -427,18 +643,19 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
         attribute = members[controller]["attribute"]
         selections = {}
         for target in targets:
-            saved = saved_filters.get(target)
-            if saved is None or saved.action != action.get("name"):
+            saved = saved_filters.get((target, action.get("name")))
+            if saved is None:
                 continue
-            field = fields.get((saved.datasource, saved.column))
+            member, datasource, column = saved
+            field = fields.get((datasource, column))
             if not field or attrs.get(field["id"]) != attribute:
                 raise ValueError(
                     f"Saved Tableau action filter differs from the controller on {target}"
                 )
-            selections[target] = saved.member
+            selections[(target, action.get("name"))] = member
         selected = {value for value in selections.values() if value is not None}
         if selected:
-            if len(set(selections.values())) != 1 or selections.keys() != set(targets):
+            if len(set(selections.values())) != 1 or {t for t, _ in selections} != set(targets):
                 raise ValueError(
                     "The saved Tableau action selection must agree across all its targets."
                 )
@@ -449,7 +666,11 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
             rule["initial_member"] = selected.pop()
         confirmed_filters.update(selections)
         filters.append(rule)
-    if confirmed_filters != saved_filters.keys():
+    # A cleared trace of an action this plan does not rebuild changes no number.
+    if any(
+        key not in confirmed_filters and (worksheet is not None or member is not None)
+        for key, (member, *_) in saved_filters.items()
+    ):
         raise ValueError("A saved Tableau filter could not be matched to its dashboard action.")
     plan = {
         "revision": "zoned-mosaic-v1",
@@ -464,6 +685,8 @@ def compile_zones(source, model, dashboard, folder, *, worksheet=None, preview_o
         "target_mode": "mosaic",
         "consumes_mosaic_model": True,
     }
+    if partial:
+        plan.update(partial=True, omitted=omitted)
     if worksheet is not None:
         plan["qualification_scope"] = "worksheet_only"
     if parameters or missing_metrics or timestamp_month_axes:

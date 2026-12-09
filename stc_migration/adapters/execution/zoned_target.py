@@ -2,10 +2,12 @@
 
 from hashlib import sha256
 import json
+import re
 
 from stc_migration.adapters.strategy.settings import credentials
 from stc_migration.domain.workbook import normalize
 from stc_migration.adapters.strategy.mosaic_bindings import direct_table_binding
+from stc_migration.adapters.strategy.onboarded_metrics import implicit_metric_id
 from stc_migration.adapters.evidence.run_store import PipelineError, read
 from stc_migration.adapters.strategy.model import require
 from stc_migration.adapters.strategy.sdk import connect
@@ -13,7 +15,9 @@ from stc_migration.application.workbook_run import dashboard_sources
 from stc_migration.adapters.translation.zoned_dashboard import compile_zones, save_model_dashboard
 
 
-def model_bindings(root, source_file, inventory, page, datasource_id, *, worksheet=None):
+def model_bindings(
+    root, source_file, inventory, page, datasource_id, *, worksheet=None, partial=False
+):
     if worksheet is not None:
         page = {**page, "worksheets": [worksheet]}
     _, sources = dashboard_sources(inventory, page)
@@ -64,6 +68,16 @@ def model_bindings(root, source_file, inventory, page, datasource_id, *, workshe
         bound, refs = [], []
         for metric in prior["metrics"]:
             formula = saved_metrics[metric["source_id"]]["source_formula"]
+            if saved_metrics[metric["source_id"]].get("implicit"):
+                # Tableau's own aggregation of a column, e.g. SUM([qty_ordered]).
+                derivation = metric["source_id"].rsplit(":", 1)[1]
+                column = re.fullmatch(r"[A-Z]+[(][[](.+)[]][)]", formula)
+                field = column and fields.get((column[1], None))
+                if field:
+                    source_id = implicit_metric_id(field.id, derivation)
+                    bound.append({**metric, "source_id": source_id})
+                    refs.append({**saved_metrics[metric["source_id"]], "source_id": source_id})
+                continue
             hits = [
                 f
                 for (_, calculation), f in fields.items()
@@ -83,6 +97,7 @@ def model_bindings(root, source_file, inventory, page, datasource_id, *, workshe
                 "0" * 32,
                 worksheet=worksheet,
                 preview_only=True,
+                partial=partial,
             )
         except ValueError as error:
             rejected.add(str(error))
@@ -133,7 +148,12 @@ def create_verified_dashboard(
         folders = require(conn.get(endpoint="/api/folders/myPersonalObjects"), {200}).json()
         folder = next(item["id"] for item in folders if item["name"] == "My Dashboards")
         plan = compile_zones(
-            source, model, spec["dashboard"], folder, worksheet=spec.get("worksheet")
+            source,
+            model,
+            spec["dashboard"],
+            folder,
+            worksheet=spec.get("worksheet"),
+            partial=spec.get("partial", False),
         )
         if (plan["charts"], plan["filters"], plan["canvas"]) != (
             spec["charts"],

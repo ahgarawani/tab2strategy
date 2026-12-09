@@ -12,7 +12,7 @@ from stc_migration.application.zoned_workflow import STEPS, STAGE_SECONDS, plan_
 from stc_migration.application import zoned_workflow
 
 
-def plan_zoned(pipeline, source, dashboard, name, *, worksheet=None):
+def plan_zoned(pipeline, source, dashboard, name, *, worksheet=None, partial=False):
     return zoned_workflow.plan_zoned(
         pipeline,
         source,
@@ -22,6 +22,7 @@ def plan_zoned(pipeline, source, dashboard, name, *, worksheet=None):
         model_bindings=model_bindings,
         compile_zones=compile_zones,
         worksheet=worksheet,
+        partial=partial,
     )
 
 

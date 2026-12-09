@@ -65,7 +65,11 @@ class SupportedListTests(TestCase):
         self.assertEqual(keys, rules)
 
     def test_every_chart_recipe_is_listed(self):
-        self.assertEqual({i["key"]: i["name"] for i in items("chart")}, CHART_NAMES)
+        kinds = {i["key"]: i["name"] for i in items("chart") if i["key"] in GALLERY}
+        self.assertEqual(kinds, CHART_NAMES)
+        # The other chart items are details of those charts, read in compile_zones.
+        details = {i["key"] for i in items("chart")} - set(GALLERY)
+        self.assertEqual(details, {"column_copy", "month_from_timestamp", "last_mark_highlight"})
         # Each recipe also needs its button in the Strategy editor.
         self.assertEqual(set(GALLERY), set(CHART_NAMES))
 

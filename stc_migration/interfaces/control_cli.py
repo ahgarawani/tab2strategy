@@ -146,6 +146,11 @@ def build_parser():
     zoned_plan.add_argument("--source", required=True)
     zoned_plan.add_argument("--dashboard", required=True)
     zoned_plan.add_argument("--worksheet", help="Plan one standalone worksheet from this dashboard")
+    zoned_plan.add_argument(
+        "--partial",
+        action="store_true",
+        help="Build the charts recipes cover and list the rest as left out",
+    )
     zoned_plan.add_argument("--name", required=True)
     zoned_run = sub.add_parser("run-zoned", help="Execute a saved native dashboard migration plan")
     zoned_run.add_argument("run", help="Saved zoned run name")
@@ -1785,7 +1790,12 @@ def _main(argv=None, root=None):
 
             if args.command == "plan-zoned":
                 result = plan_zoned(
-                    pipeline, args.source, args.dashboard, args.name, worksheet=args.worksheet
+                    pipeline,
+                    args.source,
+                    args.dashboard,
+                    args.name,
+                    worksheet=args.worksheet,
+                    partial=args.partial,
                 )
             else:
                 result = run_zoned(pipeline, args.run)

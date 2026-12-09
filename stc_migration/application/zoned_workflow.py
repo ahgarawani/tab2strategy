@@ -115,6 +115,7 @@ def plan_zoned(
     model_bindings,
     compile_zones,
     worksheet=None,
+    partial=False,
 ):
     source = pipeline.path(source)
     fingerprint = pipeline.store.digest(source)
@@ -132,6 +133,7 @@ def plan_zoned(
         page,
         settings.get("STRATEGY_WAREHOUSE_DATASOURCE_ID"),
         worksheet=worksheet,
+        partial=partial,
     )
     preview = compile_zones(
         source,
@@ -140,6 +142,7 @@ def plan_zoned(
         "0" * 32,
         worksheet=worksheet,
         preview_only=True,
+        partial=partial,
     )
     destination = folder_for(pipeline, name)
     plan = {
@@ -154,6 +157,8 @@ def plan_zoned(
         "charts": preview["charts"],
         "actions": preview["filters"],
     }
+    if partial:
+        plan.update(partial=True, omitted=preview["omitted"])
     if qualification := preview.get("qualification"):
         if pipeline.store.digest(source) != fingerprint:
             raise PipelineError("Source workbook changed during planning.")
@@ -175,6 +180,7 @@ def plan_zoned(
         return {**review, "review_path": str(destination / "review.json")}
     if worksheet is None and (
         len(preview["filters"]) != 1
+        and not (partial and preview["filters"])
         or not any(
             chart["grain"] == "total" and chart["number_format"] == "n#,##0"
             for chart in preview["charts"]

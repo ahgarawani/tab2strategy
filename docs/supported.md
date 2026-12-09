@@ -62,10 +62,13 @@ Recipes for rebuilding one Tableau chart as a Strategy visualization on the Mosa
 
 | What | In Tableau | In Strategy | Needs | Status |
 | --- | --- | --- | --- | --- |
-| **Single number** (`kpi`) | Text mark, the measure on Text, nothing on Rows or Columns. | A KPI visualization. | The measure is a Mosaic metric. | ✓ Checked in Strategy |
+| **Single number** (`kpi`) | Text or automatic mark, the measure on Text, nothing on Rows or Columns. | A KPI visualization. | The measure is a Mosaic metric. | ✓ Checked in Strategy |
 | **Table** (`grid`) | Text mark, a category on Rows, the measure on Text. | A grid with one row per category. | A text category from the same table. | ✓ Checked in Strategy |
-| **Bar chart (horizontal)** (`horizontal_bar`) | Bar mark, a category on Rows, the measure on Columns. | A horizontal bar chart. | A text category from the same table. | ✓ Checked in Strategy |
+| **Bar chart (horizontal)** (`horizontal_bar`) | Bar mark, a category on Rows, the measure on Columns; or Tableau's automatic mark for that shelf layout, with the same measure on Color or Label. | A horizontal bar chart; the measure on Label shows value labels. | A text category from the same table. | ✓ Checked in Strategy |
 | **Bar chart** (`vertical_bar`) | Bar mark, a category on Columns, the measure on Rows. | A vertical bar chart. | A text category from the same table. | ✓ Checked in Strategy |
+| **A calculated copy of a column** (`column_copy`) | A calculated field that is just another column, e.g. Customer = [destination], used as a chart's category. | The chart groups by the column itself. | The formula names exactly one column of the same table. | ○ Preview only |
+| **Months of a date-and-time column** (`month_from_timestamp`) | MONTH(Record Date) on an axis, where Record Date has a time of day. | The editor's Create Time Attributes > Month on that column; months are compared with DATE_TRUNC('month') in the warehouse. | A partial plan (--partial); full plans still ask for a one-time check. | ○ Preview only |
+| **The latest mark highlighted** (`last_mark_highlight`) | LAST()=0 on Color, which colours the latest bar or point differently. | Not drawn: every mark has the chart's colour. Listed as a difference. | The calculation is exactly LAST()=0. | ○ Preview only |
 | **Line chart** (`line`) | Line mark, a date by month on one axis, the measure on the other. | A line chart by month. | A date column shown by month. | ✓ Checked in Strategy |
 | **Area chart** (`area`) | Area mark, a date by month on one axis, the measure on the other. | An area chart by month. | A date column shown by month. | ✓ Checked in Strategy |
 | **Pie chart** (`pie`) | Pie mark, a category on Color, the measure on Angle (size). | A pie chart. | A text category from the same table. | ✓ Checked in Strategy |
@@ -81,6 +84,9 @@ Recipes for the dashboard around the charts.
 | **Charts in their places** (`fixed_layout`) | A fixed-size dashboard. | A dashboard from the blank template, each chart at its Tableau position and size. | A fixed dashboard size, one data source, and STRATEGY_DASHBOARD_TEMPLATE_ID set. | ✓ Checked in Strategy |
 | **Click a chart to filter the others** (`click_filter`) | A filter action that runs on select and clears to show all values. | Selecting a category filters the other charts; clearing it shows everything. | The clicked chart shows a text category (bar, pie or table). | ✓ Checked in Strategy |
 | **A selection saved in the workbook** (`saved_selection`) | The workbook was saved with one category selected for the filter action. | The dashboard opens with the same category selected. | The clicked chart is a horizontal bar, and every filtered chart agrees on the value. | ✓ Checked in Strategy |
+| **Every chart filters the others** (`dashboard_filter`) | A filter action whose source is the whole dashboard, minus the sheets it excludes. | Each chart with a category or month filters every other chart; KPIs filter nothing. | Runs on select, clears to show all values, and no selection saved in the workbook. | ○ Preview only |
+| **A sheet that keeps some values** (`kept_members`) | A filter on one column keeping listed values, e.g. Shipment Type = "Customer". | A filter on that visualization only (Edit Filter > In List). | A text column of the same table, and values chosen from a list. | ○ Preview only |
+| **Part of a dashboard** (`partial_plan`) | A dashboard with sheets or objects no recipe covers yet: maps, images, buttons. | ./migrate plan-zoned --partial builds what recipes cover and lists the rest, with the reason, as left out. | At least one chart filter between the charts it builds. | ○ Preview only |
 | **Parameter control** (`parameter_control`) | A parameter control on the dashboard. | A selector that sets the parameter's value. | A whole-number list parameter. | ○ Preview only |
 
 Code: `stc_migration/adapters/translation/zoned_dashboard.py (compile_zones)`

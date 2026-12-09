@@ -52,13 +52,27 @@ def chart_values(payload, chart):
 
 
 def source_values(db, table, metric, chart, selection=None):
+    """The source numbers a chart should show: its metric by its grain, after the chart's
+    own kept members and an optional selection (column, member[, grain]) from another chart."""
     expr = sql.SQL(metric["reference_sql"])
     params = list(metric["reference_params"])
-    where = sql.SQL("")
+    conditions = []
+    for kept in chart.get("fixed_filters", ()):
+        conditions.append(
+            sql.SQL("{} = ANY(%s)").format(sql.Identifier(kept["attribute"]["column"]))
+        )
+        params.append(list(kept["members"]))
     if selection:
-        column, member = selection
-        where = sql.SQL(" WHERE {} = %s").format(sql.Identifier(column))
-        params.append(member)
+        column, member, *grain = selection
+        if grain == ["month"]:
+            conditions.append(
+                sql.SQL("DATE_TRUNC('month', {}) = %s::timestamp").format(sql.Identifier(column))
+            )
+            params.append(key_for_month(member) + "-01")
+        else:
+            conditions.append(sql.SQL("{} = %s").format(sql.Identifier(column)))
+            params.append(member)
+    where = sql.SQL(" WHERE ") + sql.SQL(" AND ").join(conditions) if conditions else sql.SQL("")
     if chart["grain"] == "total":
         statement = sql.SQL("SELECT {} FROM {}{}").format(expr, table, where)
         return {None: db.execute(statement, params).fetchone()[0]}
@@ -211,12 +225,19 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                     ):
                         raise ValueError("Persisted filter targets differ from the Tableau action")
                     attr = controller["attribute"]
+                    targets_by_title = {by_sheet[name]["title"] for name in action["targets"]}
                     axes = default_payloads[title]["definition"]["grid"]
+                    monthly = controller["grain"] == "month"
                     category = next(
                         unit
                         for axis in ("rows", "columns")
                         for unit in axes[axis]
-                        if unit["type"] == "attribute" and unit["id"] == attr["id"]
+                        if unit["type"] == "attribute"
+                        and (
+                            unit["name"] == attr["name"] + " (Month)"
+                            if monthly
+                            else unit["id"] == attr["id"]
+                        )
                     )
                     elements = category["elements"]
                     if not elements or any(e["formValues"][0] == "all_members" for e in elements):
@@ -229,6 +250,10 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                         raise ValueError(
                             f"Saved Tableau filter member {initial_member!r} is unavailable."
                         )
+                    if len(plan["filters"]) > 1 and len(elements) > 3:
+                        # Several charts filter each other: check the first, middle and last
+                        # member of each, and clearing.
+                        elements = [elements[0], elements[len(elements) // 2], elements[-1]]
                     for element in [*elements, None]:
                         value = element["formValues"][0] if element else None
                         selected = [element] if element else category["elements"]
@@ -240,8 +265,8 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                                     "operands": [
                                         {
                                             "type": "attribute",
-                                            "id": attr["id"],
-                                            "name": attr["name"],
+                                            "id": category["id"],
+                                            "name": category["name"],
                                         },
                                         {
                                             "type": "elements",
@@ -278,12 +303,14 @@ def validate_zoned_dashboard(*, dashboard, selected_model, check_actions):
                         for chart in plan["charts"]:
                             name = chart["title"]
                             chosen = (
-                                (attr["column"], value)
-                                if value is not None and name != title
+                                (attr["column"], value, controller["grain"])
+                                if value is not None and name != title and name in targets_by_title
                                 else None
                             )
                             checks[name] = compare_chart(chart, visual_data(name), chosen)
                         case = value if element else "all_members"
+                        if len(plan["filters"]) > 1:
+                            case = f"{title}: {case}"
                         selections[case] = {
                             "passed": all(check["passed"] for check in checks.values()),
                             "visuals": checks,

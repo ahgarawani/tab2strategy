@@ -239,7 +239,7 @@ ITEMS = (
         "chart",
         "kpi",
         "Single number",
-        "Text mark, the measure on Text, nothing on Rows or Columns.",
+        "Text or automatic mark, the measure on Text, nothing on Rows or Columns.",
         "A KPI visualization.",
         "The measure is a Mosaic metric.",
         CHECKED,
@@ -259,8 +259,9 @@ ITEMS = (
         "chart",
         "horizontal_bar",
         "Bar chart (horizontal)",
-        "Bar mark, a category on Rows, the measure on Columns.",
-        "A horizontal bar chart.",
+        "Bar mark, a category on Rows, the measure on Columns; or Tableau's automatic mark "
+        "for that shelf layout, with the same measure on Color or Label.",
+        "A horizontal bar chart; the measure on Label shows value labels.",
         "A text category from the same table.",
         CHECKED,
         CHARTS,
@@ -273,6 +274,38 @@ ITEMS = (
         "A vertical bar chart.",
         "A text category from the same table.",
         CHECKED,
+        CHARTS,
+    ),
+    _item(
+        "chart",
+        "column_copy",
+        "A calculated copy of a column",
+        "A calculated field that is just another column, e.g. Customer = [destination], "
+        "used as a chart's category.",
+        "The chart groups by the column itself.",
+        "The formula names exactly one column of the same table.",
+        PREVIEW,
+        CHARTS,
+    ),
+    _item(
+        "chart",
+        "month_from_timestamp",
+        "Months of a date-and-time column",
+        "MONTH(Record Date) on an axis, where Record Date has a time of day.",
+        "The editor's Create Time Attributes > Month on that column; months are compared "
+        "with DATE_TRUNC('month') in the warehouse.",
+        "A partial plan (--partial); full plans still ask for a one-time check.",
+        PREVIEW,
+        CHARTS,
+    ),
+    _item(
+        "chart",
+        "last_mark_highlight",
+        "The latest mark highlighted",
+        "LAST()=0 on Color, which colours the latest bar or point differently.",
+        "Not drawn: every mark has the chart's colour. Listed as a difference.",
+        "The calculation is exactly LAST()=0.",
+        PREVIEW,
         CHARTS,
     ),
     _item(
@@ -337,6 +370,37 @@ ITEMS = (
     ),
     _item(
         "dashboard",
+        "dashboard_filter",
+        "Every chart filters the others",
+        "A filter action whose source is the whole dashboard, minus the sheets it excludes.",
+        "Each chart with a category or month filters every other chart; KPIs filter nothing.",
+        "Runs on select, clears to show all values, and no selection saved in the workbook.",
+        PREVIEW,
+        ZONES,
+    ),
+    _item(
+        "dashboard",
+        "kept_members",
+        "A sheet that keeps some values",
+        'A filter on one column keeping listed values, e.g. Shipment Type = "Customer".',
+        "A filter on that visualization only (Edit Filter > In List).",
+        "A text column of the same table, and values chosen from a list.",
+        PREVIEW,
+        ZONES,
+    ),
+    _item(
+        "dashboard",
+        "partial_plan",
+        "Part of a dashboard",
+        "A dashboard with sheets or objects no recipe covers yet: maps, images, buttons.",
+        "./migrate plan-zoned --partial builds what recipes cover and lists the rest, with "
+        "the reason, as left out.",
+        "At least one chart filter between the charts it builds.",
+        PREVIEW,
+        ZONES,
+    ),
+    _item(
+        "dashboard",
         "parameter_control",
         "Parameter control",
         "A parameter control on the dashboard.",
@@ -393,6 +457,10 @@ def usage(root):
             used["dashboard", "click_filter"] += 1
         if any(a.get("initial_member") for a in actions):
             used["dashboard", "saved_selection"] += 1
+        if plan.get("partial"):
+            used["dashboard", "partial_plan"] += 1
+        if any(c.get("fixed_filters") for c in plan.get("charts") or ()):
+            used["dashboard", "kept_members"] += 1
     return used
 
 

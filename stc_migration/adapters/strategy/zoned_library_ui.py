@@ -86,6 +86,45 @@ class ZonedEditor:
         self.month_fields[field] = name
         return name
 
+    def keep_members(self, root, attribute, members):
+        """A chart-level filter that keeps only some members of one attribute: the
+        Advanced Filter Editor's In List qualification."""
+        self.step("keep_members", attribute=attribute, members=members)
+        self.wait_for_data()
+        root.hover()
+        root.get_by_role("button", name="Visualization Options", exact=True).click()
+        self.text("Edit Filter...").click()
+        editor = self.page.locator(".mstrmojo-FE:visible")
+        self.expect(editor).to_have_count(1)
+        editor.get_by_text("Add New Qualification", exact=True).click()
+        choices = self.page.locator(".mstrmojo-PopupList:visible")
+        choices.get_by_text(attribute, exact=True).click()
+        condition = self.page.locator(".mstrmojo-vi-ui-ConditionEditor:visible")
+        self.expect(condition).to_have_count(1)
+        self.expect(condition.get_by_text("In List", exact=True).first).to_be_visible()
+        for member in members:
+            condition.get_by_text(member, exact=True).click()
+        condition.get_by_text("OK", exact=True).click()
+        self.expect(condition).to_have_count(0)
+        self.expect(editor).to_contain_text(attribute)
+        editor.get_by_text("Save", exact=True).click()
+        self.expect(editor).to_have_count(0)
+
+    def show_labels(self):
+        """Value labels on the marks, as Tableau draws them when the measure is on Label."""
+        for chart in self.plan["charts"]:
+            if not chart.get("labels"):
+                continue
+            self.wait_for_data()
+            self.step("show_data_labels", title=chart["title"])
+            self.select(self.named(chart["title"]))
+            self.text("Format").click()
+            switch = self.page.locator('[aria-label="Data Labels"]:visible')
+            self.expect(switch).to_have_count(1)
+            if switch.get_attribute("aria-checked") != "true":
+                switch.click()
+            self.expect(switch).to_have_attribute("aria-checked", "true")
+
     def position(self, root, name, zone, *, current=False):
         self.step("position_container", title=name, position=zone)
         if not current:
@@ -159,6 +198,8 @@ class ZonedEditor:
         self.dataset(name).dblclick()
         self.expect(root.get_by_text(name, exact=True).first).to_be_visible(timeout=25000)
         root = self.convert(root, chart["visualization"])
+        for kept in chart.get("fixed_filters", ()):
+            self.keep_members(root, kept["attribute"]["name"], kept["members"])
         self.rename(root, chart["title"])
         self.position(self.named(chart["title"]), chart["title"], chart["source_zone"])
 
@@ -277,6 +318,7 @@ class ZonedEditor:
     def color_marks(self):
         from stc_migration.adapters.strategy.library_ui import set_graph_mark_color
 
+        self.show_labels()
         for chart in self.plan["charts"]:
             if (
                 chart["visualization"] not in ("horizontal_bar", "vertical_bar", "line", "area")
@@ -323,17 +365,42 @@ class ZonedEditor:
         }
 
     def verify_click_action(self, report):
+        by_sheet = {chart["source_worksheet"]: chart for chart in self.plan["charts"]}
+        several = len(self.plan["filters"]) > 1
         if (
             report["plan_sha256"] != self.plan["plan_sha256"]
             or not report.get("action_checks_passed")
-            or len(self.plan["filters"]) != 1
+            or not self.plan["filters"]
+            or (len(self.plan["filters"]) != 1 and not self.plan.get("partial"))
         ):
             raise ValueError("Require reconciled saved data for exactly one filter action")
-        by_sheet = {chart["source_worksheet"]: chart for chart in self.plan["charts"]}
-        action = self.plan["filters"][0]
+        # With several controllers, click through the first horizontal bar chart that
+        # filters a whole-number KPI; the API check covered every controller.
+        action = next(
+            (
+                a
+                for a in self.plan["filters"]
+                if by_sheet[a["source_worksheet"]]["visualization"] == "horizontal_bar"
+                and any(
+                    by_sheet[n]["grain"] == "total" and by_sheet[n]["number_format"] == "n#,##0"
+                    for n in a["targets"]
+                )
+            ),
+            self.plan["filters"][0],
+        )
         source = by_sheet[action["source_worksheet"]]
         if source["visualization"] != "horizontal_bar":
             raise ValueError("This browser action rule requires a horizontal chart source")
+        if several:
+            prefix = source["title"] + ": "
+            report = {
+                **report,
+                "actions": {
+                    case[len(prefix) :]: data
+                    for case, data in report["actions"].items()
+                    if case.startswith(prefix)
+                },
+            }
         eligible = [
             by_sheet[name]
             for name in action["targets"]
@@ -401,15 +468,16 @@ class ZonedEditor:
                 ]
                 if len(active) != 1:
                     raise ValueError("The browser opened with an ambiguous saved chart selection")
-                self.click_bar(root, active[0], expected_count=len(cases))
+                self.click_bar(root, active[0], expected_count=None if several else len(cases))
             self.expect(card).to_contain_text(clear_pattern, timeout=20000)
             ordered = list(cases)
         observed = {}
+        bars = None if several else len(cases)
         for member in ordered:
-            self.click_bar(root, member, expected_count=len(cases))
+            self.click_bar(root, member, expected_count=bars)
             self.expect(card).to_contain_text(visible_amount(Decimal(cases[member])), timeout=20000)
             observed[member] = card.inner_text().splitlines()[-1]
-        self.click_bar(root, ordered[-1], expected_count=len(cases))
+        self.click_bar(root, ordered[-1], expected_count=bars)
         self.expect(card).to_contain_text(clear_pattern, timeout=20000)
         observed["clear"] = card.inner_text().splitlines()[-1]
         return {

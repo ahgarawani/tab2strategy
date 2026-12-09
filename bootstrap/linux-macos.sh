@@ -11,7 +11,7 @@
 # bootstrap/windows.ps1 instead; it runs this script inside Ubuntu.
 set -u
 
-REPO_URL="https://github.com/ahgarawani/stc-tableau-strategy-migration.git"
+REPO_URL="https://github.com/ahgarawani/tab2strategy.git"
 FOLDER="$HOME/projects"
 CHECK=0
 ASK=1

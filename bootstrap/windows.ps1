@@ -41,7 +41,7 @@ param(
     [switch]$NoHelpers,
     [string]$Distro = 'Ubuntu-24.04',
     [string]$Folder = '~/projects',
-    [string]$RepoUrl = 'https://github.com/ahgarawani/stc-tableau-strategy-migration.git',
+    [string]$RepoUrl = 'https://github.com/ahgarawani/tab2strategy.git',
     [string[]]$InitArgs = @()
 )
 

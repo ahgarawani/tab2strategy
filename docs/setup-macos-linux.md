@@ -37,8 +37,8 @@ sudo apt install -y git python3 python3-venv python3-pip gh
 
 gh auth login
 mkdir -p ~/projects && cd ~/projects
-git clone https://github.com/ahgarawani/stc-tableau-strategy-migration.git
-cd stc-tableau-strategy-migration
+git clone https://github.com/ahgarawani/tab2strategy.git
+cd tab2strategy
 ./init
 ```
 
